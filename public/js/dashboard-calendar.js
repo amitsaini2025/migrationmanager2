@@ -433,12 +433,12 @@
             return;
         }
         var observer = new MutationObserver(function () {
-            var pop = root.querySelector('.fc-more-popover');
+            var pop = document.querySelector('[role="dialog"][data-date]');
             if (pop) {
                 liftMorePopover(pop);
             }
         });
-        observer.observe(root, { childList: true, subtree: true });
+        observer.observe(document.body, { childList: true, subtree: true });
     }
 
     function initDashboardCalendar() {
@@ -450,6 +450,7 @@
         waitForFullCalendar(function () {
             var calendar = new FullCalendar.Calendar(el, {
                 plugins: [
+                    FullCalendarPlugins.themePlugin,
                     FullCalendarPlugins.dayGridPlugin,
                     FullCalendarPlugins.timeGridPlugin,
                     FullCalendarPlugins.interactionPlugin,
@@ -520,10 +521,6 @@
             };
             bindTypeSwitcher(calendar);
             loadUpcoming();
-
-            window.addEventListener('resize', function () {
-                calendar.updateSize();
-            });
         });
     }
 

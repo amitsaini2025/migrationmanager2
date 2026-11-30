@@ -3,7 +3,7 @@
 
 @section('content')
 
-{{-- FullCalendar v6 base styles are injected by JS when app.js loads (@fullcalendar/*). No separate global CSS exists on the fullcalendar npm package; a CDN link to index.global.min.css is invalid and breaks the console. --}}
+{{-- FullCalendar v7 classic theme ships with app.js. This file only adds status colors. --}}
 @vite(['resources/css/fullcalendar-v6.css'])
 
 <div class="section-body">
@@ -126,7 +126,7 @@
 @vite(['resources/js/app.js'])
 
 <script>
-// Wait for FullCalendar v6 to be loaded from Vite module
+// Wait for FullCalendar v7 to be loaded from Vite module
 // Vite modules load asynchronously, so we need to wait for it
 function waitForFullCalendar(callback, maxAttempts = 50) {
     let attempts = 0;
@@ -137,15 +137,15 @@ function waitForFullCalendar(callback, maxAttempts = 50) {
         if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar && 
             typeof FullCalendarPlugins !== 'undefined') {
             clearInterval(checkInterval);
-            console.log('✅ FullCalendar v6 detected, initializing calendar...');
+            console.log('FullCalendar v7 detected, initializing calendar...');
             callback();
         } else if (attempts >= maxAttempts) {
             clearInterval(checkInterval);
-            console.error('❌ FullCalendar v6 not loaded after waiting. Please rebuild assets: npm run build');
+            console.error('FullCalendar v7 not loaded after waiting. Please rebuild assets: npm run build');
             // Still try to initialize if calendar element exists (graceful degradation)
             const calendarEl = document.getElementById('calendar');
             if (calendarEl) {
-                calendarEl.innerHTML = '<div class="alert alert-danger">FullCalendar v6 failed to load. Please refresh the page or rebuild assets.</div>';
+                calendarEl.innerHTML = '<div class="alert alert-danger">FullCalendar failed to load. Please refresh the page or rebuild assets.</div>';
             }
         }
     }, 100); // Check every 100ms
@@ -167,7 +167,7 @@ $consultantsArray = $consultants->groupBy('id')->map(function($group) {
 const consultantsData = @json($consultantsArray);
 
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('Waiting for FullCalendar v6 to load...');
+    console.log('Waiting for FullCalendar v7 to load...');
     
     const calendarEl = document.getElementById('calendar');
     if (!calendarEl) {
@@ -177,9 +177,9 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Wait for FullCalendar to be available before initializing
     waitForFullCalendar(function() {
-        // Initialize FullCalendar v6
         const calendar = new FullCalendar.Calendar(calendarEl, {
         plugins: [
+            FullCalendarPlugins.themePlugin,
             FullCalendarPlugins.dayGridPlugin,
             FullCalendarPlugins.timeGridPlugin,
             FullCalendarPlugins.interactionPlugin,
@@ -255,7 +255,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
                 
-                // Transform appointments to FullCalendar v6 event format
+                // Transform appointments to FullCalendar v7 event format
                 const events = data.data.map(apt => {
                     const startMs = new Date(apt.appointment_datetime).getTime();
                     const durationMs = (apt.duration_minutes || 15) * 60 * 1000;
@@ -268,9 +268,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     // Determine color based on status column only
                     // If status = 'paid' → blue color, if status = 'pending' → pending color, etc.
-                    const backgroundColor = getStatusColor(apt.status);
-                    const borderColor = getStatusColor(apt.status);
-                    const textColor = getStatusTextColor(apt.status);
+                    const eventColor = getStatusColor(apt.status);
+                    const contrastColor = getStatusTextColor(apt.status);
                     
                     // Temporary debug logging - check browser console
                     if (apt.status === 'paid') {
@@ -278,7 +277,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             id: apt.id,
                             name: apt.client_name,
                             status: apt.status,
-                            backgroundColor: backgroundColor
+                            color: eventColor
                         });
                     }
                     
@@ -287,10 +286,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         title: `${apt.client_name} (${meetingTypeDisplay})`,
                         start: apt.appointment_datetime,
                         end: endTime,
-                        backgroundColor: backgroundColor,
-                        borderColor: borderColor,
-                        textColor: textColor,
-                        classNames: ['event-' + apt.status, apt.status === 'paid' ? 'event-paid' : ''],
+                        color: eventColor,
+                        contrastColor: contrastColor,
+                        className: 'event-' + apt.status + (apt.status === 'paid' ? ' event-paid' : ''),
                         extendedProps: {
                             client_id: apt.client_id,
                             client_id_encoded: apt.client_id_encoded,
@@ -600,7 +598,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
         // Render the calendar
         calendar.render();
-        console.log('FullCalendar v6 initialized successfully');
+        console.log('FullCalendar v7 initialized successfully');
         
         // Helper functions
     function getStatusColor(status) {
@@ -682,10 +680,9 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        calEvent.setProp('backgroundColor', '#007bff');
-        calEvent.setProp('borderColor', '#007bff');
-        calEvent.setProp('textColor', '#fff');
-        calEvent.setProp('classNames', ['event-paid']);
+        calEvent.setProp('color', '#007bff');
+        calEvent.setProp('contrastColor', '#fff');
+        calEvent.setProp('className', 'event-paid');
         calEvent.setExtendedProp('status', 'paid');
         calEvent.setExtendedProp('is_paid', true);
         calEvent.setExtendedProp('payment_status', 'Paid');
@@ -1578,16 +1575,13 @@ document.addEventListener('DOMContentLoaded', function() {
     background-color: #6c757d;
 }
 
-.fc-event.event-awaiting_confirmation {
+.event-awaiting_confirmation {
     background-color: #fd7e14 !important;
     border-color: #fd7e14 !important;
     color: #fff !important;
 }
 
-/* Paid appointment color - blue with !important to override FullCalendar styles */
-.fc-event.event-paid,
-.fc-event[class*="event-paid"],
-.fc-event[data-paid="true"] {
+.calendar-v6-container .event-paid {
     background-color: #007bff !important;
     border-color: #007bff !important;
     color: #fff !important;

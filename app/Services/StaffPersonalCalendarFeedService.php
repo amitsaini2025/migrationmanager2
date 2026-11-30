@@ -303,10 +303,9 @@ class StaffPersonalCalendarFeedService
             'start' => $row['starts_at'] ?? $row['appointment_datetime'] ?? null,
             'end' => $row['ends_at'] ?? null,
             'allDay' => false,
-            'backgroundColor' => $color,
-            'borderColor' => $color,
-            'textColor' => $status === 'pending' ? '#1A2C40' : '#fff',
-            'classNames' => ['event-appointment', 'event-status-'.$status],
+            'color' => $color,
+            'contrastColor' => $status === 'pending' ? '#1A2C40' : '#fff',
+            'className' => 'event-appointment event-status-'.$status,
             'url' => (string) ($row['detail_url'] ?? ''),
             'extendedProps' => $row,
         ];

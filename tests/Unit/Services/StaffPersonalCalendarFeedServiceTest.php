@@ -85,6 +85,26 @@ class StaffPersonalCalendarFeedServiceTest extends TestCase
         $this->assertSame($bookingKeys, $dashboardKeys);
     }
 
+    public function test_fullcalendar_event_uses_v7_color_fields(): void
+    {
+        $service = new StaffPersonalCalendarFeedService;
+
+        $event = $service->toFullCalendarEvent([
+            'id' => 12,
+            'title' => 'Ada',
+            'starts_at' => '2026-11-30T01:00:00Z',
+            'ends_at' => '2026-11-30T01:15:00Z',
+            'status' => 'pending',
+            'detail_url' => 'https://example.test/booking/appointments/12',
+        ]);
+
+        $this->assertSame('#ffc107', $event['color']);
+        $this->assertSame('#1A2C40', $event['contrastColor']);
+        $this->assertSame('event-appointment event-status-pending', $event['className']);
+        $this->assertArrayNotHasKey('backgroundColor', $event);
+        $this->assertArrayNotHasKey('classNames', $event);
+    }
+
     public function test_admin_console_default_calendar_is_used_when_set(): void
     {
         $service = new StaffPersonalCalendarFeedService;

@@ -4,60 +4,26 @@
 @section('content')
 
 <style>
-/* FullCalendar v6 minimal styles */
-.fc {
+#visaExpiryCalendar {
+    --fc-classic-button: #3788d8;
+    --fc-classic-button-border: #3788d8;
+    --fc-classic-button-strong: #2a6bb0;
+    --fc-classic-button-strong-border: #2a6bb0;
+    --fc-classic-button-foreground: #fff;
     font-family: Arial, Helvetica, sans-serif;
     font-size: 1em;
 }
-.fc-header-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 0;
-}
-.fc-button {
-    padding: 5px 10px;
-    margin: 0 2px;
-    border: 1px solid #ddd;
-    background: #fff;
+.visa-expiry-event {
     cursor: pointer;
 }
-.fc-button:hover {
-    background: #f0f0f0;
-}
-.fc-button-primary {
-    background: #3788d8;
-    color: white;
-    border-color: #3788d8;
-}
-.fc-button-primary:hover {
-    background: #2a6bb0;
-}
-.fc-daygrid-day {
-    cursor: pointer;
-}
-.fc-event {
-    cursor: pointer;
-    padding: 2px 4px;
-    border-radius: 3px;
-    margin-bottom: 2px;
-}
-.fc-event-container .fc-h-event {
-    cursor: pointer;
-}
-.fc-event a.fc-event-title-link {
+.visa-expiry-event a.visa-expiry-event-link {
     color: inherit;
     text-decoration: none;
     cursor: pointer;
 }
-.fc-event a.fc-event-title-link:hover {
+.visa-expiry-event a.visa-expiry-event-link:hover {
     text-decoration: underline;
     color: inherit;
-}
-.fc-more-popover {
-    overflow-y: scroll;
-    max-height: 50%;
-    max-width: auto;
 }
 .visa-expiry-legend {
     display: flex;
@@ -167,12 +133,9 @@
 @endsection
 
 @section('scripts')
-{{-- Load FullCalendar v6 from CDN --}}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.19/index.global.min.js"></script>
 <script>
-// Wait for FullCalendar to fully load
 (function checkFullCalendar() {
-    if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar) {
+    if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar && typeof FullCalendarPlugins !== 'undefined') {
         initializeCalendar();
     } else {
         setTimeout(checkFullCalendar, 50);
@@ -184,7 +147,7 @@ function initializeCalendar() {
     var scheds = {!! json_encode($sched_res, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
     
     // Debug logging
-    console.log('FullCalendar v6 Initialization:');
+    console.log('FullCalendar v7 Initialization:');
     console.log('scheds data:', scheds);
     console.log('scheds type:', typeof scheds);
     console.log('scheds keys:', Object.keys(scheds));
@@ -197,8 +160,9 @@ function initializeCalendar() {
                 title: row.stitle, 
                 start: row.startdate, 
                 end: row.end,
-                backgroundColor: row.color || '#3788d8',
-                borderColor: row.color || '#3788d8',
+                color: row.color || '#3788d8',
+                contrastColor: '#fff',
+                className: 'visa-expiry-event',
                 extendedProps: {
                     client_id: row.client_id,
                     url: row.url,
@@ -222,6 +186,13 @@ function initializeCalendar() {
 
     try {
         var calendar = new FullCalendar.Calendar(calendarEl, {
+            plugins: [
+                FullCalendarPlugins.themePlugin,
+                FullCalendarPlugins.dayGridPlugin,
+                FullCalendarPlugins.timeGridPlugin,
+                FullCalendarPlugins.interactionPlugin,
+                FullCalendarPlugins.listPlugin
+            ],
             height: "auto",
             initialView: "dayGridMonth",
             editable: false,
@@ -238,11 +209,11 @@ function initializeCalendar() {
                 var url = arg.event.extendedProps.url || '#';
                 var title = arg.event.title;
                 return {
-                    html: '<a href="' + url + '" class="fc-event-title-link" title="View client profile">' + title + '</a>'
+                    html: '<a href="' + url + '" class="visa-expiry-event-link" title="View client profile">' + title + '</a>'
                 };
             },
             eventClick: function(info) {
-                if (info.jsEvent.target.closest && info.jsEvent.target.closest('a.fc-event-title-link')) {
+                if (info.jsEvent.target.closest && info.jsEvent.target.closest('a.visa-expiry-event-link')) {
                     return; // Let the link open the client profile
                 }
                 console.log('Event clicked:', info);

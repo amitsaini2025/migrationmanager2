@@ -364,18 +364,23 @@ if (import.meta.env.VITE_REVERB_APP_KEY) {
 
 /*
 |--------------------------------------------------------------------------
-| FullCalendar v6
+| FullCalendar v7
 |--------------------------------------------------------------------------
 */
 
-import { Calendar } from '@fullcalendar/core';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
-import listPlugin from '@fullcalendar/list';
+import { Calendar } from 'fullcalendar';
+import themePlugin from 'fullcalendar/themes/classic';
+import dayGridPlugin from 'fullcalendar/daygrid';
+import timeGridPlugin from 'fullcalendar/timegrid';
+import interactionPlugin from 'fullcalendar/interaction';
+import listPlugin from 'fullcalendar/list';
+import 'fullcalendar/skeleton.css';
+import 'fullcalendar/themes/classic/theme.css';
+import 'fullcalendar/themes/classic/palette.css';
 
 window.FullCalendar = { Calendar };
 window.FullCalendarPlugins = {
+    themePlugin,
     dayGridPlugin,
     timeGridPlugin,
     interactionPlugin,

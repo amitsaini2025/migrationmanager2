@@ -13,7 +13,7 @@ class LeadEnquiryProfileServiceTest extends TestCase
     {
         $rules = LeadEnquiryProfileService::detailRules();
 
-        foreach (['dob', 'marital_status', 'gender', 'address', 'city', 'address_line_1', 'address_suburb', 'address_state', 'address_postcode', 'address_country', 'current_visa', 'visa_expiry', 'qualification', 'qualification_type', 'qualification_date', 'occupation', 'has_job_experience', 'job_experience_years', 'ielts_passed', 'ielts_score', 'pte_passed', 'pte_score', 'source'] as $key) {
+        foreach (['dob', 'marital_status', 'gender', 'address', 'city', 'address_line_1', 'address_suburb', 'address_state', 'address_postcode', 'address_country', 'current_visa', 'visa_expiry', 'qualification', 'qualification_name', 'qualification_type', 'qualification_date', 'occupation', 'has_job_experience', 'job_experience_years', 'ielts_passed', 'ielts_score', 'pte_passed', 'pte_score', 'source'] as $key) {
             $this->assertArrayHasKey($key, $rules);
         }
 

@@ -149,8 +149,12 @@
               @endforeach
             </select>
           </div>
+          <div class="field field-right">
+            <label for="qualification_name">Field</label>
+            <input id="qualification_name" name="qualification_name" type="text" maxlength="255" value="{{ old('qualification_name') }}" placeholder="Qualification name" autocomplete="off">
+          </div>
           <div class="field field-left">
-            <label for="qualification_type">Current Qualification Type</label>
+            <label for="qualification_type">Type</label>
             <select id="qualification_type" name="qualification_type">
               <option value="">Select (optional)</option>
               <option value="completed" @selected(old('qualification_type') === 'completed')>Completed</option>

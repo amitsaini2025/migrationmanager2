@@ -247,8 +247,12 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-right">
+                            <label for="qual-name">Field</label>
+                            <input id="qual-name" maxlength="255" autocomplete="off" placeholder="Qualification name">
+                        </div>
                         <div class="col-left">
-                            <label for="qual-type">Current Qualification Type</label>
+                            <label for="qual-type">Type</label>
                             <select id="qual-type">
                                 <option value="">Select (optional)</option>
                                 <option value="completed">Completed</option>
@@ -548,7 +552,7 @@
     $('new-yes').addEventListener('click', function () {
         $('lead-phone').value = state.phone;
         ['first','last','dob','city','job','job-years','lead-notes','address'].forEach(function (id) { $(id).value = ''; });
-        ['marital','gender','visa','qual','qual-type','has-job-exp','lead-reason','lead-source','ielts-passed','pte-passed'].forEach(function (id) { $(id).value = ''; });
+        ['marital','gender','visa','qual','qual-name','qual-type','has-job-exp','lead-reason','lead-source','ielts-passed','pte-passed'].forEach(function (id) { $(id).value = ''; });
         $('lead-email').value = state.email || '';
         $('visa-exp').value = ''; $('qual-date').value = '';
         $('ielts-score').value = ''; $('pte-score').value = '';
@@ -646,6 +650,7 @@
             current_visa: $('visa').value || null,
             visa_expiry: $('visa-exp').value || null,
             qualification: $('qual').value || null,
+            qualification_name: $('qual-name').value.trim() || null,
             qualification_type: $('qual-type').value || null,
             qualification_date: ($('qual-type').value === 'completed' || $('qual-type').value === 'pursuing') ? ($('qual-date').value || null) : null,
             occupation: $('job').value.trim() || null,
@@ -878,7 +883,7 @@
         [
             'phone','email','reason','notes',
             'first','last','dob','city','job','job-years','lead-notes','address',
-            'marital','gender','visa','visa-exp','qual','qual-type','qual-date','has-job-exp','lead-reason','lead-source','ielts-passed','ielts-score','pte-passed','pte-score'
+            'marital','gender','visa','visa-exp','qual','qual-name','qual-type','qual-date','has-job-exp','lead-reason','lead-source','ielts-passed','ielts-score','pte-passed','pte-score'
         ].forEach(function (id) { if ($(id)) $(id).value = ''; });
         clearStructuredAddress();
         hide('qual-date-wrap');

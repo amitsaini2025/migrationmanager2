@@ -509,12 +509,18 @@
                             </select>
                         </div>
                     </div>
+                    <div class="col-sm-6">
+                        <div class="form-group">
+                            <label class="font-weight-600">Field</label>
+                            <input type="text" class="form-control" id="fdLeadQualificationName" maxlength="255" autocomplete="off" placeholder="Qualification name">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="row">
                     <div class="col-sm-6">
                         <div class="form-group">
-                            <label class="font-weight-600">Current Qualification Type</label>
+                            <label class="font-weight-600">Type</label>
                             <select class="form-control" id="fdLeadQualificationType">
                                 <option value="">Select (optional)</option>
                                 <option value="completed">Completed</option>
@@ -1026,6 +1032,7 @@
         $('#fdLeadCurrentVisa').value        = '';
         $('#fdLeadVisaExpiry').value         = '';
         $('#fdLeadQualification').value      = '';
+        $('#fdLeadQualificationName').value  = '';
         $('#fdLeadQualificationType').value  = '';
         $('#fdLeadQualificationDate').value  = '';
         $('#fdLeadQualificationDateLabel').textContent = 'Completed Date';
@@ -1326,6 +1333,7 @@
             current_visa: $('#fdLeadCurrentVisa').value || null,
             visa_expiry:  $('#fdLeadVisaExpiry').value || null,
             qualification: $('#fdLeadQualification').value || null,
+            qualification_name: $('#fdLeadQualificationName').value.trim() || null,
             qualification_type: $('#fdLeadQualificationType').value || null,
             qualification_date: ($('#fdLeadQualificationType').value === 'completed' || $('#fdLeadQualificationType').value === 'pursuing')
                 ? ($('#fdLeadQualificationDate').value || null)

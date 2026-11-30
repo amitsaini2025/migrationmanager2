@@ -19,6 +19,7 @@ use App\Models\ClientTestScore;
 use App\Models\ClientTravelInformation;
 use App\Models\ClientVisaCountry;
 use App\Models\Country;
+use App\Models\FrontDeskCheckIn;
 use App\Models\Matter;
 use App\Models\Staff;
 use Illuminate\Support\Collection;
@@ -74,6 +75,7 @@ class ClientEditService
             'latestMatterRefNo' => $this->getLatestMatterRefNo($clientId, (string) $clientData->type),
             'activeClientMattersForNomination' => $this->getActiveClientMattersForNomination($clientId, (bool) $clientData->is_company),
             'detailsVerifiedByName' => $this->resolveDetailsVerifiedByName($clientData),
+            'latestFrontDeskCheckIn' => FrontDeskCheckIn::latestForCrmAdmin($clientId),
         ];
     }
 

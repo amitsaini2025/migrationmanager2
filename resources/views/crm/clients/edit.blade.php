@@ -157,6 +157,16 @@
                                     <span class="summary-label">Source:</span>
                                     <span class="summary-value">{{ \App\Support\LeadSources::displayValue($fetchedData->source) ?: 'Not set' }}</span>
                                 </div>
+                                @if(($latestFrontDeskCheckIn ?? null))
+                                    <div class="summary-item">
+                                        <span class="summary-label">Latest visit reason:</span>
+                                        <span class="summary-value">{{ $latestFrontDeskCheckIn->visitReasonLabel() ?: 'Not set' }}</span>
+                                    </div>
+                                    <div class="summary-item">
+                                        <span class="summary-label">Latest visit notes:</span>
+                                        <span class="summary-value">{{ $latestFrontDeskCheckIn->visit_notes ?: 'Not set' }}</span>
+                                    </div>
+                                @endif
                             </div>
                         </div>
 
@@ -242,6 +252,16 @@
                                 @include('crm.partials.lead_source_select', [
                                     'selectedValue' => old('source', $fetchedData->source),
                                 ])
+                                @if(($latestFrontDeskCheckIn ?? null))
+                                    <div class="form-group">
+                                        <label>Latest visit reason</label>
+                                        <input type="text" value="{{ $latestFrontDeskCheckIn->visitReasonLabel() ?: '' }}" readonly>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Latest visit notes</label>
+                                        <textarea readonly rows="3">{{ $latestFrontDeskCheckIn->visit_notes ?: '' }}</textarea>
+                                    </div>
+                                @endif
                             </div>
                             <div class="edit-actions">
                                 <button type="button" class="btn btn-primary" onclick="saveBasicInfo()">Save</button>

@@ -116,4 +116,41 @@ class FrontDeskCheckIn extends Model
             'other' => 'Other',
         ];
     }
+
+    /**
+     * Latest check-in for a CRM client/lead (read-only profile display).
+     */
+    public static function latestForCrmAdmin(int $adminId): ?self
+    {
+        if ($adminId <= 0 || ! Schema::hasTable('front_desk_check_ins')) {
+            return null;
+        }
+
+        return static::query()
+            ->where(function ($q) use ($adminId): void {
+                $q->where('client_id', $adminId)
+                    ->orWhere('lead_id', $adminId);
+            })
+            ->where(function ($q): void {
+                $q->where(function ($reason): void {
+                    $reason->whereNotNull('visit_reason')
+                        ->where('visit_reason', '!=', '');
+                })->orWhere(function ($notes): void {
+                    $notes->whereNotNull('visit_notes')
+                        ->where('visit_notes', '!=', '');
+                });
+            })
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public function visitReasonLabel(): ?string
+    {
+        $reason = trim((string) ($this->visit_reason ?? ''));
+        if ($reason === '') {
+            return null;
+        }
+
+        return self::visitReasons()[$reason] ?? $reason;
+    }
 }

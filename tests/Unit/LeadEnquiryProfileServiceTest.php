@@ -62,4 +62,27 @@ class LeadEnquiryProfileServiceTest extends TestCase
         $this->assertSame('Melbourne, VIC', $attrs['city']);
         $this->assertSame('Melbourne, VIC', $attrs['address']);
     }
+
+    #[Test]
+    public function suburb_and_state_from_city_splits_on_comma(): void
+    {
+        $service = new LeadEnquiryProfileService;
+
+        $this->assertSame(
+            ['suburb' => 'Melbourne', 'state' => 'VIC'],
+            $service->suburbAndStateFromCity('Melbourne, VIC')
+        );
+        $this->assertSame(
+            ['suburb' => 'Melbourne', 'state' => 'VIC'],
+            $service->suburbAndStateFromCity('Melbourne, VIC, Australia')
+        );
+        $this->assertSame(
+            ['suburb' => 'Melbourne', 'state' => null],
+            $service->suburbAndStateFromCity('Melbourne')
+        );
+        $this->assertSame(
+            ['suburb' => null, 'state' => null],
+            $service->suburbAndStateFromCity('   ')
+        );
+    }
 }

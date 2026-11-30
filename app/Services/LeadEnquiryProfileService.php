@@ -142,6 +142,15 @@ class LeadEnquiryProfileService
         $line2 = $this->nullableString($payload['address_line_2'] ?? null);
         $regional = $this->nullableString($payload['address_regional_code'] ?? null);
 
+        // Fallback: parse City / state / country into Suburb + State when autocomplete did not supply them.
+        $parsedCity = $this->suburbAndStateFromCity($payload['city'] ?? null);
+        if ($suburb === null) {
+            $suburb = $parsedCity['suburb'];
+        }
+        if ($state === null) {
+            $state = $parsedCity['state'];
+        }
+
         if ($line1 === null && $legacy === null && $suburb === null && $zip === null) {
             return;
         }
@@ -173,6 +182,36 @@ class LeadEnquiryProfileService
         ]);
 
         ClientAddress::syncIsCurrentForClient((int) $admin->id);
+    }
+
+    /**
+     * Split "City / state / country" text into Suburb + State for Address Information.
+     *
+     * - "Melbourne, VIC" => suburb Melbourne, state VIC
+     * - "Melbourne" => suburb Melbourne only
+     *
+     * @return array{suburb: ?string, state: ?string}
+     */
+    public function suburbAndStateFromCity(mixed $city): array
+    {
+        $city = $this->nullableString($city);
+        if ($city === null) {
+            return ['suburb' => null, 'state' => null];
+        }
+
+        if (! str_contains($city, ',')) {
+            return ['suburb' => $city, 'state' => null];
+        }
+
+        $parts = array_values(array_filter(array_map(
+            static fn (string $part): string => trim($part),
+            explode(',', $city)
+        ), static fn (string $part): bool => $part !== ''));
+
+        return [
+            'suburb' => $parts[0] ?? null,
+            'state' => $parts[1] ?? null,
+        ];
     }
 
     /**

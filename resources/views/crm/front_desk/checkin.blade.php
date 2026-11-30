@@ -511,8 +511,8 @@
                     </div>
                     <div class="col-sm-6">
                         <div class="form-group">
-                            <label class="font-weight-600">Field</label>
-                            <input type="text" class="form-control" id="fdLeadQualificationName" maxlength="255" autocomplete="off" placeholder="Qualification name">
+                            <label class="font-weight-600">Stream</label>
+                            <input type="text" class="form-control" id="fdLeadQualificationName" maxlength="255" autocomplete="off" placeholder="Enter stream">
                         </div>
                     </div>
                 </div>

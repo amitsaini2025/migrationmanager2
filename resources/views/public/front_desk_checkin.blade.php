@@ -248,8 +248,8 @@
                             </select>
                         </div>
                         <div class="col-right">
-                            <label for="qual-name">Field</label>
-                            <input id="qual-name" maxlength="255" autocomplete="off" placeholder="Qualification name">
+                            <label for="qual-name">Stream</label>
+                            <input id="qual-name" maxlength="255" autocomplete="off" placeholder="Enter stream">
                         </div>
                         <div class="col-left">
                             <label for="qual-type">Type</label>

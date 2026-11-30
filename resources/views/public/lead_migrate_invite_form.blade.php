@@ -150,8 +150,8 @@
             </select>
           </div>
           <div class="field field-right">
-            <label for="qualification_name">Field</label>
-            <input id="qualification_name" name="qualification_name" type="text" maxlength="255" value="{{ old('qualification_name') }}" placeholder="Qualification name" autocomplete="off">
+            <label for="qualification_name">Stream</label>
+            <input id="qualification_name" name="qualification_name" type="text" maxlength="255" value="{{ old('qualification_name') }}" placeholder="Enter stream" autocomplete="off">
           </div>
           <div class="field field-left">
             <label for="qualification_type">Type</label>

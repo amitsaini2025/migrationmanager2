@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Admin;
+use App\Models\ClientAddress;
 use App\Models\ClientExperience;
 use App\Models\ClientQualification;
 use App\Models\ClientTestScore;
@@ -59,6 +60,13 @@ class LeadEnquiryProfileService
             'gender' => ['required', 'string', Rule::in(['Male', 'Female', 'Other'])],
             'address' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:120'],
+            'address_line_1' => ['nullable', 'string', 'max:255'],
+            'address_line_2' => ['nullable', 'string', 'max:255'],
+            'address_suburb' => ['nullable', 'string', 'max:120'],
+            'address_state' => ['nullable', 'string', 'max:50'],
+            'address_postcode' => ['nullable', 'string', 'max:20'],
+            'address_country' => ['nullable', 'string', 'max:100'],
+            'address_regional_code' => ['nullable', 'string', 'max:50'],
             'current_visa' => ['nullable', 'string', Rule::in(LeadMigrateInviteChannels::currentVisaOptions())],
             'visa_expiry' => ['nullable', 'date'],
             'qualification' => ['nullable', 'string', Rule::in(LeadMigrateInviteChannels::qualificationLevels())],
@@ -106,10 +114,64 @@ class LeadEnquiryProfileService
      */
     public function syncRelatedRecords(Admin $admin, int $assigneeStaffId, array $payload): void
     {
+        $this->createClientAddress($admin, $assigneeStaffId, $payload);
         $this->createQualification($admin->id, $assigneeStaffId, $payload);
         $this->createExperience($admin->id, $assigneeStaffId, $payload);
         $this->createVisa($admin, $assigneeStaffId, $payload);
         $this->createEnglishTestScores($admin->id, $assigneeStaffId, $payload);
+    }
+
+    /**
+     * Persist a structured address so it appears in lead/client Address & Travel.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function createClientAddress(Admin $admin, int $assigneeStaffId, array $payload): void
+    {
+        if (! Schema::hasTable('client_addresses')) {
+            return;
+        }
+
+        $line1 = $this->nullableString($payload['address_line_1'] ?? null);
+        $legacy = $this->nullableString($payload['address'] ?? null);
+        $suburb = $this->nullableString($payload['address_suburb'] ?? null);
+        $state = $this->nullableString($payload['address_state'] ?? null);
+        $zip = $this->nullableString($payload['address_postcode'] ?? null);
+        $country = $this->nullableString($payload['address_country'] ?? null) ?? 'Australia';
+        $line2 = $this->nullableString($payload['address_line_2'] ?? null);
+        $regional = $this->nullableString($payload['address_regional_code'] ?? null);
+
+        if ($line1 === null && $legacy === null && $suburb === null && $zip === null) {
+            return;
+        }
+
+        $street = $line1 ?? $legacy;
+        $displayParts = array_values(array_filter([
+            $street,
+            $line2,
+            $suburb,
+            $state,
+            $zip,
+            ($country !== null && $country !== 'Australia') ? $country : null,
+        ]));
+
+        ClientAddress::create([
+            'admin_id' => $assigneeStaffId,
+            'client_id' => $admin->id,
+            'address' => $displayParts !== [] ? implode(', ', $displayParts) : ($legacy ?? $street),
+            'address_line_1' => $street,
+            'address_line_2' => $line2,
+            'suburb' => $suburb,
+            'state' => $state,
+            'zip' => $zip,
+            'country' => $country,
+            'regional_code' => $regional,
+            'start_date' => now()->toDateString(),
+            'end_date' => null,
+            'is_current' => 1,
+        ]);
+
+        ClientAddress::syncIsCurrentForClient((int) $admin->id);
     }
 
     /**

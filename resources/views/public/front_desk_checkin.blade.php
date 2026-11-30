@@ -64,6 +64,19 @@
         .center { text-align: center; padding: 28px 8px; }
         .spinner { display: none; text-align: center; color: var(--muted); margin-top: 12px; }
         .foot { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 16px; }
+        .address-search-wrap { position: relative; }
+        .address-suggestions {
+            position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
+            background: #fff; border: 1px solid var(--line); border-radius: 10px;
+            box-shadow: 0 10px 24px rgba(30,58,95,.12); max-height: 240px; overflow: auto; display: none;
+        }
+        .address-suggestions button {
+            display: block; width: 100%; text-align: left; background: #fff; color: #1a1a1a;
+            border: 0; border-bottom: 1px solid #f0f2f5; border-radius: 0; min-height: 0;
+            padding: 12px 14px; font-weight: 500; font-size: .92rem;
+        }
+        .address-suggestions button:last-child { border-bottom: 0; }
+        .address-suggestions button:hover, .address-suggestions button:focus { background: #eef4fb; }
         @media (min-width: 700px) {
             .wrap { padding: 36px 20px 56px; }
             .head, .body { padding-left: 28px; padding-right: 28px; }
@@ -190,7 +203,17 @@
                     <div class="row">
                         <div class="wide">
                             <label for="address">Address</label>
-                            <input id="address" maxlength="255" autocomplete="street-address" placeholder="Street address">
+                            <div class="address-search-wrap">
+                                <input id="address" maxlength="255" autocomplete="off" placeholder="Start typing to search address">
+                                <div class="address-suggestions" id="address-suggestions" role="listbox" aria-label="Address suggestions"></div>
+                            </div>
+                            <input type="hidden" id="address-line-1">
+                            <input type="hidden" id="address-line-2">
+                            <input type="hidden" id="address-suburb">
+                            <input type="hidden" id="address-state">
+                            <input type="hidden" id="address-postcode">
+                            <input type="hidden" id="address-country" value="Australia">
+                            <input type="hidden" id="address-regional-code">
                         </div>
                         <div>
                             <label for="city">City / state / country</label>
@@ -613,6 +636,13 @@
             gender: $('gender').value,
             address: $('address').value.trim() || null,
             city: $('city').value.trim() || null,
+            address_line_1: $('address-line-1').value.trim() || null,
+            address_line_2: $('address-line-2').value.trim() || null,
+            address_suburb: $('address-suburb').value.trim() || null,
+            address_state: $('address-state').value.trim() || null,
+            address_postcode: $('address-postcode').value.trim() || null,
+            address_country: $('address-country').value.trim() || null,
+            address_regional_code: $('address-regional-code').value.trim() || null,
             current_visa: $('visa').value || null,
             visa_expiry: $('visa-exp').value || null,
             qualification: $('qual').value || null,
@@ -731,6 +761,118 @@
     });
     $('back-5').addEventListener('click', function () { go(4); });
 
+    var addressTimer = null;
+    function clearStructuredAddress() {
+        ['address-line-1','address-line-2','address-suburb','address-state','address-postcode','address-regional-code'].forEach(function (id) {
+            if ($(id)) $(id).value = '';
+        });
+        if ($('address-country')) $('address-country').value = 'Australia';
+        if ($('address-suggestions')) {
+            $('address-suggestions').innerHTML = '';
+            $('address-suggestions').style.display = 'none';
+        }
+    }
+    function setStructuredAddress(fields) {
+        $('address-line-1').value = fields.address_line_1 || '';
+        $('address-line-2').value = fields.address_line_2 || '';
+        $('address-suburb').value = fields.suburb || '';
+        $('address-state').value = fields.state || '';
+        $('address-postcode').value = fields.zip || '';
+        $('address-country').value = fields.country || 'Australia';
+        $('address-regional-code').value = fields.regional_code || '';
+        var cityBits = [fields.suburb, fields.state, fields.country && fields.country !== 'Australia' ? fields.country : null].filter(Boolean);
+        if (cityBits.length) $('city').value = cityBits.join(', ');
+        if (fields.address) $('address').value = fields.address;
+    }
+    function parsePlaceComponents(result) {
+        var components = (result && result.address_components) || [];
+        var unitNumber = '', streetNumber = '', streetName = '', establishment = '';
+        var suburb = '', state = '', postcode = '', country = 'Australia';
+        components.forEach(function (component) {
+            var types = component.types || [];
+            if (types.indexOf('subpremise') !== -1) unitNumber = component.long_name || '';
+            if (types.indexOf('street_number') !== -1) streetNumber = component.long_name || '';
+            if (types.indexOf('route') !== -1) streetName = component.long_name || '';
+            if (types.indexOf('establishment') !== -1 || types.indexOf('point_of_interest') !== -1 || types.indexOf('airport') !== -1) {
+                establishment = component.long_name || '';
+            }
+            if (types.indexOf('locality') !== -1 || types.indexOf('sublocality') !== -1) suburb = component.long_name || '';
+            if (types.indexOf('administrative_area_level_1') !== -1) state = component.short_name || component.long_name || '';
+            if (types.indexOf('postal_code') !== -1) postcode = component.long_name || '';
+            if (!postcode && types.indexOf('postal_code_prefix') !== -1) postcode = component.long_name || '';
+            if (types.indexOf('country') !== -1) country = component.long_name || 'Australia';
+        });
+        var line1 = '';
+        if (unitNumber && streetNumber && streetName) line1 = unitNumber + '/' + streetNumber + ' ' + streetName;
+        else if (streetNumber && streetName) line1 = streetNumber + ' ' + streetName;
+        else if (unitNumber && streetName) line1 = unitNumber + '/' + streetName;
+        else if (streetName) line1 = streetName;
+        else if (establishment) line1 = establishment;
+        if (!line1 && result && result.formatted_address) line1 = String(result.formatted_address).split(',')[0].trim();
+        var display = [line1, suburb, state, postcode, country !== 'Australia' ? country : null].filter(Boolean).join(', ');
+        return {
+            address: display || (result && result.formatted_address) || '',
+            address_line_1: line1 || null,
+            address_line_2: null,
+            suburb: suburb || null,
+            state: state || null,
+            zip: postcode || null,
+            country: country || 'Australia',
+            regional_code: null
+        };
+    }
+    function renderAddressSuggestions(predictions) {
+        var box = $('address-suggestions');
+        box.innerHTML = '';
+        if (!predictions || !predictions.length) {
+            box.style.display = 'none';
+            return;
+        }
+        predictions.slice(0, 5).forEach(function (prediction) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = prediction.description || '';
+            btn.addEventListener('click', function () {
+                box.style.display = 'none';
+                $('address').value = prediction.description || '';
+                post('/place-details', {
+                    place_id: prediction.place_id,
+                    description: prediction.description || ''
+                }).then(function (data) {
+                    setStructuredAddress(parsePlaceComponents((data && data.result) || {}));
+                }).catch(function () {
+                    // Keep typed description; city remains editable.
+                });
+            });
+            box.appendChild(btn);
+        });
+        box.style.display = 'block';
+    }
+    if ($('address')) {
+        $('address').addEventListener('input', function () {
+            clearStructuredAddress();
+            var q = this.value.trim();
+            if (addressTimer) clearTimeout(addressTimer);
+            if (q.length < 2) {
+                renderAddressSuggestions([]);
+                return;
+            }
+            addressTimer = setTimeout(function () {
+                post('/search-address', { query: q }).then(function (data) {
+                    renderAddressSuggestions((data && data.predictions) || []);
+                }).catch(function () {
+                    renderAddressSuggestions([]);
+                });
+            }, 280);
+        });
+        document.addEventListener('click', function (e) {
+            var wrap = document.querySelector('.address-search-wrap');
+            if (wrap && !wrap.contains(e.target)) {
+                renderAddressSuggestions([]);
+            }
+        });
+    }
+
     function reset() {
         state = blank();
         [
@@ -738,6 +880,7 @@
             'first','last','dob','city','job','job-years','lead-notes','address',
             'marital','gender','visa','visa-exp','qual','qual-type','qual-date','has-job-exp','lead-reason','lead-source','ielts-passed','ielts-score','pte-passed','pte-score'
         ].forEach(function (id) { if ($(id)) $(id).value = ''; });
+        clearStructuredAddress();
         hide('qual-date-wrap');
         hide('job-years-wrap');
         hide('ielts-score-wrap');

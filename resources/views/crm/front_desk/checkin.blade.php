@@ -450,7 +450,17 @@
                     <div class="col-sm-12">
                         <div class="form-group">
                             <label class="font-weight-600">Address</label>
-                            <input type="text" class="form-control" id="fdLeadAddress" maxlength="255" autocomplete="street-address" placeholder="Street address">
+                            <div class="position-relative">
+                                <input type="text" class="form-control" id="fdLeadAddress" maxlength="255" autocomplete="off" placeholder="Start typing to search address">
+                                <div id="fdLeadAddressSuggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index: 30; display:none; max-height: 240px; overflow:auto;"></div>
+                            </div>
+                            <input type="hidden" id="fdLeadAddressLine1">
+                            <input type="hidden" id="fdLeadAddressLine2">
+                            <input type="hidden" id="fdLeadAddressSuburb">
+                            <input type="hidden" id="fdLeadAddressState">
+                            <input type="hidden" id="fdLeadAddressPostcode">
+                            <input type="hidden" id="fdLeadAddressCountry" value="Australia">
+                            <input type="hidden" id="fdLeadAddressRegionalCode">
                         </div>
                     </div>
                 </div>
@@ -755,6 +765,7 @@
 
     var CSRF  = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
     var BASE  = '{{ url("/front-desk/checkin") }}';
+    var ADDRESS_BASE = '{{ url("/office-check-in") }}';
 
     /* ── State ──────────────────────────────────────────────── */
     var state = {
@@ -1111,6 +1122,118 @@
         setStep('new-client');
     });
 
+    var fdAddressTimer = null;
+    function clearFdStructuredAddress() {
+        ['fdLeadAddressLine1','fdLeadAddressLine2','fdLeadAddressSuburb','fdLeadAddressState','fdLeadAddressPostcode','fdLeadAddressRegionalCode'].forEach(function (id) {
+            if ($('#' + id)) $('#' + id).value = '';
+        });
+        if ($('#fdLeadAddressCountry')) $('#fdLeadAddressCountry').value = 'Australia';
+        var box = $('#fdLeadAddressSuggestions');
+        if (box) { box.innerHTML = ''; box.style.display = 'none'; }
+    }
+    function setFdStructuredAddress(fields) {
+        $('#fdLeadAddressLine1').value = fields.address_line_1 || '';
+        $('#fdLeadAddressLine2').value = fields.address_line_2 || '';
+        $('#fdLeadAddressSuburb').value = fields.suburb || '';
+        $('#fdLeadAddressState').value = fields.state || '';
+        $('#fdLeadAddressPostcode').value = fields.zip || '';
+        $('#fdLeadAddressCountry').value = fields.country || 'Australia';
+        $('#fdLeadAddressRegionalCode').value = fields.regional_code || '';
+        var cityBits = [fields.suburb, fields.state, fields.country && fields.country !== 'Australia' ? fields.country : null].filter(Boolean);
+        if (cityBits.length) $('#fdLeadCity').value = cityBits.join(', ');
+        if (fields.address) $('#fdLeadAddress').value = fields.address;
+    }
+    function parseFdPlaceComponents(result) {
+        var components = (result && result.address_components) || [];
+        var unitNumber = '', streetNumber = '', streetName = '', establishment = '';
+        var suburb = '', state = '', postcode = '', country = 'Australia';
+        components.forEach(function (component) {
+            var types = component.types || [];
+            if (types.indexOf('subpremise') !== -1) unitNumber = component.long_name || '';
+            if (types.indexOf('street_number') !== -1) streetNumber = component.long_name || '';
+            if (types.indexOf('route') !== -1) streetName = component.long_name || '';
+            if (types.indexOf('establishment') !== -1 || types.indexOf('point_of_interest') !== -1 || types.indexOf('airport') !== -1) {
+                establishment = component.long_name || '';
+            }
+            if (types.indexOf('locality') !== -1 || types.indexOf('sublocality') !== -1) suburb = component.long_name || '';
+            if (types.indexOf('administrative_area_level_1') !== -1) state = component.short_name || component.long_name || '';
+            if (types.indexOf('postal_code') !== -1) postcode = component.long_name || '';
+            if (!postcode && types.indexOf('postal_code_prefix') !== -1) postcode = component.long_name || '';
+            if (types.indexOf('country') !== -1) country = component.long_name || 'Australia';
+        });
+        var line1 = '';
+        if (unitNumber && streetNumber && streetName) line1 = unitNumber + '/' + streetNumber + ' ' + streetName;
+        else if (streetNumber && streetName) line1 = streetNumber + ' ' + streetName;
+        else if (unitNumber && streetName) line1 = unitNumber + '/' + streetName;
+        else if (streetName) line1 = streetName;
+        else if (establishment) line1 = establishment;
+        if (!line1 && result && result.formatted_address) line1 = String(result.formatted_address).split(',')[0].trim();
+        var display = [line1, suburb, state, postcode, country !== 'Australia' ? country : null].filter(Boolean).join(', ');
+        return {
+            address: display || (result && result.formatted_address) || '',
+            address_line_1: line1 || null,
+            address_line_2: null,
+            suburb: suburb || null,
+            state: state || null,
+            zip: postcode || null,
+            country: country || 'Australia',
+            regional_code: null
+        };
+    }
+    function renderFdAddressSuggestions(predictions) {
+        var box = $('#fdLeadAddressSuggestions');
+        if (!box) return;
+        box.innerHTML = '';
+        if (!predictions || !predictions.length) {
+            box.style.display = 'none';
+            return;
+        }
+        predictions.slice(0, 5).forEach(function (prediction) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'list-group-item list-group-item-action';
+            btn.textContent = prediction.description || '';
+            btn.addEventListener('click', function () {
+                box.style.display = 'none';
+                $('#fdLeadAddress').value = prediction.description || '';
+                post(ADDRESS_BASE + '/place-details', {
+                    place_id: prediction.place_id,
+                    description: prediction.description || ''
+                }).then(function (data) {
+                    setFdStructuredAddress(parseFdPlaceComponents((data && data.result) || {}));
+                }).catch(function () { /* keep typed address */ });
+            });
+            box.appendChild(btn);
+        });
+        box.style.display = 'block';
+    }
+    if ($('#fdLeadAddress')) {
+        $('#fdLeadAddress').addEventListener('input', function () {
+            clearFdStructuredAddress();
+            var q = this.value.trim();
+            if (fdAddressTimer) clearTimeout(fdAddressTimer);
+            if (q.length < 2) {
+                renderFdAddressSuggestions([]);
+                return;
+            }
+            fdAddressTimer = setTimeout(function () {
+                post(ADDRESS_BASE + '/search-address', { query: q }).then(function (data) {
+                    renderFdAddressSuggestions((data && data.predictions) || []);
+                }).catch(function () {
+                    renderFdAddressSuggestions([]);
+                });
+            }, 280);
+        });
+        document.addEventListener('click', function (e) {
+            var box = $('#fdLeadAddressSuggestions');
+            var input = $('#fdLeadAddress');
+            if (!box || !input) return;
+            if (e.target !== input && !box.contains(e.target)) {
+                renderFdAddressSuggestions([]);
+            }
+        });
+    }
+
     $('#fdLeadSubmitBtn').addEventListener('click', function () {
         var firstName = $('#fdLeadFirstName').value.trim();
         var lastName  = $('#fdLeadLastName').value.trim();
@@ -1193,6 +1316,13 @@
             gender:       gender,
             address:      $('#fdLeadAddress').value.trim() || null,
             city:         $('#fdLeadCity').value.trim() || null,
+            address_line_1: $('#fdLeadAddressLine1').value.trim() || null,
+            address_line_2: $('#fdLeadAddressLine2').value.trim() || null,
+            address_suburb: $('#fdLeadAddressSuburb').value.trim() || null,
+            address_state: $('#fdLeadAddressState').value.trim() || null,
+            address_postcode: $('#fdLeadAddressPostcode').value.trim() || null,
+            address_country: $('#fdLeadAddressCountry').value.trim() || null,
+            address_regional_code: $('#fdLeadAddressRegionalCode').value.trim() || null,
             current_visa: $('#fdLeadCurrentVisa').value || null,
             visa_expiry:  $('#fdLeadVisaExpiry').value || null,
             qualification: $('#fdLeadQualification').value || null,

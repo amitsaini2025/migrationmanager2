@@ -17,11 +17,36 @@ class PublicFrontDeskCheckInTest extends TestCase
         $this->assertTrue(Route::has('public.office-check-in.appointments'));
         $this->assertTrue(Route::has('public.office-check-in.submit'));
         $this->assertTrue(Route::has('public.office-check-in.create-lead'));
+        $this->assertTrue(Route::has('public.office-check-in.search-address'));
+        $this->assertTrue(Route::has('public.office-check-in.place-details'));
         $this->assertTrue(Route::has('front-desk.checkin.index'));
 
         $this->assertSame(url('/office-check-in'), route('public.office-check-in.index'));
         $this->assertSame(url('/front-desk/checkin'), route('front-desk.checkin.index'));
         $this->assertNotSame(route('public.office-check-in.index'), route('front-desk.checkin.index'));
+    }
+
+    public function test_public_address_search_requires_query(): void
+    {
+        $this->postJson(route('public.office-check-in.search-address'), [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['query']);
+    }
+
+    public function test_public_place_details_requires_place_id(): void
+    {
+        $this->postJson(route('public.office-check-in.place-details'), [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['place_id']);
+    }
+
+    public function test_office_check_in_page_includes_address_autocomplete_markup(): void
+    {
+        $this->get(route('public.office-check-in.index'))
+            ->assertOk()
+            ->assertSee('id="address-suggestions"', false)
+            ->assertSee('id="address-line-1"', false)
+            ->assertSee('/search-address', false);
     }
 
     public function test_a_visitor_can_open_the_public_office_check_in_page_without_logging_in(): void

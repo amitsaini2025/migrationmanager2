@@ -127,6 +127,12 @@ final class RegisterWebRoutes
         $this->router->post('/office-check-in/create-lead', [PublicFrontDeskCheckInController::class, 'createLead'])
             ->middleware('throttle:8,1')
             ->name('public.office-check-in.create-lead');
+        $this->router->post('/office-check-in/search-address', [PublicFrontDeskCheckInController::class, 'searchAddress'])
+            ->middleware('throttle:30,1')
+            ->name('public.office-check-in.search-address');
+        $this->router->post('/office-check-in/place-details', [PublicFrontDeskCheckInController::class, 'placeDetails'])
+            ->middleware('throttle:30,1')
+            ->name('public.office-check-in.place-details');
 
         /* Legacy aliases: keep /check-in API paths working for existing clients/bookmarks. */
         $this->router->post('/check-in/lookup', [PublicFrontDeskCheckInController::class, 'lookup'])
@@ -141,6 +147,12 @@ final class RegisterWebRoutes
         $this->router->post('/check-in/create-lead', [PublicFrontDeskCheckInController::class, 'createLead'])
             ->middleware('throttle:8,1')
             ->name('public.check-in.create-lead');
+        $this->router->post('/check-in/search-address', [PublicFrontDeskCheckInController::class, 'searchAddress'])
+            ->middleware('throttle:30,1')
+            ->name('public.check-in.search-address');
+        $this->router->post('/check-in/place-details', [PublicFrontDeskCheckInController::class, 'placeDetails'])
+            ->middleware('throttle:30,1')
+            ->name('public.check-in.place-details');
 
         $this->router->middleware('throttle:60,1')->group(function () {
             $this->router->get('/appointment/pay/{token}', [PublicAppointmentPaymentController::class, 'show'])->name('public.appointment.pay');

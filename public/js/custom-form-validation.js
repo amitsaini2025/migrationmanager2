@@ -656,6 +656,61 @@ function mmNoteSaveErrorMessage(xhr) {
 	return 'Could not save the note. Please try again.';
 }
 
+function mmWafEditorValue(el) {
+	if (!el) {
+		return '';
+	}
+	if (typeof tinymce !== 'undefined' && el.id && tinymce.get(el.id) && typeof tinymce.get(el.id).getContent === 'function') {
+		return tinymce.get(el.id).getContent() || '';
+	}
+	return el.value != null ? String(el.value) : '';
+}
+
+function mmStampWafField(form, fieldName) {
+	var el = form.querySelector('textarea[name="' + fieldName + '"]');
+	if (!el) {
+		return;
+	}
+	var editorLive = typeof tinymce !== 'undefined' && el.id && tinymce.get(el.id);
+	if (!editorLive && !el.classList.contains('tinymce-editor')) {
+		return;
+	}
+	var encoded = mmUtf8ToBase64(mmWafEditorValue(el));
+	if (!encoded) {
+		return;
+	}
+	el.value = encoded;
+	var encodingName = fieldName + '_encoding';
+	var hidden = form.querySelector('input[name="' + encodingName + '"]');
+	if (!hidden) {
+		hidden = document.createElement('input');
+		hidden.type = 'hidden';
+		hidden.name = encodingName;
+		form.appendChild(hidden);
+	}
+	hidden.value = 'base64';
+}
+
+/** Encode TinyMCE bodies on a normal form submit so the WAF does not see raw HTML. */
+function mmStampWafRichText(form) {
+	if (!form) {
+		return;
+	}
+	mmStampWafField(form, 'message');
+	mmStampWafField(form, 'description');
+	mmStampWafField(form, 'email_signature');
+}
+
+function mmWafEncodedDescription(value) {
+	var text = value != null ? String(value) : '';
+	var encoded = mmUtf8ToBase64(text);
+	if (!encoded) {
+		return { description: text };
+	}
+	return { description: encoded, description_encoding: 'base64' };
+}
+window.mmWafEncodedDescription = mmWafEncodedDescription;
+
 function mmShowNoteSaveError(message) {
 	if (typeof toastr !== 'undefined') {
 		toastr.error(message);
@@ -2620,6 +2675,7 @@ function customValidate(formName, savetype = '')
 						var noteid = $('#appkicationsendmail input[name="noteid"]').val();
 						var myform = document.getElementById('appkicationsendmail');
 						var fd = new FormData(myform);
+						mmPrepareComposeEmailFormData(myform, fd, $('meta[name="csrf-token"]').attr('content') || '');
 						$.ajax({
 							type:'post',
 							url:$("form[name="+formName+"]").attr('action'),
@@ -3387,7 +3443,12 @@ function customInvoiceValidate(formName, savetype)
 					}
 				else
 					{
-
+						var nativeForm = document.querySelector('form[name="' + formName + '"]');
+						if (nativeForm) {
+							nativeForm.addEventListener('submit', function () {
+								mmStampWafRichText(nativeForm);
+							}, { once: true });
+						}
 						$("form[name="+formName+"]").submit();
 						return true;
 					}

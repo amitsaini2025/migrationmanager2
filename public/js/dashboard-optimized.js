@@ -351,16 +351,27 @@ function extendDeadline() {
     }
 
     if (flag) {
+        var deadlineNote = $('#assignnote').val();
+        if (typeof tinymce !== 'undefined' && tinymce.get('assignnote') && typeof tinymce.get('assignnote').getContent === 'function') {
+            deadlineNote = tinymce.get('assignnote').getContent() || '';
+        }
+        var deadlinePayload = (typeof mmWafEncodedDescription === 'function')
+            ? mmWafEncodedDescription(deadlineNote)
+            : { description: deadlineNote };
+        var deadlineData = {
+            note_id: $('#note_id').val(),
+            unique_group_id: $('#unique_group_id').val(),
+            description: deadlinePayload.description,
+            note_deadline: $('#note_deadline').val()
+        };
+        if (deadlinePayload.description_encoding) {
+            deadlineData.description_encoding = deadlinePayload.description_encoding;
+        }
         $.ajax({
             type: 'POST',
             url: window.dashboardRoutes.extendDeadline,
             headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-            data: {
-                note_id: $('#note_id').val(),
-                unique_group_id: $('#unique_group_id').val(),
-                description: $('#assignnote').val(),
-                note_deadline: $('#note_deadline').val()
-            },
+            data: deadlineData,
             success: function(response) {
                 $('.popuploader').hide();
                 $('#extend_note_popup').modal('hide');

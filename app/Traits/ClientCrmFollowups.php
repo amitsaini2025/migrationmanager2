@@ -49,6 +49,7 @@ use App\Support\ClientDetailAccountTab;
 use App\Support\ClientDetailChecklistsTab;
 use App\Support\ClientDetailTabs;
 use App\Support\ClientMatterSidebarStatus;
+use App\Support\ComposeEmailPayload;
 use App\Support\NoteDescriptionHtml;
 use App\Support\StaffClientVisibility;
 use App\Support\WorkflowAssignment;
@@ -300,6 +301,7 @@ trait ClientCrmFollowups
     public function uploadmail(Request $request)
     {
         $requestData = $request->all();
+        $requestData['message'] = ComposeEmailPayload::decodeMessage($requestData);
         $obj = new EmailLog;
         $obj->user_id = Auth::user()->id;
         $obj->from_mail = $requestData['from'];
@@ -1895,6 +1897,7 @@ trait ClientCrmFollowups
     {
         try {
             $requestData = $request->all();
+            $requestData['description'] = NoteDescriptionHtml::decodeFromRequest($requestData);
 
             // Validate required fields
             if (empty($requestData['client_id'])) {
@@ -2213,6 +2216,7 @@ trait ClientCrmFollowups
     {
         try {
             $requestData = $request->all();
+            $requestData['description'] = NoteDescriptionHtml::decodeFromRequest($requestData);
 
             // Decode the client ID - handle empty/null for personal actions
             $clientId = null;
@@ -2308,6 +2312,9 @@ trait ClientCrmFollowups
      */
     public function updateAction(Request $request)
     {
+        $request->merge([
+            'description' => NoteDescriptionHtml::decodeFromRequest($request->all()),
+        ]);
         $validated = $request->validate([
             'note_id' => 'required|integer|exists:notes,id',
             'description' => 'required|string',
@@ -2449,6 +2456,7 @@ trait ClientCrmFollowups
     {
         try {
             $requestData = $request->all();
+            $requestData['description'] = NoteDescriptionHtml::decodeFromRequest($requestData);
 
             // Decode the client ID - handle empty/null for personal actions
             $clientId = null;

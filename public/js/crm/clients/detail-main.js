@@ -7555,6 +7555,10 @@ success: function(response) {
 
             if (flag) {
 
+                var followupDescription = (typeof mmWafEncodedDescription === 'function')
+                    ? mmWafEncodedDescription(assignnoteValue)
+                    : { description: assignnoteValue };
+
                 $.ajax({
 
                     type: 'POST',
@@ -7567,7 +7571,9 @@ success: function(response) {
 
                         note_type: 'follow_up',
 
-                        description: assignnoteValue,
+                        description: followupDescription.description,
+
+                        description_encoding: followupDescription.description_encoding || '',
 
                         client_id: $('#assign_client_id').val(),
 

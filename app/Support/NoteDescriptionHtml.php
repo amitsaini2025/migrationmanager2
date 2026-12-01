@@ -35,21 +35,7 @@ class NoteDescriptionHtml
      */
     public static function decodeFromRequest(array $requestData): string
     {
-        $description = $requestData['description'] ?? '';
-        if (! is_string($description)) {
-            return '';
-        }
-
-        if (($requestData['description_encoding'] ?? '') !== 'base64') {
-            return $description;
-        }
-
-        $decoded = base64_decode($description, true);
-        if ($decoded === false || ! mb_check_encoding($decoded, 'UTF-8')) {
-            return $description;
-        }
-
-        return str_replace("\0", '', $decoded);
+        return ComposeEmailPayload::decodeField($requestData, 'description');
     }
 
     public static function forDisplay(?string $description): string

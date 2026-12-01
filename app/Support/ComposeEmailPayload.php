@@ -11,17 +11,33 @@ final class ComposeEmailPayload
      * Decode message body when the front-end sent it base64-encoded to avoid WAF/mod_security blocks
      * on HTML, URLs, and special characters in multipart POST bodies.
      */
-    public static function decodeMessage(array $requestData): string
+    /**
+     * Decode a field when the front-end sent it base64-encoded ({field}_encoding=base64).
+     *
+     * @param  array<string, mixed>  $requestData
+     */
+    public static function decodeField(array $requestData, string $field): string
     {
-        $message = (string) ($requestData['message'] ?? '');
-
-        if (($requestData['message_encoding'] ?? '') !== 'base64') {
-            return $message;
+        $value = $requestData[$field] ?? '';
+        if (! is_string($value)) {
+            return '';
         }
 
-        $decoded = base64_decode($message, true);
+        if (($requestData[$field.'_encoding'] ?? '') !== 'base64') {
+            return $value;
+        }
 
-        return $decoded !== false ? $decoded : $message;
+        $decoded = base64_decode($value, true);
+        if ($decoded === false || ! mb_check_encoding($decoded, 'UTF-8')) {
+            return $value;
+        }
+
+        return str_replace("\0", '', $decoded);
+    }
+
+    public static function decodeMessage(array $requestData): string
+    {
+        return self::decodeField($requestData, 'message');
     }
 
     /**

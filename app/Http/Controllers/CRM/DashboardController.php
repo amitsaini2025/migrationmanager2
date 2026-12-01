@@ -15,6 +15,7 @@ use App\Services\StaffFileTimeService;
 use App\Services\StaffMatterSessionService;
 use App\Services\StaffPersonalCalendarFeedService;
 use App\Services\StaffWorkloadService;
+use App\Support\NoteDescriptionHtml;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -240,6 +241,9 @@ class DashboardController extends Controller
     public function extendDeadlineDate(Request $request)
     {
         try {
+            $request->merge([
+                'description' => NoteDescriptionHtml::decodeFromRequest($request->all()),
+            ]);
             $this->validate($request, [
                 'note_id' => 'required|integer',
                 'unique_group_id' => 'required|string',

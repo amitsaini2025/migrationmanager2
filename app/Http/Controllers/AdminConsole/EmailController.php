@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Email;
 use App\Models\Staff;
 use App\Services\SesSenderService;
+use App\Support\ComposeEmailPayload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -116,6 +117,7 @@ class EmailController extends Controller
             ]);
 
             $requestData = $request->all();
+            $requestData['email_signature'] = ComposeEmailPayload::decodeField($requestData, 'email_signature');
             $obj = new Email;
             $obj->email = @$requestData['email'];
             $obj->email_signature = @$requestData['email_signature'];
@@ -169,6 +171,7 @@ class EmailController extends Controller
         ]);
 
         $requestData = $request->all();
+        $requestData['email_signature'] = ComposeEmailPayload::decodeField($requestData, 'email_signature');
 
         $obj = Email::find($id);
         if (! $obj) {

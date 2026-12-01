@@ -393,7 +393,7 @@ class BookingAppointmentsController extends Controller
 
         $calendarTypes = app(StaffPersonalCalendarFeedService::class)->bookingCalendarTypeOptions();
 
-        return view('crm.booking.appointments.calendar-v6', compact('type', 'appointments', 'calendarTitle', 'stats', 'consultants', 'calendarTypes'));
+        return view('crm.booking.appointments.calendar', compact('type', 'appointments', 'calendarTitle', 'stats', 'consultants', 'calendarTypes'));
     }
 
     /**

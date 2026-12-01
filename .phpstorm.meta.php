@@ -8832,7 +8832,7 @@ namespace PHPSTORM_META {
 'components.shared.form-fields.visa-field','components.shared.form-fields.work-experience-field','components.standalone-lucide','crm.access.dashboard','crm.access.detail-gate',
 'crm.access.my_grants','crm.access.queue','crm.apikey','crm.archived.index','crm.assignee.action',
 'crm.assignee.action_completed','crm.assignee.assign_by_me','crm.assignee.assign_to_me','crm.assignee.completed','crm.assignee.index',
-'crm.auditlogs.index','crm.booking.appointments.calendar-v6','crm.booking.appointments.edit','crm.booking.appointments.index','crm.booking.appointments.show',
+'crm.auditlogs.index','crm.booking.appointments.calendar','crm.booking.appointments.edit','crm.booking.appointments.index','crm.booking.appointments.show',
 'crm.booking.sync.dashboard','crm.broadcasts.index','crm.change_password','crm.clients.addclientmodal','crm.clients.analytics-dashboard',
 'crm.clients.client_detail_info','crm.clients.clientreceiptlist','crm.clients.clientsemaillist','crm.clients.clientsmatterslist','crm.clients.closedmatterslist',
 'crm.clients.company_edit','crm.clients.detail','crm.clients.detail_temp','crm.clients.edit','crm.clients.editclientmodal',

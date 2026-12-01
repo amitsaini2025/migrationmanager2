@@ -106,7 +106,7 @@
         maxAttempts = maxAttempts || 100;
         function ready() {
             return typeof FullCalendar !== 'undefined' && FullCalendar.Calendar &&
-                typeof FullCalendarPlugins !== 'undefined';
+                typeof FullCalendarPlugins !== 'undefined' && FullCalendarPlugins.themePlugin;
         }
         if (ready()) {
             callback();

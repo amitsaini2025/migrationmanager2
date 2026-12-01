@@ -40,7 +40,7 @@ A comprehensive Laravel-based Customer Relationship Management (CRM) system spec
 ## Technology Stack
 
 - **Backend**: Laravel 13.x (PHP 8.3+)
-- **Frontend**: Bootstrap (via `app.min.css`), jQuery, DataTables, Tom Select (`mmSelect` bridge), Flatpickr, FullCalendar v6, Alpine.js, Tailwind CSS, Lucide icons (`IconHelper` / `@icon`)
+- **Frontend**: Bootstrap (via `app.min.css`), jQuery, DataTables, Tom Select (`mmSelect` bridge), Flatpickr, FullCalendar v7, Alpine.js, Tailwind CSS, Lucide icons (`IconHelper` / `@icon`)
 - **Charts**: Chart.js **4.4.0** (jsDelivr CDN, `chart.umd.min.js`) for leads analytics, e-signature dashboards, client insights, staff login analytics, and financial analytics — one version across these pages
 - **Build**: Vite 8.x (`laravel-vite-plugin` 3.x)
 - **Realtime**: Laravel Reverb + Laravel Echo / Pusher JS (matter messages, broadcasts)

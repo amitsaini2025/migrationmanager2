@@ -135,7 +135,7 @@
 @section('scripts')
 <script>
 (function checkFullCalendar() {
-    if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar && typeof FullCalendarPlugins !== 'undefined') {
+    if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar && typeof FullCalendarPlugins !== 'undefined' && FullCalendarPlugins.themePlugin) {
         initializeCalendar();
     } else {
         setTimeout(checkFullCalendar, 50);

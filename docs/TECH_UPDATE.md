@@ -15,7 +15,7 @@ What **is** live today:
 | Area | Status |
 |------|--------|
 | Select2 → Tom Select | **Largely complete** (core migration ~18 May 2026) |
-| Vite | **Minimal** — 3 entries only (`app.css`, `fullcalendar-v6.css`, `app.js`) |
+| Vite | **Minimal** — 3 entries only (`app.css`, `fullcalendar.css`, `app.js`) |
 | Font Awesome | **Removed from CRM layouts** — Lucide only via Vite; legacy FA embedded in `app.min.css` for login/non-CRM pages |
 | Lucide / IconHelper | **Complete** — IconHelper, `@icon`, `lucide-init.js`, `crmIcon()`; FA bundle removed |
 | Phase 2 asset bundling | **Not started** |
@@ -43,7 +43,7 @@ This document is the source of truth for what remains and how to apply it.
 **Vite inputs today** (`vite.config.js`):
 
 - `resources/css/app.css`
-- `resources/css/fullcalendar-v6.css`
+- `resources/css/fullcalendar.css`
 - `resources/js/app.js`
 
 **CRM layouts** (`resources/views/layouts/crm_client_detail.blade.php`) still load many raw `<script src="{{ asset('js/...') }}">` tags plus vendor CSS/JS from `public/`.
@@ -277,7 +277,7 @@ The following were described as done on 26–27 Jun but are **not present** on `
 | TinyMCE | `public/js/tinymce/` | npm TinyMCE 7 + Vite init |
 | ApexCharts | legacy/copied if present | npm + Vite init |
 | signature_pad | in `package.json` | Vite init per page |
-| FullCalendar | Vite on calendar-v6 page only | Extend pattern |
+| FullCalendar | Vite v7 on the booking calendar page | Extend pattern |
 
 ---
 
@@ -349,7 +349,7 @@ gantt
 - [ ] No new console errors on: client detail, leads list, compose email, dashboard
 - [ ] Tom Select dropdowns visible in modals (`dropdownParent: 'body'` where needed)
 - [ ] DataTables pages load and export buttons work
-- [ ] Calendar page (FullCalendar v6) still initialises
+- [ ] Calendar page (FullCalendar v7) still initialises
 - [ ] Document sign/create flows (TinyMCE) unaffected until Phase 2e
 - [ ] Smoke test on staging with production-like asset build (`npm run build`, not `npm run dev`)
 

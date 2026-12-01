@@ -4,7 +4,7 @@
 @section('content')
 
 {{-- FullCalendar v7 classic theme ships with app.js. This file only adds status colors. --}}
-@vite(['resources/css/fullcalendar-v6.css'])
+@vite(['resources/css/fullcalendar.css'])
 
 <div class="section-body">
     <div class="row">
@@ -40,7 +40,7 @@
                     <h4>
                         @icon('fa-calendar-alt', ['class' => 'mr-2'])
                         <span @if($type === 'tourist') title="Vijay(Tourist Visa)" @endif>{{ $calendarTitle }}</span>
-                        <small class="text-muted">(Website Bookings - v6)</small>
+                        <small class="text-muted">(Website Bookings)</small>
                     </h4>
                     <div class="card-header-action">
                         <button onclick="location.reload()" class="btn btn-sm btn-info">
@@ -114,7 +114,7 @@
                     </div>
 
                     <!-- Calendar -->
-                    <div id="calendar" class="calendar-v6-container"></div>
+                    <div id="calendar" class="booking-calendar"></div>
                 </div>
             </div>
         </div>
@@ -134,8 +134,8 @@ function waitForFullCalendar(callback, maxAttempts = 50) {
     const checkInterval = setInterval(() => {
         attempts++;
         
-        if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar && 
-            typeof FullCalendarPlugins !== 'undefined') {
+        if (typeof FullCalendar !== 'undefined' && FullCalendar.Calendar &&
+            typeof FullCalendarPlugins !== 'undefined' && FullCalendarPlugins.themePlugin) {
             clearInterval(checkInterval);
             console.log('FullCalendar v7 detected, initializing calendar...');
             callback();
@@ -227,7 +227,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Event source - fetch from API
         events: async function(fetchInfo, successCallback, failureCallback) {
-            console.log('Loading events for v6...', {
+            console.log('Loading events...', {
                 start: fetchInfo.startStr,
                 end: fetchInfo.endStr
             });
@@ -687,12 +687,6 @@ document.addEventListener('DOMContentLoaded', function() {
         calEvent.setExtendedProp('is_paid', true);
         calEvent.setExtendedProp('payment_status', 'Paid');
         calEvent.setExtendedProp('final_amount', paidAmount);
-
-        if (calEvent.el) {
-            calEvent.el.style.setProperty('background-color', '#007bff', 'important');
-            calEvent.el.style.setProperty('border-color', '#007bff', 'important');
-            calEvent.el.style.setProperty('color', '#fff', 'important');
-        }
     }
 
     window.markAppointmentManualPayment = function(appointmentId) {
@@ -1581,7 +1575,7 @@ document.addEventListener('DOMContentLoaded', function() {
     color: #fff !important;
 }
 
-.calendar-v6-container .event-paid {
+.booking-calendar .event-paid {
     background-color: #007bff !important;
     border-color: #007bff !important;
     color: #fff !important;

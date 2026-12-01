@@ -144,7 +144,7 @@ class StaffPersonalCalendarFeedService
     }
 
     /**
-     * Calendar types exposed on the full booking calendar pages (sidebar + calendar-v6 switcher).
+     * Calendar types exposed on the full booking calendar pages (sidebar + booking calendar switcher).
      *
      * @return list<array{key: string, label: string}>
      */

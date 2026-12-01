@@ -1,7 +1,7 @@
 # Dashboard & booking calendar (website bookings)
 
 **Status:** implemented (local).  
-**Scope:** CRM dashboard calendar widget, booking calendar (`calendar-v6`), Admin Console staff default calendar, shared appointment modal.
+**Scope:** CRM dashboard calendar widget, booking calendar, Admin Console staff default calendar, shared appointment modal.
 
 This document covers the calendar work done to align the dashboard widget with the full booking calendar UX, without merging the two into one page.
 
@@ -12,7 +12,7 @@ This document covers the calendar work done to align the dashboard widget with t
 | Surface | Route / location | Role |
 |---|---|---|
 | Dashboard calendar | `/dashboard` (`x-dashboard.staff-calendar`) | Glance view: one home calendar + agenda list |
-| Booking calendar | `/booking/calendar/{type}` (`calendar-v6`) | Operations: status, transfer, reschedule, cancel |
+| Booking calendar | `/booking/calendar/{type}` | Operations: status, transfer, reschedule, cancel |
 | Admin Console | Staff create / edit / view | Set per-staff default website calendar |
 
 Both calendars read **website bookings** (`booking_appointments`) filtered by consultant `calendar_type`.
@@ -131,7 +131,7 @@ Outline action buttons in the appointment modal use darker text on tinted backgr
 |---|---|
 | Feed / defaults | `app/Services/StaffPersonalCalendarFeedService.php` |
 | Dashboard | `app/Http/Controllers/CRM/DashboardController.php`, `resources/views/crm/dashboard-optimized.blade.php`, `resources/views/components/dashboard/staff-calendar.blade.php`, `public/js/dashboard-calendar.js`, `public/css/dashboard-calendar.css` |
-| Booking calendar | `app/Http/Controllers/CRM/BookingAppointmentsController.php`, `resources/views/crm/booking/appointments/calendar-v6.blade.php` |
+| Booking calendar | `app/Http/Controllers/CRM/BookingAppointmentsController.php`, `resources/views/crm/booking/appointments/calendar.blade.php` |
 | Shared modal | `partials/event-modals.blade.php`, `public/js/booking-appointment-modal.js`, `public/css/booking-appointment-modal.css` |
 | Admin Console | `app/Http/Controllers/AdminConsole/StaffController.php`, staff create/edit/view + `partials/default-calendar-type.blade.php`, `app/Models/Staff.php` |
 | Tests | `tests/Unit/Services/StaffPersonalCalendarFeedServiceTest.php` |
@@ -153,5 +153,5 @@ Outline action buttons in the appointment modal use darker text on tinted backgr
 ## 11. Optional follow-ups (not done)
 
 - Point both UIs at one shared appointments query (same date window + status rules)  
-- Load shared modal JS on booking calendar-v6 instead of the large inline script  
+- Load shared modal JS on the booking calendar instead of the large inline script  
 - Persist last-selected calendar in session/localStorage after switching via “Other calendars”

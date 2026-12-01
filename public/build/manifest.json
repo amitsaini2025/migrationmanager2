@@ -12,13 +12,13 @@
     "src": "resources/css/app.css",
     "isEntry": true
   },
-  "resources/css/fullcalendar-v6.css": {
-    "file": "assets/fullcalendar-v6--8xTkf71.css",
-    "name": "fullcalendar-v6",
+  "resources/css/fullcalendar.css": {
+    "file": "assets/fullcalendar-BeXV5I1O.css",
+    "name": "fullcalendar",
     "names": [
-      "fullcalendar-v6.css"
+      "fullcalendar.css"
     ],
-    "src": "resources/css/fullcalendar-v6.css",
+    "src": "resources/css/fullcalendar.css",
     "isEntry": true
   },
   "resources/css/icons.css": {

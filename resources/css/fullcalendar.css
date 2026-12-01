@@ -1,7 +1,7 @@
 /* FullCalendar v7 status colors for the booking calendar.
    The classic theme stylesheet is imported from resources/js/app.js. */
 
-.calendar-v6-container {
+.booking-calendar {
     --fc-classic-button: #007bff;
     --fc-classic-button-border: #007bff;
     --fc-classic-button-strong: #0056b3;
@@ -11,44 +11,44 @@
     font-family: inherit;
 }
 
-.calendar-v6-container .event-pending {
+.booking-calendar .event-pending {
     background-color: #ffc107 !important;
     border-color: #ffc107 !important;
     color: #000 !important;
 }
 
-.calendar-v6-container .event-confirmed {
+.booking-calendar .event-confirmed {
     background-color: #28a745 !important;
     border-color: #28a745 !important;
     color: #fff !important;
 }
 
-.calendar-v6-container .event-completed {
+.booking-calendar .event-completed {
     background-color: #17a2b8 !important;
     border-color: #17a2b8 !important;
     color: #fff !important;
 }
 
-.calendar-v6-container .event-cancelled {
+.booking-calendar .event-cancelled {
     background-color: #dc3545 !important;
     border-color: #dc3545 !important;
     color: #fff !important;
     text-decoration: line-through !important;
 }
 
-.calendar-v6-container .event-no-show {
+.booking-calendar .event-no-show {
     background-color: #6c757d !important;
     border-color: #6c757d !important;
     color: #fff !important;
     opacity: 0.7 !important;
 }
 
-.calendar-v6-container .event-pending,
-.calendar-v6-container .event-confirmed,
-.calendar-v6-container .event-completed,
-.calendar-v6-container .event-cancelled,
-.calendar-v6-container .event-no-show,
-.calendar-v6-container .event-paid,
-.calendar-v6-container .event-awaiting_confirmation {
+.booking-calendar .event-pending,
+.booking-calendar .event-confirmed,
+.booking-calendar .event-completed,
+.booking-calendar .event-cancelled,
+.booking-calendar .event-no-show,
+.booking-calendar .event-paid,
+.booking-calendar .event-awaiting_confirmation {
     cursor: pointer;
 }

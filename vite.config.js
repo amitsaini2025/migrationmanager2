@@ -17,7 +17,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
-                'resources/css/fullcalendar-v6.css',
+                'resources/css/fullcalendar.css',
                 'resources/css/icons.css',
                 'resources/css/vendor-libs.css',
                 'resources/js/app.js',

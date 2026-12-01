@@ -32,7 +32,7 @@ Tom Select **works today** via npm → `copy-tom-select.cjs` → `public/js/`. T
 | Bootstrap JS | CDN 5.3.7 | — | — | before `scripts.js` |
 | TinyMCE | self-hosted | — | `public/js/tinymce/` | same layouts (**Phase 2e**, out of scope here) |
 
-**Vite today** (`vite.config.js`): `app.css`, `fullcalendar-v6.css`, `icons.css`, `app.js`, `lucide-init.js` only.
+**Vite today** (`vite.config.js`): `app.css`, `fullcalendar.css`, `icons.css`, `app.js`, `lucide-init.js` only.
 
 **Layouts affected:** All CRM pages extend one of:
 

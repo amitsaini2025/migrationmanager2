@@ -1444,6 +1444,9 @@ class CRMUtilityController extends Controller
         $anySendSuccess = false;
         $lastSendSubject = $baseSubject;
         $lastSendMessage = $baseMessage;
+        $firstEmailTemplateId = (int) ($requestData['template'] ?? 0);
+        $embedFirstEmailImages = $firstEmailTemplateId > 0
+            && EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST)->whereKey($firstEmailTemplateId)->exists();
 
         if ($saved && $obj->id) {
             foreach ($emailToRecipients as $l) {
@@ -1489,7 +1492,7 @@ class CRMUtilityController extends Controller
 
                     $this->emailService->sendEmail(
                         'emails.template',
-                        ['content' => $message],
+                        ['content' => $message, 'embedFirstEmailImages' => $embedFirstEmailImages],
                         $recipientEmail,
                         $subject,
                         $requestData['email_from'],

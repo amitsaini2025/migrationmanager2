@@ -38,7 +38,13 @@
                 <tr>
                   <td style="padding:0;color:#111827;">
                     <div style="font-size:16px;line-height:24px;font-family:Arial,sans-serif;color:#111827;">
-                      {!! isset($array['content']) ? $array['content'] : (isset($content) ? $content : '') !!}
+                      @php
+                        $emailBody = isset($array['content']) ? $array['content'] : ($content ?? '');
+                        if (! empty($embedFirstEmailImages) && isset($message) && is_object($message) && method_exists($message, 'embed')) {
+                            $emailBody = \App\Support\FirstEmailInlineImage::embed((string) $emailBody, $message);
+                        }
+                      @endphp
+                      {!! $emailBody !!}
                     </div>
                     <p style="margin-top:20px;font-size:14px;line-height:22px;font-family:Arial,sans-serif;color:#111827;">
                       Consumer guide: <a href="https://www.mara.gov.au/get-help-visa-subsite/FIles/consumer_guide_english.pdf" style="color:#2563eb;text-decoration:underline;">https://www.mara.gov.au/get-help-visa-subsite/FIles/consumer_guide_english.pdf</a>

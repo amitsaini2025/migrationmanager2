@@ -58,6 +58,62 @@ class NoteDescriptionHtmlTest extends TestCase
         ], NoteDescriptionHtml::forFeedList('', 'note'));
     }
 
+    public function test_decode_from_request_returns_plain_when_not_base64(): void
+    {
+        $html = '<p>Client works FT and is married.</p>';
+
+        Assert::assertSame(
+            $html,
+            NoteDescriptionHtml::decodeFromRequest(['description' => $html])
+        );
+    }
+
+    public function test_decode_from_request_decodes_base64_utf8_body(): void
+    {
+        $html = '<p>Client works FT.</p><p>Visit https://example.com/path?a=1&amp;b=2</p>';
+        $encoded = base64_encode($html);
+
+        Assert::assertSame(
+            $html,
+            NoteDescriptionHtml::decodeFromRequest([
+                'description' => $encoded,
+                'description_encoding' => 'base64',
+            ])
+        );
+    }
+
+    public function test_decode_from_request_falls_back_on_invalid_base64(): void
+    {
+        Assert::assertSame(
+            'not-valid-base64!!!',
+            NoteDescriptionHtml::decodeFromRequest([
+                'description' => 'not-valid-base64!!!',
+                'description_encoding' => 'base64',
+            ])
+        );
+    }
+
+    public function test_decode_from_request_ignores_non_string_description(): void
+    {
+        Assert::assertSame('', NoteDescriptionHtml::decodeFromRequest([
+            'description' => ['<p>nested</p>'],
+            'description_encoding' => 'base64',
+        ]));
+    }
+
+    public function test_decode_from_request_strips_null_bytes(): void
+    {
+        $html = "<p>Note\0 body</p>";
+
+        Assert::assertSame(
+            '<p>Note body</p>',
+            NoteDescriptionHtml::decodeFromRequest([
+                'description' => base64_encode($html),
+                'description_encoding' => 'base64',
+            ])
+        );
+    }
+
     public function test_list_and_expand_wires_stay_in_place(): void
     {
         $trait = (string) file_get_contents(app_path('Traits/ClientCrmFollowups.php'));

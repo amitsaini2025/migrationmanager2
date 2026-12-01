@@ -53,6 +53,9 @@ class ClientNotesController extends Controller
     {
         // dd($request->all());
         $response = []; // Initialize response array
+        $request->merge([
+            'description' => NoteDescriptionHtml::decodeFromRequest($request->all()),
+        ]);
         $isUpdate = isset($request->noteid) && $request->noteid != '';
         $noteClientId = (int) ($request->input('client_id') ?: $request->input('lead_id'));
         if ($isUpdate) {

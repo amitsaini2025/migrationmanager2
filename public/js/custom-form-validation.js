@@ -572,6 +572,98 @@ function mmPrepareComposeEmailFormData(myform, fd, csrfToken) {
 	}
 }
 
+/** Live note HTML from the TinyMCE instance on this form, then the textarea. */
+function mmNoteDescriptionValue(myform) {
+	if (!myform || typeof myform.querySelector !== 'function') {
+		return '';
+	}
+	var descriptionEl = myform.querySelector('textarea[name="description"]');
+	if (!descriptionEl) {
+		return '';
+	}
+	if (typeof tinymce !== 'undefined' && descriptionEl.id && tinymce.get(descriptionEl.id)) {
+		var editor = tinymce.get(descriptionEl.id);
+		if (typeof editor.save === 'function') {
+			editor.save();
+		}
+		if (typeof editor.getContent === 'function') {
+			return editor.getContent() || '';
+		}
+	}
+	return descriptionEl.value != null ? String(descriptionEl.value) : '';
+}
+
+function mmFormDataReplace(fd, key, value) {
+	if (typeof fd.set === 'function') {
+		fd.set(key, value);
+		return;
+	}
+	if (typeof fd.delete === 'function') {
+		fd.delete(key);
+	}
+	fd.append(key, value);
+}
+
+/** Apply WAF-safe encoding to note FormData before POST /create-note. */
+function mmPrepareNoteFormData(myform, fd) {
+	if (!myform || !fd) {
+		return;
+	}
+	var descriptionEl = myform.querySelector('textarea[name="description"]');
+	var descriptionVal = mmNoteDescriptionValue(myform);
+	var editorLive = descriptionEl && typeof tinymce !== 'undefined' && descriptionEl.id && tinymce.get(descriptionEl.id);
+	if (descriptionVal === '') {
+		if (editorLive) {
+			mmFormDataReplace(fd, 'description', '');
+		}
+		return;
+	}
+	var encodedDescription = mmUtf8ToBase64(descriptionVal);
+	if (!encodedDescription) {
+		return;
+	}
+	mmFormDataReplace(fd, 'description', encodedDescription);
+	mmFormDataReplace(fd, 'description_encoding', 'base64');
+}
+
+/** User-facing message for note save 403 (Laravel JSON vs WAF HTML). */
+function mmNoteSave403Message(xhr) {
+	if (!xhr || xhr.status !== 403) {
+		return null;
+	}
+	var responseText = xhr.responseText || '';
+	var isHtml = /<html[\s>]/i.test(responseText) || /<!DOCTYPE/i.test(responseText);
+	if (isHtml || (responseText.indexOf('Forbidden') !== -1 && !(xhr.responseJSON && xhr.responseJSON.message))) {
+		return 'The server blocked this note (security filter). Try removing special characters or pasted formatting, or contact support if it persists.';
+	}
+	if (xhr.responseJSON && xhr.responseJSON.message) {
+		return xhr.responseJSON.message;
+	}
+	return 'Access denied. You may not have permission to save this note.';
+}
+
+function mmNoteSaveErrorMessage(xhr) {
+	var msg403 = mmNoteSave403Message(xhr);
+	if (msg403) {
+		return msg403;
+	}
+	if (xhr && xhr.status === 419) {
+		return 'Security token expired. Please refresh the page and try again.';
+	}
+	if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+		return xhr.responseJSON.message;
+	}
+	return 'Could not save the note. Please try again.';
+}
+
+function mmShowNoteSaveError(message) {
+	if (typeof toastr !== 'undefined') {
+		toastr.error(message);
+		return;
+	}
+	$('.custom-error-msg').empty().append($('<span class="alert alert-danger"></span>').text(message));
+}
+
 function customValidate(formName, savetype = '')
 	{ //alert(formName);
 		if (formName === 'convert_lead_to_client') {
@@ -610,6 +702,10 @@ function customValidate(formName, savetype = '')
 		if (formName === 'change_matter_assignee') {
 			console.log('[ChangeMatterAssignee] inputs to validate count=', $inputsToValidate.length, 'selector= #changeMatterAssigneeModal form[name=change_matter_assignee] :input[data-valid]');
 		}
+		if (formName === 'notetermform' || formName === 'notetermform_n' || formName === 'clientnotetermform' || formName === 'appnotetermform') {
+			mmNoteDescriptionValue(document.getElementById(formName));
+		}
+
 		$inputsToValidate.each(function(){
 			var dataValidation = $(this).attr('data-valid');
 			var splitDataValidation = dataValidation.split(' ');
@@ -848,6 +944,7 @@ function customValidate(formName, savetype = '')
 				var noteid = $('#appnotetermform input[name="noteid"]').val();
 						var myform = document.getElementById('appnotetermform');
 						var fd = new FormData(myform);
+						mmPrepareNoteFormData(myform, fd);
 						$.ajax({
 							type:'post',
 							url:$("form[name="+formName+"]").attr('action'),
@@ -872,6 +969,10 @@ function customValidate(formName, savetype = '')
 									$('#create_matternote .customerror').html('<span class="alert alert-danger">'+obj.message+'</span>');
 
 								}
+							},
+							error: function(xhr){
+								$('.popuploader').hide();
+								$('#create_matternote .customerror').html('<span class="alert alert-danger">'+mmNoteSaveErrorMessage(xhr)+'</span>');
 							}
 						});
 					}else if(formName == 'clientnotetermform')
@@ -880,6 +981,7 @@ function customValidate(formName, savetype = '')
 						var client_id = $('input[name="client_id"]').val();
 						var myform = document.getElementById('clientnotetermform');
 						var fd = new FormData(myform);
+						mmPrepareNoteFormData(myform, fd);
 						$.ajax({
 							type:'post',
 							url:$("form[name="+formName+"]").attr('action'),
@@ -912,6 +1014,10 @@ function customValidate(formName, savetype = '')
 									$('.custom-error-msg').html('<span class="alert alert-danger">'+obj.message+'</span>');
 
 								}
+							},
+							error: function(xhr){
+								$('.popuploader').hide();
+								mmShowNoteSaveError(mmNoteSaveErrorMessage(xhr));
 							}
 						});
 					}else if(formName == 'clientcontact')
@@ -2642,6 +2748,7 @@ function customValidate(formName, savetype = '')
 					var client_id = $('input[name="client_id"]').val() || window.ClientDetailConfig?.clientId;
 					var myform = document.getElementById('notetermform');
 						var fd = new FormData(myform);
+						mmPrepareNoteFormData(myform, fd);
 						$.ajax({
 							type:'post',
 							url:$("form[name="+formName+"]").attr('action'),
@@ -2679,6 +2786,10 @@ function customValidate(formName, savetype = '')
 								} else {
 									$('.custom-error-msg').html('<span class="alert alert-danger">'+obj.message+'</span>');
 								}
+							},
+							error: function(xhr){
+								$('.popuploader').hide();
+								mmShowNoteSaveError(mmNoteSaveErrorMessage(xhr));
 							}
 						});
 					}
@@ -2688,6 +2799,7 @@ function customValidate(formName, savetype = '')
 						console.log('notetermform_n handler - client_id:', client_id);
 						var myform = document.getElementById('notetermform_n');
 						var fd = new FormData(myform);
+						mmPrepareNoteFormData(myform, fd);
 						$.ajax({
 							type:'post',
 							url:$("form[name="+formName+"]").attr('action'),
@@ -2740,6 +2852,10 @@ function customValidate(formName, savetype = '')
 								}else{
 									$('.custom-error-msg').html('<span class="alert alert-danger">'+obj.message+'</span>');
                                 }
+							},
+							error: function(xhr){
+								$('.popuploader').hide();
+								mmShowNoteSaveError(mmNoteSaveErrorMessage(xhr));
 							}
 						});
 					}

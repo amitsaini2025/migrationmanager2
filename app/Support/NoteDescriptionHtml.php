@@ -27,6 +27,31 @@ class NoteDescriptionHtml
             || strpos($description, '<o:OfficeDocumentSettings>') !== false;
     }
 
+    /**
+     * Decode note description when the front-end sent it base64-encoded to avoid
+     * WAF/mod_security 403s on HTML in multipart POST bodies (same pattern as compose email).
+     *
+     * @param  array<string, mixed>  $requestData
+     */
+    public static function decodeFromRequest(array $requestData): string
+    {
+        $description = $requestData['description'] ?? '';
+        if (! is_string($description)) {
+            return '';
+        }
+
+        if (($requestData['description_encoding'] ?? '') !== 'base64') {
+            return $description;
+        }
+
+        $decoded = base64_decode($description, true);
+        if ($decoded === false || ! mb_check_encoding($decoded, 'UTF-8')) {
+            return $description;
+        }
+
+        return str_replace("\0", '', $decoded);
+    }
+
     public static function forDisplay(?string $description): string
     {
         if ($description === null || trim($description) === '') {

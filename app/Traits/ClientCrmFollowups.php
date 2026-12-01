@@ -56,6 +56,7 @@ use App\Support\WorkflowAssignment;
 use App\Support\WorkflowStageChecklistSync;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -1006,6 +1007,8 @@ trait ClientCrmFollowups
 
     /**
      * Full email detail for reading pane, reply/forward, etc.
+     *
+     * @param  int|string  $id
      */
     public function getEmailLogDetail($id)
     {
@@ -1107,6 +1110,8 @@ trait ClientCrmFollowups
 
     /**
      * Stream archived email body HTML from S3 (after super-admin S3 archive action).
+     *
+     * @param  int|string  $id
      */
     public function viewArchivedEmailBody($id)
     {
@@ -1153,6 +1158,8 @@ trait ClientCrmFollowups
      * Delete an email log (email).
      * Allowed roles: configurable (config/crm.php / CRM_EMAIL_LOG_DELETE_ROLE_IDS); default 1, 12, 16.
      * Accepts DELETE or POST /email-logs/{id}/delete (POST recommended where DELETE is blocked).
+     *
+     * @param  int|string  $id
      */
     public function deleteEmailLog(Request $request, $id)
     {
@@ -1559,7 +1566,11 @@ trait ClientCrmFollowups
         }
     }
 
-    // Get client matters for activity conversion
+    /**
+     * Get client matters for activity conversion.
+     *
+     * @param  int|string  $clientId
+     */
     public function getClientMatters($clientId)
     {
         try {
@@ -2050,7 +2061,11 @@ trait ClientCrmFollowups
         }
     }
 
-    // Helper function to get assignee name
+    /**
+     * Helper function to get assignee name.
+     *
+     * @param  int|string|null  $assigneeId
+     */
     protected function getAssigneeName($assigneeId)
     {
         $staff = Staff::find($assigneeId);
@@ -2948,6 +2963,8 @@ trait ClientCrmFollowups
 
     /**
      * Normalize CC field (string or JSON array) for activity description.
+     *
+     * @param  array<mixed>|string|null  $cc
      */
     protected function formatEmailLogCcForActivityDescription($cc): ?string
     {
@@ -4344,6 +4361,9 @@ trait ClientCrmFollowups
         return $pdf->stream('codeplaners.pdf');
     }
 
+    /**
+     * @param  string  $id
+     */
     public function edit(Request $request, $id)
     {
         // Persistence is via POST /clients/save-section (per-section AJAX).
@@ -5274,6 +5294,7 @@ trait ClientCrmFollowups
      * Employer profile links use canViewClientProfile (same bar as opening a company from search),
      * not full-file canAccessClientOrLead.
      *
+     * @param  Authenticatable|null  $user
      * @return array{0: Collection<int, CompanyNomination>, 1: list<int>}
      */
     protected function visibleNomineeNominationsForViewer(Admin $fetchedData, $user): array
@@ -5432,6 +5453,8 @@ trait ClientCrmFollowups
     }
 
     /**
+     * @param  string|null  $client_id
+     * @param  string|null  $client_unique_matter_ref_no
      * @return array{encodeId: string, fetchedData: Admin, client_unique_matter_ref_no: mixed}
      */
     protected function resolveClientDetailFragmentContext($client_id, $client_unique_matter_ref_no): array

@@ -37,7 +37,7 @@
         "inputmask": "^5.0.9",
         "izitoast": "^1.4.0",
         "laravel-echo": "^2.2.4",
-        "lucide": "^0.575.0",
+        "lucide": "^1.84.0",
         "pusher-js": "^8.4.0",
         "signature_pad": "^5.1.1",
         "temporal-polyfill": "^1.0.9",

@@ -1,6 +1,10 @@
 @extends('layouts.crm_client_detail')
 @section('title', 'Matter')
 
+@section('styles')
+<link rel="stylesheet" href="{{ asset('css/listing-pagination.css') }}">
+@endsection
+
 @section('content')
 <style>
     /* Scoped to this page only — avoids breaking sidebar/header dropdowns and global .table styles */
@@ -152,7 +156,7 @@
 		        	@include('../Elements/CRM/setting')
 	        </div>
 			<div class="col-9 col-md-9 col-lg-9">
-				<div class="matter-index-page">
+				<div class="matter-index-page listing-container">
 					<div class="card">
 						<div class="card-header">
 							<h4>All Matters</h4>

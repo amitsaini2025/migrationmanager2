@@ -52,6 +52,10 @@ graphify-out/
 # Employer spreadsheet import workbooks (keep off the public web root)
 /import/
 
+# First Email editor uploads (keep the folder, ignore the files)
+/public/uploads/email-templates/*
+!/public/uploads/email-templates/.gitkeep
+
 # Postman local collection sync (workspace-linked v3 YAML)
 .postman/
 postman/

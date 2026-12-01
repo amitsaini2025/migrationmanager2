@@ -71,7 +71,7 @@
 												<div class="col-12 col-md-12 col-lg-12">
 													<div class="form-group"> 
 														<label for="description">Mail Description</label>
-														<textarea class="form-control tinymce-editor tinymce-source" name="description"></textarea>
+														<textarea class="form-control tinymce-editor tinymce-source" name="description" data-image-upload-url="{{ route('adminconsole.features.matteremailtemplate.upload-image') }}"></textarea>
 													</div>
 												</div> 
 											</div>

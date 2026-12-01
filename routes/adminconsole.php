@@ -104,6 +104,7 @@ Route::prefix('adminconsole')->name('adminconsole.')->middleware(['auth:admin', 
         Route::get('/matter-email-template', [MatterEmailTemplateController::class, 'index'])->name('matteremailtemplate.index');
         Route::get('/matter-email-template/create', [MatterEmailTemplateController::class, 'create'])->name('matteremailtemplate.create');
         Route::post('/matter-email-template/store', [MatterEmailTemplateController::class, 'store'])->name('matteremailtemplate.store');
+        Route::post('/matter-email-template/upload-image', [MatterEmailTemplateController::class, 'uploadImage'])->name('matteremailtemplate.upload-image');
         Route::get('/matter-email-template/edit/{id}', [MatterEmailTemplateController::class, 'edit'])->name('matteremailtemplate.edit');
         Route::put('/matter-email-template/{id}', [MatterEmailTemplateController::class, 'update'])->name('matteremailtemplate.update');
 

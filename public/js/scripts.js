@@ -435,8 +435,50 @@ $(function () {
         // First Email template pages opt in with .tinymce-source. Copy the
         // plugin list so notes and other .tinymce-editor fields stay unchanged.
         if ($(this).hasClass('tinymce-source')) {
-          editorConfig.plugins = tinymceSimpleConfig.plugins.concat(['code']);
-          editorConfig.toolbar = tinymceSimpleConfig.toolbar + ' | code';
+          editorConfig.plugins = tinymceSimpleConfig.plugins.concat(['image', 'code']);
+          editorConfig.toolbar = tinymceSimpleConfig.toolbar + ' | image | code';
+          var uploadUrl = $(this).attr('data-image-upload-url');
+          if (uploadUrl) {
+            editorConfig.automatic_uploads = true;
+            editorConfig.paste_data_images = true;
+            editorConfig.images_file_types = 'jpg,jpeg,png,gif,webp';
+            editorConfig.file_picker_types = 'image';
+            editorConfig.images_upload_handler = function(blobInfo) {
+              return new Promise(function(resolve, reject) {
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', uploadUrl);
+                xhr.setRequestHeader('Accept', 'application/json');
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                var tokenMeta = document.querySelector('meta[name="csrf-token"]');
+                if (tokenMeta) {
+                  xhr.setRequestHeader('X-CSRF-TOKEN', tokenMeta.getAttribute('content'));
+                }
+                xhr.onload = function() {
+                  var json = {};
+                  try {
+                    json = JSON.parse(xhr.responseText || '{}');
+                  } catch (e) {
+                    json = {};
+                  }
+                  if (xhr.status < 200 || xhr.status >= 300 || !json.location) {
+                    var message = json.message;
+                    if (!message && json.errors && json.errors.file && json.errors.file[0]) {
+                      message = json.errors.file[0];
+                    }
+                    reject(message || 'Image upload failed');
+                    return;
+                  }
+                  resolve(json.location);
+                };
+                xhr.onerror = function() {
+                  reject('Image upload failed');
+                };
+                var formData = new FormData();
+                formData.append('file', blobInfo.blob(), blobInfo.filename());
+                xhr.send(formData);
+              });
+            };
+          }
         }
         tinymce.init(editorConfig);
       }

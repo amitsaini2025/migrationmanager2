@@ -5,9 +5,11 @@ namespace App\Http\Controllers\AdminConsole;
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
 use App\Support\NoteDescriptionHtml;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Str;
 
 class MatterEmailTemplateController extends Controller
 {
@@ -119,5 +121,37 @@ class MatterEmailTemplateController extends Controller
         } else {
             return redirect()->route('adminconsole.features.matter.index')->with('success', 'Matter Email Template Updated Successfully');
         }
+    }
+
+    /**
+     * Store a First Email editor image and return its public URL.
+     * The template body keeps the URL, not the file bytes.
+     */
+    public function uploadImage(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,gif,webp', 'max:5120'],
+        ]);
+
+        $file = $validated['file'];
+        $extension = strtolower((string) $file->guessExtension());
+        if ($extension === 'jpeg') {
+            $extension = 'jpg';
+        }
+        if (! in_array($extension, ['jpg', 'png', 'gif', 'webp'], true)) {
+            $extension = 'png';
+        }
+
+        $directory = public_path('uploads/email-templates');
+        if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+            return response()->json(['message' => 'Could not store the image.'], 500);
+        }
+
+        $name = Str::lower(Str::uuid()->toString()).'.'.$extension;
+        $file->move($directory, $name);
+
+        return response()->json([
+            'location' => asset('uploads/email-templates/'.$name),
+        ]);
     }
 }

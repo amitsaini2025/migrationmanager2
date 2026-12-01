@@ -1747,7 +1747,7 @@
     <script src="{{ asset('js/custom-form-validation.js') }}?v={{ @filemtime(public_path('js/custom-form-validation.js')) ?: time() }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{asset('js/bootstrap5-jquery-compat.js')}}"></script>
-    <script src="{{asset('js/scripts.js')}}"></script>
+    <script src="{{ asset('js/scripts.js') }}?v={{ @filemtime(public_path('js/scripts.js')) ?: time() }}"></script>
     <script src="{{asset('js/custom.js')}}"></script>
     @vite(['resources/js/layouts/crm-layout-shared.js'])
     @auth('admin')

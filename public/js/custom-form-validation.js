@@ -3305,6 +3305,19 @@ function customValidate(formName, savetype = '')
 						{
 							$('input[name="btn"]').val(savetype);
 						}
+						// These two names are the matter email templates only. Encode the editor
+						// HTML before submit; their controllers already decode description_encoding.
+						// Prototype submit skips TinyMCE's wrapper, which would write the HTML back.
+						if(formName == 'add-matteremailtemplate' || formName == 'edit-matteremailtemplate')
+						{
+							var matterEmailForm = document.querySelector('form[name="' + formName + '"]');
+							if(matterEmailForm)
+							{
+								mmStampWafRichText(matterEmailForm);
+								HTMLFormElement.prototype.submit.call(matterEmailForm);
+								return true;
+							}
+						}
 						$("form[name="+formName+"]").submit();
 						return true;
 					}

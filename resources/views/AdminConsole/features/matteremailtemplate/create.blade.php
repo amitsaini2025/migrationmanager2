@@ -71,7 +71,7 @@
 												<div class="col-12 col-md-12 col-lg-12">
 													<div class="form-group"> 
 														<label for="description">Mail Description</label>
-														<textarea class="form-control tinymce-editor" name="description"></textarea>
+														<textarea class="form-control tinymce-editor tinymce-source" name="description"></textarea>
 													</div>
 												</div> 
 											</div>

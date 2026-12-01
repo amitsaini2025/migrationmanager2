@@ -428,10 +428,17 @@ $(function () {
       
       // Only initialize if not already initialized
       if (tinymce.get(editorId) === null) {
-        tinymce.init({
+        var editorConfig = {
           ...tinymceSimpleConfig,
           selector: '#' + editorId
-        });
+        };
+        // First Email template pages opt in with .tinymce-source. Copy the
+        // plugin list so notes and other .tinymce-editor fields stay unchanged.
+        if ($(this).hasClass('tinymce-source')) {
+          editorConfig.plugins = tinymceSimpleConfig.plugins.concat(['code']);
+          editorConfig.toolbar = tinymceSimpleConfig.toolbar + ' | code';
+        }
+        tinymce.init(editorConfig);
       }
     });
 

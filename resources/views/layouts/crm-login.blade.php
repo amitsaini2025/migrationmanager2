@@ -40,7 +40,7 @@
 	</script>
 	<script src="{{asset('js/app.min.js')}}"></script>
 	<script src="{{asset('js/bootstrap5-jquery-compat.js')}}"></script>
-	<script src="{{asset('js/scripts.js')}}"></script>
+	<script src="{{ asset('js/scripts.js') }}?v={{ @filemtime(public_path('js/scripts.js')) ?: time() }}"></script>
 	<script src="{{asset('js/custom.js')}}"></script>
 </body>
 </html>

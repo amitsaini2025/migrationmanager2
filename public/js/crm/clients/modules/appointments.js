@@ -163,6 +163,12 @@
 
                 $('.services_item').prop('checked', false);
 
+                // Blank Location on NOE change (same as Services change), except Ajay/Arun
+                // (NOE 13/14) which auto-select Melbourne via applyLocationVisibilityForCrmOnlyNoe.
+                if (id != '13' && id != '14') {
+                    $("input[name='inperson_address']").prop('checked', false);
+                }
+
                 $('.appointment_row').hide();
 
                 $('.info_row').hide();
@@ -194,7 +200,7 @@
 
                 $('.confirm_row').hide();
 
-
+                $("input[name='inperson_address']").prop('checked', false);
 
                 $('#myTab .nav-item #services-tab').addClass('disabled');
 

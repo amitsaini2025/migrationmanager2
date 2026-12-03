@@ -902,7 +902,15 @@ function applyLocationVisibilityForCrmOnlyNoe(selectedValue) {
 		}
 	}
 
+	// Non-Ajay/Arun: blank Location so a prior Adelaide/Melbourne choice does not stick.
+	// Ajay/Arun (13/14) keep auto-Melbourne below.
 	if (!isCrmOnly) {
+		if (melbourneRadio) {
+			melbourneRadio.checked = false;
+		}
+		if (adelaideRadio) {
+			adelaideRadio.checked = false;
+		}
 		return;
 	}
 
@@ -1051,6 +1059,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				document.getElementById('services').style.display = 'none';
 				document.getElementById('appointment_details').style.display = 'none';
 				document.getElementById('info').style.display = 'none';
+				applyLocationVisibilityForCrmOnlyNoe('');
 			}
 		}
 		

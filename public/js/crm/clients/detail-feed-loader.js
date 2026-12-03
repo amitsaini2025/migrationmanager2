@@ -129,7 +129,9 @@
                         var fullName = escapeTemplateLiteral(v.name ?? '');
                         var activityTypeClass = activityType ? 'activity-type-' + activityType : '';
                         if (!activityTypeClass) {
-                            if (/uploaded email:/i.test(subjectLower)) {
+                            if (/(^|\s)(set action for|set followup for|updated action for|completed action for|action completed for|new action assigned for|deleted completed action for|deleted action for|deleted completed action|deleted action)\b/i.test(subjectLower)) {
+                                activityTypeClass = 'activity-type-activity';
+                            } else if (/uploaded email:/i.test(subjectLower)) {
                                 activityTypeClass = 'activity-type-email';
                             } else if (subjectLower.includes('invoice') || subjectLower.includes('receipt') || subjectLower.includes('ledger') || subjectLower.includes('payment') || subjectLower.includes('account')) {
                                 activityTypeClass = 'activity-type-financial';

@@ -127,6 +127,7 @@ class AssigneeController extends Controller
                     $objs->created_by = Auth::user()->id;
                     $objs->subject = 'completed action for '.@$assignee_name;
                     $objs->description = $description;
+                    $objs->activity_type = 'activity';
                     if (Auth::user()->id != @$note_data['assigned_to']) {
                         $objs->use_for = @$note_data['assigned_to'];
                     } else {
@@ -765,6 +766,7 @@ class AssigneeController extends Controller
             }
 
             $objs->description = '<p>'.$appointment->description.'</p>';
+            $objs->activity_type = 'activity';
             if (Auth::user()->id != @$appointment->assigned_to) {
                 $objs->use_for = @$appointment->assigned_to;
             } else {
@@ -818,6 +820,7 @@ class AssigneeController extends Controller
             }
 
             $objs->description = '<p>'.$appointment->description.'</p>';
+            $objs->activity_type = 'activity';
             if (Auth::user()->id != @$appointment->assigned_to) {
                 $objs->use_for = @$appointment->assigned_to;
             } else {
@@ -852,6 +855,7 @@ class AssigneeController extends Controller
             }
 
             $objs->description = '<p>'.$appointment->description.'</p>';
+            $objs->activity_type = 'activity';
             if (Auth::user()->id != @$appointment->assigned_to) {
                 $objs->use_for = @$appointment->assigned_to;
             } else {
@@ -940,6 +944,7 @@ class AssigneeController extends Controller
                 $completionLog->created_by = Auth::user()->id;
                 $completionLog->subject = 'Action completed for '.$assignee_name_old;
                 $completionLog->description = '<p>'.$currentAction->description.'</p>';
+                $completionLog->activity_type = 'activity';
                 if (Auth::user()->id != $currentAction->assigned_to) {
                     $completionLog->use_for = $currentAction->assigned_to;
                 } else {
@@ -981,6 +986,7 @@ class AssigneeController extends Controller
                 $newActionLog->created_by = Auth::user()->id;
                 $newActionLog->subject = 'New action assigned for '.$assignee_name;
                 $newActionLog->description = '<p>'.$validated['description'].'</p>';
+                $newActionLog->activity_type = 'activity';
                 if (Auth::user()->id != $validated['assigned_to']) {
                     $newActionLog->use_for = $validated['assigned_to'];
                 } else {

@@ -2033,6 +2033,7 @@ trait ClientCrmFollowups
                     $objs->created_by = Auth::user()->id;
                     $objs->subject = ActionTaskGroup::assignActivitySubject($assigneeName, $action->task_group);
                     $objs->description = '<span class="text-semi-bold">'.($requestData['remindersubject'] ?? '').'</span><p>'.($requestData['description'] ?? '').'</p>';
+                    $objs->activity_type = 'activity';
                     $objs->task_status = 0;
                     $objs->pin = 0;
 
@@ -2439,6 +2440,7 @@ trait ClientCrmFollowups
                 $activityLog->created_by = Auth::user()->id;
                 $activityLog->subject = 'Updated action for '.$assigneeName;
                 $activityLog->description = '<span class="text-semi-bold">'.($action->task_group ?? '').'</span><p>'.($action->description ?? '').'</p>';
+                $activityLog->activity_type = 'activity';
                 $activityLog->task_status = $action->status === '1' ? 1 : 0;
                 $activityLog->pin = 0;
                 if (Auth::user()->id != $action->assigned_to) {

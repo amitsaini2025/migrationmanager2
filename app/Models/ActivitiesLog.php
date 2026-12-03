@@ -212,6 +212,39 @@ class ActivitiesLog extends Authenticatable
     }
 
     /**
+     * Legacy action/follow-up feed rows were often saved with a null activity_type.
+     * Detect them by subject so the Activity tab (and Blade/JS class fallbacks) still include them.
+     */
+    public static function isLegacyActionFeedSubject(?string $subject): bool
+    {
+        $normalized = strtolower(trim((string) $subject));
+        if ($normalized === '') {
+            return false;
+        }
+
+        $prefixes = [
+            'set action for ',
+            'set followup for ',
+            'updated action for ',
+            'completed action for ',
+            'action completed for ',
+            'new action assigned for ',
+            'deleted action for ',
+            'deleted completed action for ',
+            'deleted action',
+            'deleted completed action',
+        ];
+
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($normalized, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Format followup_date for activity feed display (handles raw DB values and ISO strings).
      */
     public static function formatFollowupDateForDisplay(mixed $value): string

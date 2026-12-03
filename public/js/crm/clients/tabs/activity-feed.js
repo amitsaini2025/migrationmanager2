@@ -357,6 +357,21 @@
     }
 
     /**
+     * Legacy action/follow-up rows saved with null activity_type (subject still identifies them).
+     * Keep patterns narrow so Notes/Emails/Documents/Financial are not pulled into Activity.
+     */
+    function isLegacyActionFeedSubject(subjectText) {
+        return /(^|\s)(set action for|set followup for|updated action for|completed action for|action completed for|new action assigned for|deleted completed action for|deleted action for|deleted completed action|deleted action)\b/i.test(subjectText || '');
+    }
+
+    function isTypedActivityFeedItem($item) {
+        return $item.hasClass('activity-type-activity')
+            || $item.hasClass('activity-type-sms')
+            || $item.hasClass('activity-type-stage')
+            || isLegacyActionFeedSubject(getFeedSubjectStrongText($item));
+    }
+
+    /**
      * Filter activities based on type
      * @param {string} filterType - all | activity | note | email | document | signature | financial
      */
@@ -364,9 +379,15 @@
         if (filterType === 'all') {
             $('.feed-item.activity').show();
         } else if (filterType === 'activity') {
-            // Show activity-type-activity, activity-type-sms, and activity-type-stage (workflow)
-            $('.feed-item.activity').hide();
-            $('.feed-item.activity-type-activity, .feed-item.activity-type-sms, .feed-item.activity-type-stage').show();
+            // Typed activity/sms/stage, plus legacy untyped action/follow-up subjects
+            $('.feed-item.activity').each(function() {
+                var $item = $(this);
+                if (isTypedActivityFeedItem($item)) {
+                    $item.show();
+                } else {
+                    $item.hide();
+                }
+            });
         } else if (filterType === 'note') {
             // Staff notes only (activity_type === 'note'; Blade adds activity-type-note plus optional activity-type-note-* subtype)
             $('.feed-item.activity').each(function() {
@@ -550,7 +571,7 @@
     function matchesTypeFilter($item, filterType) {
         if (filterType === 'all') return true;
         if (filterType === 'activity') {
-            return $item.hasClass('activity-type-activity') || $item.hasClass('activity-type-sms') || $item.hasClass('activity-type-stage');
+            return isTypedActivityFeedItem($item);
         }
         if (filterType === 'note') {
             return isNoteFeedItem($item);

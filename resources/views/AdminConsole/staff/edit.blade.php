@@ -1,6 +1,15 @@
 @extends('layouts.crm_client_detail')
 @section('title', 'Staff')
 
+@section('styles')
+<style>
+    /* This form's help lines sit on a white card. Global .text-muted is white, so darken only these lines. */
+    form[name="edit-staff"] small.text-muted {
+        color: #6c757d !important;
+    }
+</style>
+@endsection
+
 @section('content')
 <!-- Main Content -->
 <div class="main-content">

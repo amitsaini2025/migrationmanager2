@@ -405,6 +405,22 @@ class CrmAccessServiceQuickOnlyTest extends TestCase
         $this->assertTrue(true);
     }
 
+    public function test_basic_profile_search_opens_without_unlocking_a_full_file(): void
+    {
+        $this->assertSame(
+            ['locked' => false, 'profile_only' => false],
+            StaffClientVisibility::profileSearchAccess(true, true)
+        );
+        $this->assertSame(
+            ['locked' => false, 'profile_only' => true],
+            StaffClientVisibility::profileSearchAccess(false, true)
+        );
+        $this->assertSame(
+            ['locked' => true, 'profile_only' => false],
+            StaffClientVisibility::profileSearchAccess(false, false)
+        );
+    }
+
     public function test_standing_profile_access_is_on_for_every_role_until_turned_off(): void
     {
         config(['crm_access.profile_access_for_all' => true]);

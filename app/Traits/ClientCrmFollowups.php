@@ -4739,26 +4739,33 @@ trait ClientCrmFollowups
             $viewer = Auth::user();
             $profileOnly = false;
             if (! StaffClientVisibility::canAccessClientOrLead((int) $id, $viewer)) {
-                $displayName = trim((string) (($targetRecord->first_name ?? '').' '.($targetRecord->last_name ?? '')));
-                if ($displayName === '') {
-                    $displayName = (string) ($targetRecord->client_id ?? ('#'.(int) $id));
+                if (! StaffClientVisibility::canViewClientProfile((int) $id, $viewer)) {
+                    $displayName = trim((string) (($targetRecord->first_name ?? '').' '.($targetRecord->last_name ?? '')));
+                    if ($displayName === '') {
+                        $displayName = (string) ($targetRecord->client_id ?? ('#'.(int) $id));
+                    }
+
+                    $accessModalPayload = [
+                        'id' => $encodeId.'/Client',
+                        'cid' => (int) $id,
+                        'name' => $displayName,
+                        'record_type' => (string) ($targetRecord->type ?? 'client'),
+                        'redirect_to' => route('clients.detail', [
+                            'client_id' => $encodeId,
+                            'client_unique_matter_ref_no' => $id1,
+                            'tab' => $tab,
+                        ]),
+                    ];
+
+                    return view('crm.access.detail-gate', [
+                        'crossAccessAutoOpen' => $accessModalPayload,
+                    ]);
                 }
 
-                $accessModalPayload = [
-                    'id' => $encodeId.'/Client',
-                    'cid' => (int) $id,
-                    'name' => $displayName,
-                    'record_type' => (string) ($targetRecord->type ?? 'client'),
-                    'redirect_to' => route('clients.detail', [
-                        'client_id' => $encodeId,
-                        'client_unique_matter_ref_no' => $id1,
-                        'tab' => $tab,
-                    ]),
-                ];
-
-                return view('crm.access.detail-gate', [
-                    'crossAccessAutoOpen' => $accessModalPayload,
-                ]);
+                $profileOnly = true;
+                if ($tab && ! StaffClientVisibility::allowsProfileOnlyTab((string) $tab)) {
+                    $tab = null;
+                }
             }
 
             view()->share('profileOnly', $profileOnly);
@@ -5263,7 +5270,9 @@ trait ClientCrmFollowups
             $client_unique_matter_ref_no = null;
         }
 
-        if (! StaffClientVisibility::canAccessClientOrLead((int) $id, Auth::user())) {
+        $notesViewer = Auth::user();
+        $notesFullAccess = StaffClientVisibility::canAccessClientOrLead((int) $id, $notesViewer);
+        if (! $notesFullAccess && ! StaffClientVisibility::canViewClientProfile((int) $id, $notesViewer)) {
             abort(403);
         }
 
@@ -5272,7 +5281,7 @@ trait ClientCrmFollowups
             abort(404);
         }
 
-        view()->share('profileOnly', false);
+        view()->share('profileOnly', ! $notesFullAccess);
 
         $clientNotes = Note::where('client_id', (int) $id)
             ->whereNull('assigned_to')
@@ -5340,7 +5349,9 @@ trait ClientCrmFollowups
             $client_unique_matter_ref_no = null;
         }
 
-        if (! StaffClientVisibility::canAccessClientOrLead((int) $id, Auth::user())) {
+        $detailsViewer = Auth::user();
+        $detailsFullAccess = StaffClientVisibility::canAccessClientOrLead((int) $id, $detailsViewer);
+        if (! $detailsFullAccess && ! StaffClientVisibility::canViewClientProfile((int) $id, $detailsViewer)) {
             abort(403);
         }
 
@@ -5350,7 +5361,7 @@ trait ClientCrmFollowups
             abort(404);
         }
 
-        view()->share('profileOnly', false);
+        view()->share('profileOnly', ! $detailsFullAccess);
 
         $clientContacts = ClientContact::where('client_id', (int) $id)->get();
         $emails = ClientEmail::where('client_id', (int) $id)->get() ?? [];

@@ -1,6 +1,15 @@
 @extends('layouts.crm_client_detail')
 @section('title', 'Staff')
 
+@section('styles')
+<style>
+    /* This form's help lines sit on a white card. Global .text-muted is white, so darken only these lines. */
+    form[name="edit-staff"] small.text-muted {
+        color: #6c757d !important;
+    }
+</style>
+@endsection
+
 @section('content')
 <!-- Main Content -->
 <div class="main-content">
@@ -185,10 +194,10 @@
                                     <label class="d-flex align-items-center mb-0">
                                         <input type="hidden" name="profile_access_enabled" value="0">
                                         <input type="checkbox" name="profile_access_enabled" value="1" class="mr-2"
-                                            @if(old('profile_access_enabled', true)) checked @endif>
+                                            @if(old('profile_access_enabled')) checked @endif>
                                         <span>Profile access enabled</span>
                                     </label>
-                                    <small class="text-muted d-block mt-1">On by default. They can open any client or lead profile, see personal details, and add notes. Uncheck to turn this off.</small>
+                                    <small class="text-muted d-block mt-1">Off for new staff. When on, they can open any client or lead that is not assigned to them, see personal details, and add notes. Other sections stay closed until they are allocated or request full access. Assigned files stay fully open either way.</small>
                                 </div>
                                 @endif
 

@@ -219,15 +219,33 @@ final class StaffClientVisibility
     }
 
     /**
-     * Search rows the viewer cannot open stay locked and offer 15-minute or supervisor access.
+     * Search click lock. Full file and basic profile both open the record.
+     * A basic profile is not locked; other sections stay behind the full-file check.
      *
+     * @return array{locked: bool, profile_only: bool}
+     */
+    public static function profileSearchAccess(bool $canFull, bool $canBasicProfile): array
+    {
+        if ($canFull) {
+            return ['locked' => false, 'profile_only' => false];
+        }
+
+        if ($canBasicProfile) {
+            return ['locked' => false, 'profile_only' => true];
+        }
+
+        return ['locked' => true, 'profile_only' => false];
+    }
+
+    /**
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
      */
-    private static function applySearchAccessFlags(array $item, bool $canFull, ?Authenticatable $user): array
+    private static function applySearchAccessFlags(array $item, bool $canFull, ?Authenticatable $user, bool $canBasicProfile = false): array
     {
-        $item['locked'] = ! $canFull;
-        $item['profile_only'] = false;
+        $access = self::profileSearchAccess($canFull, $canBasicProfile);
+        $item['locked'] = $access['locked'];
+        $item['profile_only'] = $access['profile_only'];
         $item['access_ui'] = $canFull
             ? ['show_quick' => false, 'show_supervisor' => false]
             : self::crossAccessUiFlags($user);
@@ -253,8 +271,9 @@ final class StaffClientVisibility
 
         $can = self::canAccessClientOrLead($cid, $user);
         $item['record_type'] = $recordType;
+        $canBasicProfile = ! $can && self::hasStandingProfileAccess($user) && self::canViewClientProfile($cid, $user);
 
-        return self::applySearchAccessFlags($item, $can, $user);
+        return self::applySearchAccessFlags($item, $can, $user, $canBasicProfile);
     }
 
     /**
@@ -287,7 +306,8 @@ final class StaffClientVisibility
             }
             $can = $accessMap[$cid] ?? false;
             $item['record_type'] = $recordType;
-            $item = self::applySearchAccessFlags($item, $can, $user);
+            $canBasicProfile = ! $can && self::hasStandingProfileAccess($user) && self::canViewClientProfile($cid, $user);
+            $item = self::applySearchAccessFlags($item, $can, $user, $canBasicProfile);
         }
         unset($item);
 

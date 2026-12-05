@@ -140,7 +140,7 @@ class StaffController extends Controller
                     $obj->quick_access_enabled = $request->boolean('quick_access_enabled');
                 }
             }
-            $obj->profile_access_enabled = true;
+            $obj->profile_access_enabled = false;
             $profileActor = Auth::user();
             if ($profileActor instanceof Staff && app(CrmAccessService::class)->canManageStaffQuickAccess($profileActor)) {
                 $obj->profile_access_enabled = $request->boolean('profile_access_enabled');

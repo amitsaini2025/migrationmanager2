@@ -200,7 +200,7 @@
                                             @if(old('profile_access_enabled', $fetchedData->profile_access_enabled ?? true)) checked @endif>
                                         <span>Profile access enabled</span>
                                     </label>
-                                    <small class="text-muted d-block mt-1">On by default. They can open any client or lead profile, see personal details, and add notes. Other sections stay closed until they are allocated or request full access. Uncheck to turn this off for this person.</small>
+                                    <small class="text-muted d-block mt-1">When ticked, they can open a client or lead they are not assigned to, see personal details, and add notes. Other sections stay closed until they are allocated or request full access. Files already assigned to them stay fully open either way.</small>
                                 </div>
                                 @endif
 

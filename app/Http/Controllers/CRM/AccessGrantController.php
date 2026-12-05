@@ -7,9 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Models\Branch;
 use App\Models\ClientAccessGrant;
+use App\Models\Staff;
 use App\Models\Team;
 use App\Services\CrmAccess\CrmAccessDeniedException;
 use App\Services\CrmAccess\CrmAccessService;
+use App\Support\StaffClientVisibility;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -37,9 +39,9 @@ class AccessGrantController extends Controller
                 ->values(),
             'staff_office_id' => $user->office_id,
             'ui' => [
-                'show_quick' => \App\Support\StaffClientVisibility::crossAccessUiFlags($user)['show_quick'],
-                'show_supervisor' => \App\Support\StaffClientVisibility::crossAccessUiFlags($user)['show_supervisor'],
-                'quick_only_role' => \App\Support\StaffClientVisibility::isQuickAccessOnly($user),
+                'show_quick' => StaffClientVisibility::crossAccessUiFlags($user)['show_quick'],
+                'show_supervisor' => StaffClientVisibility::crossAccessUiFlags($user)['show_supervisor'],
+                'quick_only_role' => StaffClientVisibility::isQuickAccessOnly($user),
             ],
         ]);
     }
@@ -75,6 +77,28 @@ class AccessGrantController extends Controller
         return response()->json([
             'grant' => $grant,
             'message' => 'Quick access granted.',
+        ]);
+    }
+
+    public function extendQuick(Request $request): JsonResponse
+    {
+        $user = $this->requireStaff();
+
+        $data = $request->validate([
+            'admin_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $grant = $this->crmAccess->extendQuickGrant($user, (int) $data['admin_id']);
+        } catch (CrmAccessDeniedException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Access extended by '.(int) config('crm_access.quick_grant_minutes', 15).' minutes.',
+            'ends_at' => $grant->ends_at?->toIso8601String(),
+            'extensions_used' => (int) $grant->quick_extension_count,
+            'extensions_max' => (int) config('crm_access.quick_grant_max_extensions', 2),
         ]);
     }
 
@@ -339,7 +363,7 @@ class AccessGrantController extends Controller
         }
 
         $base = $this->validatedDashboardGrantQuery($request, false);
-        $filename = 'client_access_grants_' . now()->format('Y-m-d_His') . '.csv';
+        $filename = 'client_access_grants_'.now()->format('Y-m-d_His').'.csv';
 
         return response()->streamDownload(function () use ($base) {
             $out = fopen('php://output', 'w');
@@ -469,10 +493,10 @@ class AccessGrantController extends Controller
         return $q;
     }
 
-    protected function requireStaff(): \App\Models\Staff
+    protected function requireStaff(): Staff
     {
         $user = Auth::guard('admin')->user();
-        if (! $user instanceof \App\Models\Staff) {
+        if (! $user instanceof Staff) {
             abort(401);
         }
 

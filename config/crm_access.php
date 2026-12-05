@@ -70,6 +70,9 @@ return [
 
     'quick_grant_minutes' => max(1, (int) env('CRM_ACCESS_QUICK_GRANT_MINUTES', 15)),
 
+    // Extra 15-minute blocks from the Extend button. The button shows only in the last minute, and only this many times.
+    'quick_grant_max_extensions' => max(0, (int) env('CRM_ACCESS_QUICK_GRANT_MAX_EXTENSIONS', 2)),
+
     'supervisor_grant_hours' => max(1, (int) env('CRM_ACCESS_SUPERVISOR_GRANT_HOURS', 24)),
 
     'strict_allocation' => filter_var(env('CRM_ACCESS_STRICT_ALLOCATION', false), FILTER_VALIDATE_BOOLEAN),

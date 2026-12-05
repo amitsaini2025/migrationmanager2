@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Row-level visibility for CRM staff.
@@ -665,9 +666,21 @@ final class StaffClientVisibility
      */
     public static function quickAccessEndsAt(int $adminId, ?Authenticatable $user = null): ?CarbonInterface
     {
+        return self::quickAccessCountdown($adminId, $user)['ends_at'];
+    }
+
+    /**
+     * End time of the open 15-minute grant, and how many Extend clicks have already been used.
+     * ends_at is null when the file stays open without that grant.
+     *
+     * @return array{ends_at: ?CarbonInterface, extensions_used: int}
+     */
+    public static function quickAccessCountdown(int $adminId, ?Authenticatable $user = null): array
+    {
+        $empty = ['ends_at' => null, 'extensions_used' => 0];
         $user = $user ?? Auth::user();
         if (! $user instanceof Staff || (int) ($user->status ?? 0) !== 1 || self::isExemptFromAllocation($user)) {
-            return null;
+            return $empty;
         }
 
         $row = Admin::query()
@@ -676,7 +689,12 @@ final class StaffClientVisibility
             ->first(['id', 'type', 'user_id', 'client_id']);
 
         if (! $row || self::isSuperAdminOnlyLockedClient($row->type ?? null, $row->client_id ?? null)) {
-            return null;
+            return $empty;
+        }
+
+        $columns = ['grant_type', 'ends_at'];
+        if (Schema::hasColumn('client_access_grants', 'quick_extension_count')) {
+            $columns[] = 'quick_extension_count';
         }
 
         $grants = ClientAccessGrant::query()
@@ -685,9 +703,22 @@ final class StaffClientVisibility
             ->where('status', 'active')
             ->whereNotNull('ends_at')
             ->where('ends_at', '>', Carbon::now('UTC'))
-            ->get(['grant_type', 'ends_at']);
+            ->get($columns);
 
-        return self::quickGrantCountdownEndsAt($grants, self::userMaySeeByAllocation($adminId, $user, $row));
+        $endsAt = self::quickGrantCountdownEndsAt($grants, self::userMaySeeByAllocation($adminId, $user, $row));
+        if (! $endsAt instanceof CarbonInterface) {
+            return $empty;
+        }
+
+        $used = 0;
+        foreach ($grants as $grant) {
+            if ((string) $grant->grant_type !== 'quick' || ! $grant->ends_at instanceof CarbonInterface || ! $grant->ends_at->equalTo($endsAt)) {
+                continue;
+            }
+            $used = max($used, (int) ($grant->quick_extension_count ?? 0));
+        }
+
+        return ['ends_at' => $endsAt, 'extensions_used' => $used];
     }
 
     /**

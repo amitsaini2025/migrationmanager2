@@ -4769,10 +4769,17 @@ trait ClientCrmFollowups
             }
 
             view()->share('profileOnly', $profileOnly);
-            $quickAccessEndsAt = $profileOnly
-                ? null
-                : StaffClientVisibility::quickAccessEndsAt((int) $id, $viewer);
+            $quickAccessEndsAt = null;
+            $quickAccessExtensionsUsed = 0;
+            if (! $profileOnly) {
+                $quickAccessTimer = StaffClientVisibility::quickAccessCountdown((int) $id, $viewer);
+                $quickAccessEndsAt = $quickAccessTimer['ends_at'];
+                $quickAccessExtensionsUsed = $quickAccessTimer['extensions_used'];
+            }
             view()->share('quickAccessEndsAt', $quickAccessEndsAt?->toIso8601String());
+            view()->share('quickAccessExtensionsUsed', $quickAccessExtensionsUsed);
+            view()->share('quickAccessAdminId', $quickAccessEndsAt ? (int) $id : null);
+            view()->share('quickAccessExtendUrl', $quickAccessEndsAt ? route('crm.access.quick.extend') : null);
 
             // Set default tab if not provided
             $activeTab = $tab ?? 'personaldetails';

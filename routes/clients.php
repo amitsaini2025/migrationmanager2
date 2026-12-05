@@ -527,6 +527,7 @@ Route::get('/fetch-visa_expiry_messages', [CRMUtilityController::class, 'fetchvi
 Route::prefix('crm/access')->name('crm.access.')->group(function () {
     Route::get('/meta', [AccessGrantController::class, 'meta'])->name('meta');
     Route::post('/quick', [AccessGrantController::class, 'quick'])->middleware('throttle:30,1')->name('quick');
+    Route::post('/quick/extend', [AccessGrantController::class, 'extendQuick'])->middleware('throttle:10,1')->name('quick.extend');
     Route::post('/supervisor', [AccessGrantController::class, 'supervisor'])->middleware('throttle:10,1')->name('supervisor');
     Route::get('/queue', [AccessGrantController::class, 'queuePage'])->name('queue');
     Route::get('/queue/data', [AccessGrantController::class, 'queueData'])->name('queue.data');

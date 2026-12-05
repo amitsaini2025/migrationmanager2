@@ -27,6 +27,7 @@ class ClientAccessGrant extends Model
         'approved_by_staff_id',
         'starts_at',
         'ends_at',
+        'quick_extension_count',
         'revoked_at',
         'revoke_reason',
     ];
@@ -37,6 +38,7 @@ class ClientAccessGrant extends Model
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'revoked_at' => 'datetime',
+        'quick_extension_count' => 'integer',
     ];
 
     public function staff(): BelongsTo

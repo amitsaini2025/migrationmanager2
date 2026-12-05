@@ -12,6 +12,7 @@ use App\Models\Staff;
 use App\Models\Team;
 use App\Support\StaffClientVisibility;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -189,6 +190,66 @@ class CrmAccessService
             'starts_at' => $starts,
             'ends_at' => $ends,
         ]);
+    }
+
+    /**
+     * Add one more quick-grant block to the open 15-minute file.
+     * Only in the last minute, and only until quick_grant_max_extensions is reached.
+     * The same grant row is updated, so the user does not search again.
+     */
+    public function extendQuickGrant(Staff $user, int $adminId): ClientAccessGrant
+    {
+        if ((int) ($user->status ?? 0) !== 1) {
+            throw new CrmAccessDeniedException('Your account is not active.');
+        }
+
+        $this->denyIfSuperAdminOnlyLockedClient($adminId);
+
+        $timer = StaffClientVisibility::quickAccessCountdown($adminId, $user);
+        if (! ($timer['ends_at'] ?? null) instanceof CarbonInterface) {
+            throw new CrmAccessDeniedException('This file is not on a 15-minute timer.');
+        }
+
+        $maxExtensions = max(0, (int) config('crm_access.quick_grant_max_extensions', 2));
+        $minutes = max(1, (int) config('crm_access.quick_grant_minutes', 15));
+
+        return DB::transaction(function () use ($user, $adminId, $maxExtensions, $minutes): ClientAccessGrant {
+            $now = Carbon::now('UTC');
+            $grant = ClientAccessGrant::query()
+                ->where('staff_id', (int) $user->id)
+                ->where('admin_id', $adminId)
+                ->where('grant_type', 'quick')
+                ->where('status', 'active')
+                ->whereNotNull('ends_at')
+                ->where('ends_at', '>', $now)
+                ->orderByDesc('ends_at')
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $grant || ! $grant->ends_at instanceof CarbonInterface) {
+                throw new CrmAccessDeniedException('This 15-minute access has already ended.');
+            }
+
+            $secondsLeft = $grant->ends_at->getTimestamp() - $now->getTimestamp();
+            if ($secondsLeft <= 0) {
+                throw new CrmAccessDeniedException('This 15-minute access has already ended.');
+            }
+            if ($secondsLeft > 60) {
+                throw new CrmAccessDeniedException('Extend is only available in the last minute.');
+            }
+
+            $used = (int) ($grant->quick_extension_count ?? 0);
+            if ($used >= $maxExtensions) {
+                throw new CrmAccessDeniedException('This access cannot be extended again.');
+            }
+
+            $grant->ends_at = Carbon::parse($grant->ends_at)->utc()->addMinutes($minutes);
+            $grant->quick_extension_count = $used + 1;
+            $grant->save();
+
+            return $grant->fresh();
+        });
     }
 
     public function requestSupervisorGrant(Staff $user, int $adminId, string $recordType, int $officeId, string $reasonCode, string $note = ''): ClientAccessGrant

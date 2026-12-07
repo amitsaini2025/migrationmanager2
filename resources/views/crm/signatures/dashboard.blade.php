@@ -2,6 +2,7 @@
 @section('title', 'Signature Dashboard')
 
 @section('styles')
+<link rel="stylesheet" href="{{ asset('css/listing-pagination.css') }}">
 <style>
     .signature-dashboard {
         padding: 20px;
@@ -550,7 +551,7 @@
             </table>
             
             <!-- Pagination -->
-            <div style="margin-top: 20px;">
+            <div class="listing-container" style="margin-top: 20px;">
                 {{ $documents->appends(request()->query())->links() }}
             </div>
             @else

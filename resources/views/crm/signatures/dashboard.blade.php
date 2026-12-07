@@ -206,6 +206,11 @@
         background: #28a745;
         color: white;
     }
+
+    .badge-placed {
+        background: #17a2b8;
+        color: white;
+    }
     
     .association-chip {
         display: inline-flex;
@@ -390,6 +395,12 @@
                 <a class="nav-link {{ request('tab') == 'signed' ? 'active' : '' }}" 
                    href="{{ route('signatures.index', ['tab' => 'signed']) }}">
                     Signed
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request('tab') == 'sent_from_visa' ? 'active' : '' }}"
+                   href="{{ route('signatures.index', ['tab' => 'sent_from_visa']) }}">
+                    Sent from Visa docs
                 </a>
             </li>
         </ul>

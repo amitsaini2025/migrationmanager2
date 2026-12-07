@@ -40,10 +40,18 @@ class SignatureDashboardController extends Controller
 
         // Signature dashboard list: same rows for every role (no allocation filter).
         // Previous: ->visible($staff) hid client-linked docs per StaffClientVisibility.
+        // sent_from_visa is a separate list: visa and file (nomination) docs have no
+        // created_by, and signed rows stay on the Signed tab. Do not relax
+        // forSignatureWorkflow() on the other tabs.
         $query = Document::with(['creator', 'signers', 'client', 'lead'])
-            ->forSignatureWorkflow()
             ->notArchived()
             ->orderBy('created_at', 'desc');
+
+        if ($request->tab === 'sent_from_visa') {
+            $query->sentFromVisaDocs();
+        } else {
+            $query->forSignatureWorkflow();
+        }
 
         // Apply filters based on scope
         $query->when($request->has('scope'), function ($q) use ($request, $staff) {

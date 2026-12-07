@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\StaffClientVisibility;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -163,6 +164,19 @@ class Document extends Model
     public function scopeForSignatureWorkflow($query)
     {
         return $query->whereNotNull('created_by');
+    }
+
+    /**
+     * Visa and file (nomination) documents in the signature flow, excluding signed.
+     * These uploads do not set created_by, so they stay out of forSignatureWorkflow().
+     *
+     * @param  Builder<Document>  $query
+     * @return Builder<Document>
+     */
+    public function scopeSentFromVisaDocs($query)
+    {
+        return $query->whereIn('doc_type', ['visa', 'nomination'])
+            ->whereIn('status', ['placed', 'sent']);
     }
 
     /**

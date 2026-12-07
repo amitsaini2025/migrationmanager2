@@ -1052,7 +1052,7 @@
                     @endphp
                     <form action="{{ route('signatures.fields.assign', [$document->id, $field->id]) }}" method="POST" style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px;">
                         @csrf
-                        <span style="min-width: 90px; font-size: 13px;">Page {{ $field->page_number }}</span>
+                        <span style="flex-shrink: 0; white-space: nowrap; font-size: 13px;">Signature {{ $loop->iteration }} · Page {{ $field->page_number }}</span>
                         <select name="signer_id" class="form-control" style="max-width: 280px;" onchange="this.form.submit()">
                             <option value="" disabled @selected(! $field->signer_id)>Unassigned</option>
                             @foreach($document->signers->where('status', '!=', 'cancelled') as $boxSigner)

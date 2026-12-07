@@ -31,6 +31,7 @@ class SentFromVisaDocsScopeTest extends TestCase
 
         $sql = $query->toSql();
         $this->assertStringContainsString('client_matters', $sql);
+        $this->assertStringContainsString('CAST(documents.client_matter_id AS INTEGER)', $sql);
         $this->assertStringContainsString('sel_migration_agent', $sql);
         $this->assertStringContainsString('sel_person_responsible', $sql);
         $this->assertStringContainsString('sel_person_assisting', $sql);
@@ -48,6 +49,15 @@ class SentFromVisaDocsScopeTest extends TestCase
 
         $this->assertStringNotContainsString('client_matters', $query->toSql());
         $this->assertSame(['visa', 'nomination', 'placed', 'sent'], $query->getBindings());
+    }
+
+    public function test_postgres_matter_match_casts_text_client_matter_id(): void
+    {
+        $sql = StaffClientVisibility::sentFromVisaDocsMatterIdMatchSql('pgsql', 'documents');
+
+        $this->assertStringContainsString('client_matters.id', $sql);
+        $this->assertStringContainsString('documents.client_matter_id::bigint', $sql);
+        $this->assertStringNotContainsString('CAST(', $sql);
     }
 
     public function test_signature_workflow_scope_still_requires_created_by(): void

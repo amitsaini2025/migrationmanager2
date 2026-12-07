@@ -848,13 +848,32 @@ final class StaffClientVisibility
 
         $staffId = (int) $user->id;
         $table = $query->getModel()->getTable();
+        $matchSql = self::sentFromVisaDocsMatterIdMatchSql($query->getConnection()->getDriverName(), $table);
 
-        $query->whereExists(function ($sub) use ($staffId, $table) {
+        $query->whereExists(function ($sub) use ($staffId, $matchSql) {
             $sub->select(DB::raw('1'))
                 ->from('client_matters')
-                ->whereColumn('client_matters.id', "{$table}.client_matter_id");
+                ->whereRaw($matchSql);
             self::whereClientMatterRowAssignedToStaff($sub, $staffId);
         });
+    }
+
+    /**
+     * documents.client_matter_id is text in Postgres. client_matters.id is an integer.
+     * Cast only for this tab so a direct compare does not fail the dashboard query.
+     */
+    public static function sentFromVisaDocsMatterIdMatchSql(string $driver, string $documentsTable = 'documents'): string
+    {
+        $table = preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $documentsTable) === 1
+            ? $documentsTable
+            : 'documents';
+        $column = $table.'.client_matter_id';
+
+        if ($driver === 'pgsql') {
+            return "client_matters.id = CASE WHEN {$column} ~ '^[0-9]+$' THEN {$column}::bigint ELSE NULL END";
+        }
+
+        return "client_matters.id = CAST({$column} AS INTEGER)";
     }
 
     /**

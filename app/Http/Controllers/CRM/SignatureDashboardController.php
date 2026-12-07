@@ -16,6 +16,7 @@ use App\Models\VisaDocumentType;
 use App\Services\SignatureAnalyticsService;
 use App\Services\SignatureService;
 use App\Services\SignedDocumentFinalizer;
+use App\Support\StaffClientVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\MessageBag;
@@ -41,14 +42,15 @@ class SignatureDashboardController extends Controller
         // Signature dashboard list: same rows for every role (no allocation filter).
         // Previous: ->visible($staff) hid client-linked docs per StaffClientVisibility.
         // sent_from_visa is a separate list: visa and file (nomination) docs have no
-        // created_by, and signed rows stay on the Signed tab. Do not relax
-        // forSignatureWorkflow() on the other tabs.
+        // created_by, and signed rows stay on the Signed tab. Non-exempt staff only
+        // see matters assigned to them. Do not relax forSignatureWorkflow() on the other tabs.
         $query = Document::with(['creator', 'signers', 'client', 'lead'])
             ->notArchived()
             ->orderBy('created_at', 'desc');
 
         if ($request->tab === 'sent_from_visa') {
             $query->sentFromVisaDocs();
+            StaffClientVisibility::restrictSentFromVisaDocsToAssignedStaff($query, $staff);
         } else {
             $query->forSignatureWorkflow();
         }

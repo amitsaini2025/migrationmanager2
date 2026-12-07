@@ -833,6 +833,31 @@ final class StaffClientVisibility
     }
 
     /**
+     * Sent from Visa docs tab only. Non-exempt staff see visa/file documents whose matter
+     * lists them as migration agent, person responsible, or person assisting.
+     * Exempt staff keep the full list. Does not change other signature tabs.
+     *
+     * @param  Builder<Document>  $query
+     */
+    public static function restrictSentFromVisaDocsToAssignedStaff(Builder $query, ?Authenticatable $user = null): void
+    {
+        $user = $user ?? Auth::guard('admin')->user();
+        if (! $user || self::isExemptFromAllocation($user)) {
+            return;
+        }
+
+        $staffId = (int) $user->id;
+        $table = $query->getModel()->getTable();
+
+        $query->whereExists(function ($sub) use ($staffId, $table) {
+            $sub->select(DB::raw('1'))
+                ->from('client_matters')
+                ->whereColumn('client_matters.id', "{$table}.client_matter_id");
+            self::whereClientMatterRowAssignedToStaff($sub, $staffId);
+        });
+    }
+
+    /**
      * Limit signature / document listings to records the viewer may access (client_id / lead_id on documents).
      *
      * Uses the model's own table name (via qualifyColumn) so callers that join the documents

@@ -205,6 +205,7 @@ class LeadMigrateInviteTest extends TestCase
         $qualification = ClientQualification::query()->where('client_id', $lead->id)->first();
         $this->assertNotNull($qualification);
         $this->assertSame('Bachelor Degree', $qualification->level);
+        $this->assertSame('completed', $qualification->qual_state);
         $this->assertSame('2020-06-15', (string) $qualification->finish_date);
 
         $experience = ClientExperience::query()->where('client_id', $lead->id)->first();

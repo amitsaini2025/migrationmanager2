@@ -215,6 +215,22 @@ class LeadEnquiryProfileService
     }
 
     /**
+     * Map enquiry Type to Educational Qualifications Status (qual_state).
+     *
+     * completed → completed, pursuing → enrolled; anything else stays unset.
+     */
+    public function qualStateFromType(mixed $qualificationType): ?string
+    {
+        $type = $this->nullableString($qualificationType);
+
+        return match ($type) {
+            'completed' => 'completed',
+            'pursuing' => 'enrolled',
+            default => null,
+        };
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
     private function createQualification(int $clientId, int $assigneeStaffId, array $payload): void
@@ -229,6 +245,7 @@ class LeadEnquiryProfileService
             'client_id' => $clientId,
             'level' => $level,
             'name' => $this->nullableString($payload['qualification_name'] ?? null),
+            'qual_state' => $this->qualStateFromType($payload['qualification_type'] ?? null),
             'finish_date' => $this->nullableDate($payload['qualification_date'] ?? null),
             'relevant_qualification' => 0,
             'created_at' => now(),

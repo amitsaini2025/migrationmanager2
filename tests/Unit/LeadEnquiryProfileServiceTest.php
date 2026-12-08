@@ -85,4 +85,16 @@ class LeadEnquiryProfileServiceTest extends TestCase
             $service->suburbAndStateFromCity('   ')
         );
     }
+
+    #[Test]
+    public function qual_state_from_type_maps_enquiry_type_to_status(): void
+    {
+        $service = new LeadEnquiryProfileService;
+
+        $this->assertSame('completed', $service->qualStateFromType('completed'));
+        $this->assertSame('enrolled', $service->qualStateFromType('pursuing'));
+        $this->assertNull($service->qualStateFromType(null));
+        $this->assertNull($service->qualStateFromType(''));
+        $this->assertNull($service->qualStateFromType('withdrew'));
+    }
 }

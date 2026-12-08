@@ -185,7 +185,7 @@ class LeadMigrateInviteTest extends TestCase
             'qualification_type' => 'completed',
             'qualification_date' => '2020-06-15',
             'occupation' => 'Software Engineer',
-            'source' => 'Google',
+            'source' => 'Google Ads',
         ])->assertOk()
             ->assertSee('Thank you');
 
@@ -196,7 +196,7 @@ class LeadMigrateInviteTest extends TestCase
 
         $this->assertNotNull($lead);
         $this->assertSame('0412345678', $lead->phone);
-        $this->assertSame('Google', $lead->source);
+        $this->assertSame('Google Ads', $lead->source);
         $this->assertSame(1, (int) $lead->manual_form_fill);
         $this->assertSame('Asha', $lead->first_name);
         $this->assertNull($lead->country);

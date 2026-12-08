@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\LeadEnquiryProfileService;
+use App\Support\LeadSources;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -24,8 +25,11 @@ class LeadEnquiryProfileServiceTest extends TestCase
         $this->assertContains('required_if:has_job_experience,yes', $rules['job_experience_years']);
         $this->assertContains('required_if:ielts_passed,yes', $rules['ielts_score']);
         $this->assertContains('required_if:pte_passed,yes', $rules['pte_score']);
-        $this->assertContains('Google', LeadEnquiryProfileService::heardAboutOptions());
-        $this->assertContains('Walk-In', LeadEnquiryProfileService::heardAboutOptions());
+        $this->assertSame(LeadSources::options(), LeadEnquiryProfileService::heardAboutOptions());
+        $this->assertContains('Google Ads', LeadEnquiryProfileService::heardAboutOptions());
+        $this->assertContains('Walk-in', LeadEnquiryProfileService::heardAboutOptions());
+        $this->assertContains('Google', LeadEnquiryProfileService::acceptedSourceValues());
+        $this->assertContains('Walk-In', LeadEnquiryProfileService::acceptedSourceValues());
     }
 
     #[Test]
@@ -46,7 +50,7 @@ class LeadEnquiryProfileServiceTest extends TestCase
         $this->assertSame('Female', $attrs['gender']);
         $this->assertSame('12 Example St', $attrs['address']);
         $this->assertSame('Melbourne, VIC', $attrs['city']);
-        $this->assertSame('Google', $attrs['source']);
+        $this->assertSame('Google Ads', $attrs['source']);
         $this->assertSame('+61', $attrs['country_code']);
         $this->assertNull($attrs['country']);
     }
@@ -96,5 +100,34 @@ class LeadEnquiryProfileServiceTest extends TestCase
         $this->assertNull($service->qualStateFromType(null));
         $this->assertNull($service->qualStateFromType(''));
         $this->assertNull($service->qualStateFromType('withdrew'));
+    }
+
+    #[Test]
+    public function crm_source_from_heard_about_maps_to_edit_dropdown_options(): void
+    {
+        $service = new LeadEnquiryProfileService;
+
+        $this->assertSame('Google Ads', $service->crmSourceFromHeardAbout('Google'));
+        $this->assertSame('WhatsApp', $service->crmSourceFromHeardAbout('Whatsapp'));
+        $this->assertSame('Walk-in', $service->crmSourceFromHeardAbout('Walk-In'));
+        $this->assertSame('Other', $service->crmSourceFromHeardAbout('Others'));
+        $this->assertSame('Partner/Agent', $service->crmSourceFromHeardAbout('Agent'));
+        $this->assertSame('Referral', $service->crmSourceFromHeardAbout('Friends & Relatives'));
+        $this->assertSame('WhatsApp', $service->crmSourceFromHeardAbout('WhatsApp'));
+        $this->assertSame('Google Ads', $service->crmSourceFromHeardAbout('Google Ads'));
+        $this->assertNull($service->crmSourceFromHeardAbout(null));
+
+        foreach (LeadEnquiryProfileService::heardAboutOptions() as $option) {
+            $this->assertSame($option, $service->crmSourceFromHeardAbout($option));
+        }
+
+        foreach (array_keys(LeadEnquiryProfileService::heardAboutToCrmSourceMap()) as $legacy) {
+            $mapped = $service->crmSourceFromHeardAbout($legacy);
+            $this->assertNotNull($mapped);
+            $this->assertTrue(
+                LeadSources::isConfiguredOption($mapped),
+                "Expected CRM Source option for legacy [{$legacy}], got [{$mapped}]"
+            );
+        }
     }
 }

@@ -10,6 +10,7 @@ use App\Models\ClientTestScore;
 use App\Models\ClientVisaCountry;
 use App\Models\Matter;
 use App\Support\LeadMigrateInviteChannels;
+use App\Support\LeadSources;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -21,30 +22,70 @@ use Illuminate\Validation\Rule;
 class LeadEnquiryProfileService
 {
     /**
-     * "How did you hear about us?" options for enquiry / check-in visit forms.
+     * Source options for enquiry / office-check-in forms — same list as CRM Add/Edit Lead & client edit.
      *
      * @return list<string>
      */
     public static function heardAboutOptions(): array
     {
+        return LeadSources::options();
+    }
+
+    /**
+     * Legacy check-in / migrate-invite labels still accepted on submit and mapped to CRM Source.
+     *
+     * @return array<string, string>
+     */
+    public static function heardAboutToCrmSourceMap(): array
+    {
         return [
-            'Facebook Advert',
-            'Whatsapp',
-            'Social Media',
-            'Google',
-            'Other Online Sources',
-            'Tiktok',
-            'Friends & Relatives',
-            'Visiting card QR',
-            'TV Advertisement',
-            'Newspaper Advertisement',
-            'Agent',
-            'Walk-In',
-            'Email',
-            'Phone',
-            'Existing Client',
-            'Others',
+            'Facebook Advert' => 'Meta Ads',
+            'Whatsapp' => 'WhatsApp',
+            'Social Media' => 'Organic',
+            'Google' => 'Google Ads',
+            'Other Online Sources' => 'Website',
+            'Tiktok' => 'Meta Ads',
+            'Friends & Relatives' => 'Referral',
+            'Visiting card QR' => 'Other',
+            'TV Advertisement' => 'Other',
+            'Newspaper Advertisement' => 'Other',
+            'Agent' => 'Partner/Agent',
+            'Walk-In' => 'Walk-in',
+            'Email' => 'Other',
+            'Phone' => 'Other',
+            'Existing Client' => 'Existing Client',
+            'Others' => 'Other',
         ];
+    }
+
+    /**
+     * Values allowed on enquiry source validation (CRM options + legacy labels).
+     *
+     * @return list<string>
+     */
+    public static function acceptedSourceValues(): array
+    {
+        return array_values(array_unique([
+            ...self::heardAboutOptions(),
+            ...array_keys(self::heardAboutToCrmSourceMap()),
+        ]));
+    }
+
+    /**
+     * Resolve a check-in / enquiry source onto a CRM Source option when possible.
+     */
+    public function crmSourceFromHeardAbout(mixed $source): ?string
+    {
+        $source = $this->nullableString($source);
+        if ($source === null) {
+            return null;
+        }
+
+        if (LeadSources::isConfiguredOption($source)) {
+            return $source;
+        }
+
+        return self::heardAboutToCrmSourceMap()[$source] ?? $source;
     }
 
     /**
@@ -80,7 +121,7 @@ class LeadEnquiryProfileService
             'ielts_score' => ['nullable', 'required_if:ielts_passed,yes', 'numeric', 'min:0', 'max:9'],
             'pte_passed' => ['nullable', 'string', Rule::in(['yes', 'no'])],
             'pte_score' => ['nullable', 'required_if:pte_passed,yes', 'numeric', 'min:10', 'max:90'],
-            'source' => ['required', 'string', Rule::in(self::heardAboutOptions())],
+            'source' => ['required', 'string', Rule::in(self::acceptedSourceValues())],
         ];
     }
 
@@ -102,7 +143,7 @@ class LeadEnquiryProfileService
             'city' => $city,
             // Prefer explicit address; fall back to city so older submissions still populate address.
             'address' => $address ?? $city,
-            'source' => $this->nullableString($payload['source'] ?? null),
+            'source' => $this->crmSourceFromHeardAbout($payload['source'] ?? null),
             'country' => null,
             'country_code' => '+61',
         ];

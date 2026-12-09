@@ -1,27 +1,34 @@
 <?php
 
+use App\Http\Controllers\API\BansalAppointmentWebhookController;
+use App\Http\Controllers\API\BroadcastNotificationController;
+use App\Http\Controllers\API\ChatbotController;
+use App\Http\Controllers\API\ClientPortalAppointmentController;
+use App\Http\Controllers\API\ClientPortalBillingController;
+use App\Http\Controllers\API\ClientPortalCommonListingController;
+use App\Http\Controllers\API\ClientPortalController;
+use App\Http\Controllers\API\ClientPortalDashboardController;
+use App\Http\Controllers\API\ClientPortalDocumentController;
+use App\Http\Controllers\API\ClientPortalMessageController;
+use App\Http\Controllers\API\ClientPortalNotificationController;
+use App\Http\Controllers\API\ClientPortalPersonalDetailsController;
+use App\Http\Controllers\API\ClientPortalWorkflowController;
+use App\Http\Controllers\API\FCMController;
+use App\Http\Controllers\API\OfficeCheckInLeadWebhookController;
+use App\Http\Controllers\API\OthersController;
+use App\Http\Controllers\API\ServiceAccountController;
+use App\Http\Controllers\API\SignupController;
+use App\Http\Controllers\API\VisaPricingEstimatorController;
+use App\Models\Admin;
+use App\Models\BookingAppointment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\API\ServiceAccountController;
-use App\Http\Controllers\API\BroadcastNotificationController;
-use App\Http\Controllers\API\ClientPortalController;
-use App\Http\Controllers\API\ClientPortalDashboardController;
-use App\Http\Controllers\API\ClientPortalDocumentController;
-use App\Http\Controllers\API\ClientPortalWorkflowController;
-use App\Http\Controllers\API\ClientPortalMessageController;
-use App\Http\Controllers\API\ClientPortalNotificationController;
-use App\Http\Controllers\API\ClientPortalPersonalDetailsController;
-use App\Http\Controllers\API\ClientPortalCommonListingController;
-use App\Http\Controllers\API\ClientPortalAppointmentController;
-use App\Http\Controllers\API\ClientPortalBillingController;
-use App\Http\Controllers\API\FCMController;
-use App\Http\Controllers\API\OthersController;
-use App\Http\Controllers\API\VisaPricingEstimatorController;
-use App\Http\Controllers\API\SignupController;
-use App\Http\Controllers\API\ChatbotController;
-use App\Http\Controllers\API\BansalAppointmentWebhookController;
+use Laravel\Sanctum\PersonalAccessToken;
+use Pusher\Pusher;
+use Stripe\Exception\ApiErrorException;
+use Stripe\StripeClient;
 
 /*
 |--------------------------------------------------------------------------
@@ -38,6 +45,10 @@ use App\Http\Controllers\API\BansalAppointmentWebhookController;
 // Polling (booking:sync-appointments every 15 min) remains the backup path.
 Route::post('/webhooks/bansal/appointments', BansalAppointmentWebhookController::class)
     ->middleware('throttle:60,1');
+
+// One-way lead create from the Bansal CRM office check-in form.
+Route::post('/webhooks/bansalcrm/leads', OfficeCheckInLeadWebhookController::class)
+    ->middleware('throttle:30,1');
 
 // Public routes (no authentication required)
 Route::post('/login', [ClientPortalController::class, 'login']);
@@ -91,7 +102,7 @@ Route::post('/payments/create-payment-intent', function (Request $request) {
     try {
         $stripeSecret = config('services.stripe.secret');
 
-        if (!$stripeSecret) {
+        if (! $stripeSecret) {
             return response()->json([
                 'message' => 'Stripe secret key is not configured.',
             ], 500);
@@ -104,7 +115,7 @@ Route::post('/payments/create-payment-intent', function (Request $request) {
         $appointment = null;
 
         if (is_scalar($requestedAppointmentId) && ctype_digit((string) $requestedAppointmentId)) {
-            $appointment = \App\Models\BookingAppointment::find((int) $requestedAppointmentId);
+            $appointment = BookingAppointment::find((int) $requestedAppointmentId);
 
             if ($appointment && $appointment->is_paid && $appointment->payment_status === 'completed') {
                 return response()->json([
@@ -113,7 +124,7 @@ Route::post('/payments/create-payment-intent', function (Request $request) {
             }
         }
 
-        $stripe = new \Stripe\StripeClient($stripeSecret);
+        $stripe = new StripeClient($stripeSecret);
 
         $payload = [
             'amount' => $validated['amount'] ?? null,
@@ -145,13 +156,13 @@ Route::post('/payments/create-payment-intent', function (Request $request) {
 
         // Caller-controlled amount and currency only reach Stripe for unbound intents,
         // so they are kept inside configured limits and logged.
-        if (!$appointment) {
+        if (! $appointment) {
             $allowedCurrencies = array_filter(array_map(
                 'trim',
                 explode(',', strtolower((string) config('services.stripe.public_intent_currencies', 'aud,usd')))
             ));
 
-            if ($allowedCurrencies && !in_array($payload['currency'], $allowedCurrencies, true)) {
+            if ($allowedCurrencies && ! in_array($payload['currency'], $allowedCurrencies, true)) {
                 return response()->json([
                     'message' => 'Unsupported currency for this payment.',
                 ], 422);
@@ -221,7 +232,7 @@ Route::post('/payments/create-payment-intent', function (Request $request) {
             'amount' => $paymentIntent->amount,
             'currency' => $paymentIntent->currency,
         ], 201);
-    } catch (\Stripe\Exception\ApiErrorException $exception) {
+    } catch (ApiErrorException $exception) {
         Log::error('Stripe PaymentIntent creation failed', [
             'message' => $exception->getMessage(),
         ]);
@@ -230,7 +241,7 @@ Route::post('/payments/create-payment-intent', function (Request $request) {
             'message' => 'Unable to create payment intent.',
             'error' => $exception->getMessage(),
         ], 400);
-    } catch (\Throwable $exception) {
+    } catch (Throwable $exception) {
         Log::error('Unexpected error creating PaymentIntent', [
             'message' => $exception->getMessage(),
         ]);
@@ -280,14 +291,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/visa-list', [VisaPricingEstimatorController::class, 'getVisaList']);
         Route::post('/estimate', [VisaPricingEstimatorController::class, 'getEstimate']);
     });
-    
+
     // Dashboard routes
     Route::get('/dashboard', [ClientPortalDashboardController::class, 'dashboard']);
     Route::get('/recent-cases', [ClientPortalDashboardController::class, 'recentCaseViewAll']);
     Route::get('/documents', [ClientPortalDashboardController::class, 'documentViewAll']);
     Route::get('/upcoming-deadlines', [ClientPortalDashboardController::class, 'upcomingDeadlinesViewAll']);
     Route::get('/recent-activity', [ClientPortalDashboardController::class, 'recentActivityViewAll']);
-    
+
     // Matters routes
     Route::get('/matters', [ClientPortalDashboardController::class, 'getAllMatters']);
 
@@ -311,7 +322,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/delete-client-tab-detail', [ClientPortalPersonalDetailsController::class, 'deleteClientTabDetail']);
     Route::post('/delete-client-passport-detail', [ClientPortalPersonalDetailsController::class, 'deleteClientPassportDetail']); // Deprecated: Use delete-client-tab-detail instead
     Route::post('/update-client-visa-detail', [ClientPortalPersonalDetailsController::class, 'updateClientVisaDetail']);
-    
 
     // Document Management routes
     Route::get('/documents/personal/categories', [ClientPortalDocumentController::class, 'getPersonalDocumentCategories']);
@@ -320,14 +330,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/documents/visa/checklist', [ClientPortalDocumentController::class, 'getVisaDocumentChecklist']);
     Route::post('/documents/checklist', [ClientPortalDocumentController::class, 'addDocumentChecklist']);
     Route::post('/documents/upload', [ClientPortalDocumentController::class, 'uploadDocument']);
-    
+
     // Workflow Management routes
     Route::get('/workflow/stages', [ClientPortalWorkflowController::class, 'getWorkflowStages']);
     Route::get('/workflow/stages/{stage_id}', [ClientPortalWorkflowController::class, 'getWorkflowStageDetails']);
     Route::get('/workflow/allowed-checklist', [ClientPortalWorkflowController::class, 'getAllowedChecklist']);
     Route::post('/workflow/upload-allowed-checklist', [ClientPortalWorkflowController::class, 'uploadAllowedChecklistDocument']);
     Route::post('/workflow/upload-allowed-checklist-bulk-upload', [ClientPortalWorkflowController::class, 'uploadAllowedChecklistDocumentBulk']);
-    
+
     // Messaging routes (specific routes first to avoid conflicts)
     Route::post('/messages/send', [ClientPortalMessageController::class, 'sendMessage']);
     Route::post('/messages/send-to-client', [ClientPortalMessageController::class, 'sendMessageToClient']);
@@ -356,13 +366,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/broadcasts/{notificationId}/read', [BroadcastNotificationController::class, 'markAsRead']);
     Route::post('/notifications/broadcasts/{notificationId}/start-read-timer', [BroadcastNotificationController::class, 'startReadTimer']);
     Route::get('/notifications/broadcasts/{notificationId}/receiver-detail', [BroadcastNotificationController::class, 'receiverDetail']);
-    
+
     // FCM Push Notification routes
     Route::post('/fcm/register-token', [FCMController::class, 'registerToken']);
     Route::post('/fcm/unregister-token', [FCMController::class, 'unregisterToken']);
     Route::post('/fcm/test', [FCMController::class, 'testNotification']);
     Route::post('/fcm/send-message', [FCMController::class, 'sendMessage']);
-    
+
     // Appointment routes (specific paths before /appointments/{id} to avoid 405 on POST)
     Route::get('/appointments', [ClientPortalAppointmentController::class, 'getAppointmentList']);
     Route::post('/appointments/process-payment', [ClientPortalAppointmentController::class, 'processAppointmentPayment']);
@@ -376,7 +386,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Chatbot (Google Gemini Flash — server uses GEMINI_API_KEY)
     Route::post('/chatbot', [ChatbotController::class, 'chat']);
-    
+
 });
 
 // Broadcasting auth route for WebSocket authentication
@@ -384,101 +394,107 @@ Route::post('/broadcasting/auth', function (Request $request) {
     try {
         // Get the authorization header
         $authHeader = $request->header('Authorization');
-        
-        if (!$authHeader || !str_starts_with($authHeader, 'Bearer ')) {
+
+        if (! $authHeader || ! str_starts_with($authHeader, 'Bearer ')) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
         // Extract token
         $token = substr($authHeader, 7);
-        
+
         // Get request data - handle both form and JSON content types
         $socketId = $request->input('socket_id');
         $channelName = $request->input('channel_name');
-        
+
         // Validate token using Sanctum
-        $user = \Laravel\Sanctum\PersonalAccessToken::findToken($token)?->tokenable;
-        
-        if (!$user) {
-            Log::error('Invalid token provided for channel auth', ['token' => substr($token, 0, 10) . '...']);
+        $user = PersonalAccessToken::findToken($token)?->tokenable;
+
+        if (! $user) {
+            Log::error('Invalid token provided for channel auth', ['token' => substr($token, 0, 10).'...']);
+
             return response()->json(['error' => 'Invalid token'], 401);
         }
-        
+
         // Log the request details for debugging
         Log::info('Broadcasting auth request', [
             'content_type' => $request->header('Content-Type'),
             'socket_id' => $socketId,
             'channel_name' => $channelName,
             'user_id' => $user->id,
-            'request_data' => $request->all()
+            'request_data' => $request->all(),
         ]);
-        
+
         // Set the authenticated user for the request
         $request->setUserResolver(function () use ($user) {
             return $user;
         });
-        
+
         // Validate channel name format and authorization
-        if (!preg_match('/^private-(user|matter)\.\d+$/', $channelName)) {
+        if (! preg_match('/^private-(user|matter)\.\d+$/', $channelName)) {
             Log::warning('Invalid channel format', ['user_id' => $user->id, 'channel' => $channelName]);
+
             return response()->json(['error' => 'Invalid channel format'], 403);
         }
-        
+
         // Ensure we have required parameters
-        if (!$socketId || !$channelName) {
+        if (! $socketId || ! $channelName) {
             Log::warning('Missing required parameters', [
                 'socket_id' => $socketId,
                 'channel_name' => $channelName,
-                'user_id' => $user->id
+                'user_id' => $user->id,
             ]);
+
             return response()->json(['error' => 'Missing required parameters'], 400);
         }
-        
+
         // Check channel authorization based on channel type
         if (str_starts_with($channelName, 'private-user.')) {
             $requestedUserId = (int) substr($channelName, 13); // Remove 'private-user.'
             if ($user->id !== $requestedUserId) {
                 Log::warning('User cannot access another user\'s channel', [
-                    'user_id' => $user->id, 
+                    'user_id' => $user->id,
                     'requested_user_id' => $requestedUserId,
-                    'channel' => $channelName
+                    'channel' => $channelName,
                 ]);
+
                 return response()->json(['error' => 'Channel access denied'], 403);
             }
         } elseif (str_starts_with($channelName, 'private-matter.')) {
             $matterId = (int) substr($channelName, 15); // Remove 'private-matter.'
-            
+
             // Clients are matched on ownership and staff on assignment. The two id spaces
             // are separate tables, so the columns must not be compared interchangeably.
-            $isClient = $user instanceof \App\Models\Admin;
+            $isClient = $user instanceof Admin;
 
             // Check if user is associated with this matter or is superadmin
             $isAssociated = DB::table('client_matters')
                 ->where('id', $matterId)
-                ->where(function($query) use ($user, $isClient) {
+                ->where(function ($query) use ($user, $isClient) {
                     if ($isClient) {
                         $query->where('client_id', $user->id);
+
                         return;
                     }
 
                     $query->where('sel_migration_agent', $user->id)
-                          ->orWhere('sel_person_responsible', $user->id)
-                          ->orWhere('sel_person_assisting', $user->id);
+                        ->orWhere('sel_person_responsible', $user->id)
+                        ->orWhere('sel_person_assisting', $user->id);
                 })
                 ->exists();
 
-            $isSuperAdmin = !$isClient && $user->role == 1;
-            
-            if (!$isAssociated && !$isSuperAdmin) {
+            $isSuperAdmin = ! $isClient && $user->role == 1;
+
+            if (! $isAssociated && ! $isSuperAdmin) {
                 Log::warning('User cannot access matter channel', [
-                    'user_id' => $user->id, 
+                    'user_id' => $user->id,
                     'matter_id' => $matterId,
-                    'channel' => $channelName
+                    'channel' => $channelName,
                 ]);
+
                 return response()->json(['error' => 'Channel access denied'], 403);
             }
         }
-        
+
         Log::info('Channel auth successful', ['user_id' => $user->id, 'channel' => $channelName]);
 
         // Sign with Laravel Reverb (Pusher protocol); must match REVERB_APP_KEY the client uses.
@@ -496,7 +512,7 @@ Route::post('/broadcasting/auth', function (Request $request) {
         }
 
         $reverbOpts = $reverb['options'] ?? [];
-        $pusher = new \Pusher\Pusher(
+        $pusher = new Pusher(
             $reverbKey,
             $reverbSecret,
             $reverbAppId,
@@ -513,17 +529,18 @@ Route::post('/broadcasting/auth', function (Request $request) {
         return response($authResponse, 200, [
             'Content-Type' => 'application/json',
         ]);
-        
-    } catch (\Exception $e) {
-        Log::error('Broadcasting auth error: ' . $e->getMessage(), [
+
+    } catch (Exception $e) {
+        Log::error('Broadcasting auth error: '.$e->getMessage(), [
             'trace' => $e->getTraceAsString(),
             'request_data' => [
                 'socket_id' => $request->input('socket_id'),
                 'channel_name' => $request->input('channel_name'),
-                'auth_header' => $request->header('Authorization') ? 'Present' : 'Missing'
-            ]
+                'auth_header' => $request->header('Authorization') ? 'Present' : 'Missing',
+            ],
         ]);
-        return response()->json(['error' => 'Authentication failed: ' . $e->getMessage()], 500);
+
+        return response()->json(['error' => 'Authentication failed: '.$e->getMessage()], 500);
     }
 });
 
@@ -531,5 +548,3 @@ Route::post('/broadcasting/auth', function (Request $request) {
 Route::post('/service-account/generate-token', [ServiceAccountController::class, 'generateToken']);
 
 // ANZSCO Occupation API Routes moved to web.php for proper authentication
-
-    

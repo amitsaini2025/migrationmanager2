@@ -178,6 +178,14 @@ return [
     ],
 
     /*
+    | One-way office check-in lead create from Bansal CRM.
+    | Shared secret must match MIGRATION_CRM_API_TOKEN on bansalcrm2.
+    */
+    'office_checkin_lead_webhook' => [
+        'token' => env('OFFICE_CHECKIN_LEAD_WEBHOOK_TOKEN'),
+    ],
+
+    /*
     | Instant lead handoff: Migration CRM → Legal CRM
     | POST {LEGAL_CRM_API_BASE_URL}/migration-crm/leads (Bearer = LEGAL_CRM_API_TOKEN)
     */

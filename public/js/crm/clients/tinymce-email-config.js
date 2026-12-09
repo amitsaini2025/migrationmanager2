@@ -241,16 +241,20 @@ $(document).ready(function() {
                     if (typeof window.syncComposeEmailTemplateSelectFromDom === 'function') {
                         window.syncComposeEmailTemplateSelectFromDom($templateSelect);
                     }
-                    // Reply/Forward and Send Checklist keep their prefilled subject/body (no First Email overwrite).
-                    if (!$('#emailmodal').data('preserveReplyForwardBody') && !fromSendChecklist) {
+                    // Reply/Forward keeps its prefilled subject/body (no First Email overwrite).
+                    // Send Checklist shows First Email in the dropdown only — do not trigger change,
+                    // because that loads the template and would replace the checklist subject/body.
+                    var preserveReplyForwardBody = !!$('#emailmodal').data('preserveReplyForwardBody');
+                    if (!preserveReplyForwardBody && !fromSendChecklist) {
                         var fromSignature = $('#emailmodal').data('fromSignatureSend');
                         var toSelect = res.template ? res.template.id : (res.matter_templates && res.matter_templates[0] ? res.matter_templates[0].id : null);
                         if (toSelect) {
                             $templateSelect.val(toSelect).trigger('change');
                             if (fromSignature) $('#emailmodal').removeData('fromSignatureSend');
                         }
+                    } else if (fromSendChecklist && !preserveReplyForwardBody && res.template && res.template.id) {
+                        $templateSelect.val(String(res.template.id));
                     } else {
-                        // Keep body/subject from reply/forward or Send Checklist; reset template UI without loading a template.
                         $templateSelect.val('').trigger('change');
                     }
                 }

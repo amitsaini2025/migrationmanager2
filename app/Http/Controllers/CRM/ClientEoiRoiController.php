@@ -18,6 +18,7 @@ use App\Services\EmailConfigService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
+use App\Support\EoiConfirmationSubject;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -449,8 +450,13 @@ class ClientEoiRoiController extends Controller
 
             $isResend = ! empty($eoiReference->confirmation_email_sent_at);
 
-            // Get subject from request or use default
-            $subject = $request->input('subject', 'Please Confirm Your EOI Details - '.$eoiReference->EOI_number);
+            $subject = $request->input('subject');
+            if ($subject === null) {
+                $subject = EoiConfirmationSubject::make(
+                    $eoiReference,
+                    EoiConfirmationSubject::ourReference($client, $request->query('matter'))
+                );
+            }
 
             // Generate unique token for confirmation (or use existing if resending)
             if (! $isResend || empty($eoiReference->client_confirmation_token)) {
@@ -682,7 +688,7 @@ class ClientEoiRoiController extends Controller
      *
      * GET /clients/{client}/eoi-roi/{eoiReference}/email-preview
      */
-    public function getEmailPreview(Admin $client, ClientEoiReference $eoiReference): JsonResponse
+    public function getEmailPreview(Admin $client, ClientEoiReference $eoiReference, Request $request): JsonResponse
     {
         try {
             if ($response = $this->ensureEoiBelongsToClient($client, $eoiReference)) {
@@ -697,8 +703,10 @@ class ClientEoiRoiController extends Controller
                 ], 400);
             }
 
-            // Generate subject
-            $subject = 'Please Confirm Your EOI Details - '.$eoiReference->EOI_number;
+            $subject = EoiConfirmationSubject::make(
+                $eoiReference,
+                EoiConfirmationSubject::ourReference($client, $request->query('matter'))
+            );
 
             // Generate or reuse token
             if (empty($eoiReference->client_confirmation_token)) {

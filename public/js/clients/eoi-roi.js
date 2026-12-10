@@ -1132,11 +1132,13 @@
         $('#eoi-email-body').html('<div style="text-align: center; color: #999;">Loading preview...</div>');
         
         const url = `/clients/${clientId}/eoi-roi/${eoiId}/email-preview`;
+        const matter = (window.ClientDetailConfig && (window.ClientDetailConfig.matterRefNo || window.ClientDetailConfig.matterNumber)) || '';
         console.log('[EOI-COMPOSE] Preview URL:', url);
         
         $.ajax({
             url: url,
             method: 'GET',
+            data: matter ? { matter: matter } : {},
             timeout: 30000, // 30 second timeout
             success: function(response) {
                 console.log('[EOI-COMPOSE] Preview loaded successfully:', response);

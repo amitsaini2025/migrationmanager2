@@ -14,6 +14,7 @@ use App\Services\EoiClientConfirmationNotificationService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
+use App\Support\EoiConfirmationSubject;
 use App\Support\StaffClientVisibility;
 use App\Traits\ClientAuthorization;
 use Carbon\Carbon;
@@ -619,6 +620,11 @@ class EoiRoiSheetController extends Controller
             $attachmentLabels = $attachmentsData['labels'];
             $attachments = $attachmentsData['attachments'];
 
+            $subject = EoiConfirmationSubject::make(
+                $eoi,
+                EoiConfirmationSubject::ourReference($eoi->client)
+            );
+
             $eoiSend = $this->emailConfigService->getEoiSendContext($eoi->client_id);
             $eoiFromConfig = $eoiSend['from'];
             $mail = new EoiConfirmationMail(
@@ -626,7 +632,8 @@ class EoiRoiSheetController extends Controller
                 $eoi->client,
                 $token,
                 $attachments,
-                $attachmentLabels
+                $attachmentLabels,
+                $subject
             );
 
             if ($eoiFromConfig) {
@@ -640,7 +647,7 @@ class EoiRoiSheetController extends Controller
                 'category' => 'eoi',
                 'from_mail' => is_array($eoiFromConfig) ? ($eoiFromConfig['from_address'] ?? config('mail.from.address')) : config('mail.from.address'),
                 'to_mail' => $eoi->client->email,
-                'subject' => $mail->customSubject ?? ('Please Confirm Your EOI Details - '.$eoi->EOI_number),
+                'subject' => $subject,
                 'client_id' => $eoi->client_id,
                 'user_id' => auth('admin')->id(),
             ], $mail, $eoi->client->email, $eoiSend['mailer']);

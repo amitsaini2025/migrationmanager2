@@ -2,9 +2,10 @@
 
 namespace App\Mail;
 
-use App\Models\ClientEoiReference;
 use App\Models\Admin;
+use App\Models\ClientEoiReference;
 use App\Services\PointsService;
+use App\Support\EoiConfirmationSubject;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
@@ -14,12 +15,16 @@ class EoiConfirmationMail extends Mailable
     use Queueable, SerializesModels;
 
     public $eoiReference;
+
     public $client;
+
     public $confirmUrl;
+
     public $amendUrl;
+
     public $pointsData;
 
-    /** @var array<int, array{data: string, name: string, mime: string}> Raw attachment data (not Laravel's $attachments which expects file paths) */
+    /** @var array<int, array{data: string, name: string, mime: string}> Raw attachment data (not Laravel's which expects file paths) */
     public $eoiAttachmentData = [];
 
     /** @var array<int, string> Category names attached (e.g. EOI Summary, Points Summary, ROI Draft) */
@@ -34,10 +39,10 @@ class EoiConfirmationMail extends Mailable
     /**
      * Create a new message instance.
      *
-     * @param array<int, array{data: string, name: string, mime: string}> $attachments
-     * @param array<int, string> $attachmentLabels
-     * @param string|null $customSubject Optional custom subject
-     * @param string|null $customBody Optional custom body
+     * @param  array<int, array{data: string, name: string, mime: string}>  $attachments
+     * @param  array<int, string>  $attachmentLabels
+     * @param  string|null  $customSubject  Optional custom subject
+     * @param  string|null  $customBody  Optional custom body
      */
     public function __construct(
         ClientEoiReference $eoiReference,
@@ -70,9 +75,11 @@ class EoiConfirmationMail extends Mailable
      */
     public function build()
     {
-        // Use custom subject if provided, otherwise use default
-        $subject = $this->customSubject ?? 'Please Confirm Your EOI Details - ' . $this->eoiReference->EOI_number;
-        
+        $subject = $this->customSubject ?? EoiConfirmationSubject::make(
+            $this->eoiReference,
+            $this->client instanceof Admin ? EoiConfirmationSubject::ourReference($this->client) : null
+        );
+
         $mail = $this->subject($subject)
             ->view('emails.eoi_confirmation')
             ->with([

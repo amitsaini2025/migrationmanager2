@@ -40,4 +40,16 @@ class PublicOfficeCheckInTest extends TestCase
             ->assertSee('Look Up')
             ->assertDontSee('Welcome to Bansal Immigration and Education');
     }
+
+    public function test_new_check_in_returns_to_the_chooser_while_refresh_stays_on_the_wizard(): void
+    {
+        $chooser = json_encode(route('public.check-in.index'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+
+        $this->get(route('public.office-check-in.index'))
+            ->assertOk()
+            ->assertSee('id="again"', false)
+            ->assertSee('window.location.assign('.$chooser.')', false)
+            ->assertSee('$(\'refresh\').addEventListener(\'click\', reset);', false)
+            ->assertDontSee('$(\'again\').addEventListener(\'click\', reset);', false);
+    }
 }

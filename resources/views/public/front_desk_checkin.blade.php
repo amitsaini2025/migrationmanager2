@@ -919,7 +919,9 @@
         go(1);
     }
     $('refresh').addEventListener('click', reset);
-    $('again').addEventListener('click', reset);
+    $('again').addEventListener('click', function () {
+        window.location.assign(@json(route('public.check-in.index')));
+    });
 })();
 </script>
 </body>

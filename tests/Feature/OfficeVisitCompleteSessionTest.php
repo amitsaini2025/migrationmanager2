@@ -6,6 +6,7 @@ use App\Http\Middleware\TrackStaffCrmActivity;
 use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\CheckinHistory;
 use App\Models\CheckinLog;
+use App\Models\FrontDeskCheckIn;
 use App\Models\Staff;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
@@ -82,6 +83,74 @@ class OfficeVisitCompleteSessionTest extends TestCase
         $this->assertStringContainsString('markcompletesession', $blade);
         $this->assertStringContainsString('badge badge-secondary', $blade);
         $this->assertStringNotContainsString('class="btn btn-success completesession"', $blade);
+    }
+
+    public function test_checkin_detail_shows_office_checkin_note_in_comment_without_removing_actions(): void
+    {
+        if (! Schema::hasTable('branches')) {
+            Schema::create('branches', function (Blueprint $table) {
+                $table->id();
+                $table->string('office_name')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasTable('front_desk_check_ins')) {
+            Schema::create('front_desk_check_ins', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('admin_id')->nullable();
+                $table->string('phone_normalized')->nullable();
+                $table->string('email')->nullable();
+                $table->unsignedBigInteger('client_id')->nullable();
+                $table->unsignedBigInteger('lead_id')->nullable();
+                $table->unsignedBigInteger('appointment_id')->nullable();
+                $table->boolean('claimed_appointment')->nullable();
+                $table->string('visit_reason')->nullable();
+                $table->text('visit_notes')->nullable();
+                $table->unsignedBigInteger('notified_staff_id')->nullable();
+                $table->timestamp('notified_at')->nullable();
+                $table->json('metadata')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        $withNote = CheckinLog::query()->create([
+            'client_id' => null,
+            'user_id' => $this->staff->id,
+            'visit_purpose' => 'General Enquiry',
+            'contact_type' => 'Walk-in',
+            'status' => 0,
+            'date' => now()->toDateString(),
+        ]);
+        $withoutNote = CheckinLog::query()->create([
+            'client_id' => null,
+            'user_id' => $this->staff->id,
+            'visit_purpose' => 'Document Submission',
+            'contact_type' => 'Walk-in',
+            'status' => 0,
+            'date' => now()->toDateString(),
+        ]);
+
+        FrontDeskCheckIn::query()->create([
+            'visit_notes' => 'test check notes <b>keep</b>',
+            'metadata' => ['checkin_log_id' => $withNote->id, 'source' => 'public'],
+        ]);
+
+        $noted = $this->actingAs($this->staff, 'admin')
+            ->get('/get-checkin-detail?id='.$withNote->id);
+
+        $noted->assertOk();
+        $noted->assertSee('test check notes &lt;b&gt;keep&lt;/b&gt;', false);
+        $noted->assertSee('class="btn btn-success attendsession"', false);
+        $noted->assertSee('class="savevisitcomment btn btn-primary"', false);
+        $noted->assertSee('<h4>Logs</h4>', false);
+
+        $plain = $this->actingAs($this->staff, 'admin')
+            ->get('/get-checkin-detail?id='.$withoutNote->id);
+
+        $plain->assertOk();
+        $plain->assertSee('<textarea class="form-control visit_comment" name="comment"></textarea>', false);
+        $plain->assertDontSee('test check notes', false);
     }
 
     private function createSchema(): void

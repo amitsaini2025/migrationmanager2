@@ -40,6 +40,35 @@ class FrontDeskCheckInLatestForCrmAdminTest extends TestCase
         $this->assertNull(FrontDeskCheckIn::latestForCrmAdmin(0));
     }
 
+    #[Test]
+    public function visit_notes_for_checkin_logs_returns_only_linked_non_empty_notes(): void
+    {
+        $this->createSchema();
+
+        FrontDeskCheckIn::query()->create([
+            'visit_notes' => 'Older note',
+            'metadata' => ['checkin_log_id' => 15, 'source' => 'public'],
+        ]);
+        FrontDeskCheckIn::query()->create([
+            'visit_notes' => '  test check notes  ',
+            'metadata' => ['checkin_log_id' => 15, 'source' => 'public'],
+        ]);
+        FrontDeskCheckIn::query()->create([
+            'visit_notes' => '   ',
+            'metadata' => ['checkin_log_id' => 16, 'source' => 'public'],
+        ]);
+        FrontDeskCheckIn::query()->create([
+            'visit_notes' => 'Someone else',
+            'metadata' => ['checkin_log_id' => 99, 'source' => 'public'],
+        ]);
+
+        $this->assertSame([], FrontDeskCheckIn::visitNotesForCheckinLogs([]));
+        $this->assertSame(
+            [15 => 'test check notes'],
+            FrontDeskCheckIn::visitNotesForCheckinLogs([15, 16, 0])
+        );
+    }
+
     private function createSchema(): void
     {
         Schema::dropIfExists('front_desk_check_ins');

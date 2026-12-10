@@ -101,6 +101,51 @@ class FrontDeskCheckIn extends Model
             ->all();
     }
 
+    /**
+     * Office check-in notes keyed by the waiting-list check-in log id.
+     *
+     * @param  list<int>  $checkinLogIds
+     * @return array<int, string>
+     */
+    public static function visitNotesForCheckinLogs(array $checkinLogIds): array
+    {
+        $wanted = [];
+        foreach ($checkinLogIds as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $wanted[$id] = true;
+            }
+        }
+
+        if ($wanted === [] || ! Schema::hasTable('front_desk_check_ins')) {
+            return [];
+        }
+
+        $notes = [];
+
+        static::query()
+            ->where(function ($query) use ($wanted): void {
+                foreach (array_keys($wanted) as $id) {
+                    $query->orWhere('metadata->checkin_log_id', $id);
+                }
+            })
+            ->orderByDesc('id')
+            ->get(['visit_notes', 'metadata'])
+            ->each(function (self $row) use (&$notes, $wanted): void {
+                $logId = (int) data_get($row->metadata, 'checkin_log_id');
+                if ($logId <= 0 || ! isset($wanted[$logId]) || isset($notes[$logId])) {
+                    return;
+                }
+
+                $text = trim((string) ($row->visit_notes ?? ''));
+                if ($text !== '') {
+                    $notes[$logId] = $text;
+                }
+            });
+
+        return $notes;
+    }
+
     public static function isPublicCheckInLog(int $checkinLogId): bool
     {
         return in_array($checkinLogId, self::publicCheckInLogIds([$checkinLogId]), true);

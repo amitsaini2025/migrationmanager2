@@ -77,6 +77,16 @@ class OfficeVisitRoutesTest extends TestCase
         $this->assertStringContainsString('<th>Status</th>', $blade);
         $this->assertStringContainsString('<th>Action</th>', $blade);
         $this->assertLessThan(
+            strpos($blade, '<th>Notes</th>'),
+            strpos($blade, '<th>Visit Purpose</th>'),
+            'Notes column should appear immediately after Visit Purpose.'
+        );
+        $this->assertLessThan(
+            strpos($blade, '<th>Assignee</th>'),
+            strpos($blade, '<th>Notes</th>'),
+            'Assignee column should stay after Notes.'
+        );
+        $this->assertLessThan(
             strpos($blade, '<th>Action</th>'),
             strpos($blade, '<th>Status</th>'),
             'Status column should appear before Action.'

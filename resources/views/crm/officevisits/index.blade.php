@@ -16,15 +16,16 @@ body, html { overflow-x: hidden !important; max-width: 100% !important; }
 .table-responsive.common_table { overflow-x: hidden !important; max-width: 100% !important; width: 100% !important; }
 .table.text_wrap { width: 100% !important; max-width: 100% !important; font-size: 0.85em; table-layout: fixed; }
 .table.text_wrap th, .table.text_wrap td { padding: 8px 4px !important; white-space: normal !important; word-wrap: break-word !important; overflow: hidden !important; text-overflow: ellipsis !important; vertical-align: middle !important; }
-.table.text_wrap th:nth-child(1) { width: 6%; }
-.table.text_wrap th:nth-child(2) { width: 10%; }
-.table.text_wrap th:nth-child(3) { width: 16%; }
-.table.text_wrap th:nth-child(4) { width: 10%; }
-.table.text_wrap th:nth-child(5) { width: 12%; }
+.table.text_wrap th:nth-child(1) { width: 5%; }
+.table.text_wrap th:nth-child(2) { width: 9%; }
+.table.text_wrap th:nth-child(3) { width: 14%; }
+.table.text_wrap th:nth-child(4) { width: 9%; }
+.table.text_wrap th:nth-child(5) { width: 11%; }
 .table.text_wrap th:nth-child(6) { width: 14%; }
-.table.text_wrap th:nth-child(7) { width: 10%; }
+.table.text_wrap th:nth-child(7) { width: 13%; }
 .table.text_wrap th:nth-child(8) { width: 8%; }
-.table.text_wrap th:nth-child(9) { width: 14%; }
+.table.text_wrap th:nth-child(9) { width: 8%; }
+.table.text_wrap th:nth-child(10) { width: 9%; }
 .card .card-body table.table th, .card .card-body table.table td { color: #666 !important; }
 .card .card-body table.table thead th { color: #666 !important; font-weight: bold; }
 .card .card-body table.table tbody td { color: #666 !important; }
@@ -99,6 +100,7 @@ body, html { overflow-x: hidden !important; max-width: 100% !important; }
 													<th>Contact Name</th>
 													<th>Contact Type</th>
 													<th>Visit Purpose</th>
+													<th>Notes</th>
 													<th>Assignee</th>
 													<th>Wait Time</th>
 													<th>Status</th>
@@ -110,6 +112,7 @@ body, html { overflow-x: hidden !important; max-width: 100% !important; }
 												@php
 													$migrateAssigneeIds = ($migrateAssigneeStaff ?? collect())->pluck('id')->map(static fn ($id) => (int) $id)->all();
 													$publicCheckInLogIdSet = array_fill_keys(array_map('intval', $publicCheckInLogIds ?? []), true);
+													$visitNotesByLogId = $visitNotesByLogId ?? [];
 												@endphp
 												@foreach (@$lists as $list)
 												<tr did="{{@$list->id}}" id="id_{{@$list->id}}" data-status="{{ (int) $list->status }}" @if((int) request('checkin') === (int) $list->id) style="background-color:#e8f1ff;" @endif>
@@ -136,6 +139,14 @@ body, html { overflow-x: hidden !important; max-width: 100% !important; }
 													</td>
 													<td style="white-space: initial;">{{$list->contact_type}}</td>
 													<td style="white-space: initial;">{{$list->visit_purpose}}</td>
+													<td style="white-space: initial;">
+														@php $ovNotes = trim((string) ($visitNotesByLogId[(int) $list->id] ?? '')); @endphp
+														@if($ovNotes !== '')
+															{{ $ovNotes }}
+														@else
+															<span class="text-muted">—</span>
+														@endif
+													</td>
 													<td style="white-space: initial;">
 														<?php
 														$admin = \App\Models\Staff::find($list->user_id);
@@ -212,7 +223,7 @@ body, html { overflow-x: hidden !important; max-width: 100% !important; }
 											@else
 											<tbody>
 												<tr>
-													<td style="text-align:center;" colspan="9">No Record found</td>
+													<td style="text-align:center;" colspan="10">No Record found</td>
 												</tr>
 											</tbody>
 											@endif

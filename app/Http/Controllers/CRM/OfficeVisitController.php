@@ -226,6 +226,8 @@ class OfficeVisitController extends Controller
             ob_start();
             $walkInDisplay = ($CheckinLog->contact_type === 'Walk-in' || ! $CheckinLog->client_id);
             $client = $walkInDisplay ? null : $CheckinLog->resolveCrmContact();
+            $visitNotes = FrontDeskCheckIn::visitNotesForCheckinLogs([(int) $CheckinLog->id]);
+            $visitNote = $visitNotes[(int) $CheckinLog->id] ?? '';
 
             ?>
 			<div class="row">
@@ -381,7 +383,7 @@ class OfficeVisitController extends Controller
 					<div class="col-md-12">
 						<div class="form-group">
 							<label>Comment</label>
-							<textarea class="form-control visit_comment" name="comment"></textarea>
+							<textarea class="form-control visit_comment" name="comment"><?php echo e($visitNote); ?></textarea>
 						</div>
 						<div class="form-group">
 							<button data-id="<?php echo $CheckinLog->id; ?>" type="button" class="savevisitcomment btn btn-primary">Save</button>
@@ -859,6 +861,7 @@ class OfficeVisitController extends Controller
         $totalData = (clone $query)->count();
         $lists = $query->with('assignee')->sortable(['id' => 'desc'])->paginate(config('constants.limit'));
         $tabCounts = CheckinLog::officeVisitTabCounts($officeId);
+        $checkinLogIds = $lists->getCollection()->pluck('id')->map(static fn ($id): int => (int) $id)->all();
 
         return view('crm.officevisits.index', array_merge(
             compact('lists', 'totalData', 'activeTab'),
@@ -870,10 +873,9 @@ class OfficeVisitController extends Controller
                     ? LeadMigrateInviteChannels::resolveMigrateAssigneeStaff()
                     : collect(),
                 'publicCheckInLogIds' => in_array($activeTab, ['waiting', 'attending'], true)
-                    ? FrontDeskCheckIn::publicCheckInLogIds(
-                        $lists->getCollection()->pluck('id')->map(static fn ($id): int => (int) $id)->all()
-                    )
+                    ? FrontDeskCheckIn::publicCheckInLogIds($checkinLogIds)
                     : [],
+                'visitNotesByLogId' => FrontDeskCheckIn::visitNotesForCheckinLogs($checkinLogIds),
             ]
         ));
     }

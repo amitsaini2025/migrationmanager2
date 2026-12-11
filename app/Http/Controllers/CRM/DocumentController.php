@@ -21,6 +21,7 @@ use App\Services\SignedDocumentS3PathResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -854,6 +855,18 @@ class DocumentController extends Controller
                 'pagesDimensions' => $pagesDimensions,
                 'existingFields' => $existingFields,
             ]);
+        } catch (HttpException $e) {
+            if ($e->getStatusCode() === 403) {
+                return $this->signaturePlacementAccessDeniedResponse();
+            }
+
+            throw $e;
+        } catch (HttpResponseException $e) {
+            if ($e->getResponse()->getStatusCode() === 403) {
+                return $this->signaturePlacementAccessDeniedResponse();
+            }
+
+            throw $e;
         } catch (\Exception $e) {
             Log::error('getSignaturePlacementData failed', ['id' => $id, 'error' => $e->getMessage()]);
 
@@ -861,6 +874,14 @@ class DocumentController extends Controller
         } finally {
             TempFileHelper::delete($tmpPdfPath ?? null);
         }
+    }
+
+    private function signaturePlacementAccessDeniedResponse(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Access was denied.',
+        ], 403);
     }
 
     /**

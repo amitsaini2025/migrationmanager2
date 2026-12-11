@@ -3,15 +3,18 @@
 namespace App\Services\Sms;
 
 use App\Services\Sms\Contracts\SmsProviderInterface;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Http;
 use Exception;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class CellcastProvider implements SmsProviderInterface
 {
     protected $apiKey;
+
     protected $baseUrl;
+
     protected $maxRetries = 3;
+
     protected $retryDelay = 2; // seconds
 
     public function __construct()
@@ -28,10 +31,10 @@ class CellcastProvider implements SmsProviderInterface
     {
         try {
             // Validate phone number
-            if (!$this->isValidPhoneNumber($to)) {
+            if (! $this->isValidPhoneNumber($to)) {
                 return [
                     'success' => false,
-                    'message' => 'Invalid phone number format'
+                    'message' => 'Invalid phone number format',
                 ];
             }
 
@@ -39,7 +42,7 @@ class CellcastProvider implements SmsProviderInterface
             if ($this->isPlaceholderNumber($to)) {
                 return [
                     'success' => false,
-                    'message' => 'Cannot send SMS to placeholder number'
+                    'message' => 'Cannot send SMS to placeholder number',
                 ];
             }
 
@@ -49,7 +52,7 @@ class CellcastProvider implements SmsProviderInterface
             Log::info('Sending SMS via Cellcast', [
                 'to' => $formattedNumber,
                 'message' => $message,
-                'original_number' => $to
+                'original_number' => $to,
             ]);
 
             $response = $this->makeApiCall($formattedNumber, $message);
@@ -57,23 +60,23 @@ class CellcastProvider implements SmsProviderInterface
             if ($response['success']) {
                 Log::info('Cellcast SMS sent successfully', [
                     'to' => $formattedNumber,
-                    'response' => $response
+                    'response' => $response,
                 ]);
 
                 return [
                     'success' => true,
                     'message' => 'SMS sent successfully',
-                    'data' => $response['data'] ?? null
+                    'data' => $response['data'] ?? null,
                 ];
             } else {
                 Log::error('Cellcast SMS failed', [
                     'to' => $formattedNumber,
-                    'error' => $response['message']
+                    'error' => $response['message'],
                 ]);
 
                 return [
                     'success' => false,
-                    'message' => 'Failed to send SMS: ' . $response['message']
+                    'message' => 'Failed to send SMS: '.$response['message'],
                 ];
             }
 
@@ -81,12 +84,12 @@ class CellcastProvider implements SmsProviderInterface
             Log::error('Cellcast SMS Service Error', [
                 'to' => $to,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return [
                 'success' => false,
-                'message' => 'SMS service error: ' . $e->getMessage()
+                'message' => 'SMS service error: '.$e->getMessage(),
             ];
         }
     }
@@ -110,50 +113,50 @@ class CellcastProvider implements SmsProviderInterface
         while ($attempt < $this->maxRetries) {
             try {
                 $attempt++;
-                
+
                 Log::info("Cellcast API attempt {$attempt}", [
                     'to' => $to,
-                    'attempt' => $attempt
+                    'attempt' => $attempt,
                 ]);
 
                 $response = Http::timeout(config('services.cellcast.timeout'))
                     ->withHeaders([
                         'APPKEY' => $this->apiKey,
-                        'Content-Type' => 'application/json'
+                        'Content-Type' => 'application/json',
                     ])
-                    ->post($this->baseUrl . '/send-sms', [
+                    ->post($this->baseUrl.'/send-sms', [
                         'numbers' => [$to],
                         'sms_text' => $message,
-                        'from' => config('services.cellcast.sender_id') ?? ''
+                        'from' => config('services.cellcast.sender_id') ?? '',
                     ]);
 
                 if ($response->successful()) {
                     $data = $response->json();
-                    
+
                     // Check Cellcast API response format: meta.status === "SUCCESS"
                     if (isset($data['meta']['status']) && $data['meta']['status'] === 'SUCCESS') {
                         return [
                             'success' => true,
                             'data' => $data['data'] ?? $data,
-                            'message' => $data['msg'] ?? 'SMS sent successfully'
+                            'message' => $data['msg'] ?? 'SMS sent successfully',
                         ];
                     } else {
                         $errorMessage = $data['msg'] ?? $data['message'] ?? 'Unknown API error';
                         $lastError = $errorMessage;
-                        
+
                         Log::warning("Cellcast API returned error on attempt {$attempt}", [
                             'response' => $data,
-                            'error' => $errorMessage
+                            'error' => $errorMessage,
                         ]);
                     }
                 } else {
-                    $errorMessage = "HTTP {$response->status()}: " . $response->body();
+                    $errorMessage = "HTTP {$response->status()}: ".$response->body();
                     $lastError = $errorMessage;
-                    
+
                     Log::warning("Cellcast API HTTP error on attempt {$attempt}", [
                         'status' => $response->status(),
                         'body' => $response->body(),
-                        'error' => $errorMessage
+                        'error' => $errorMessage,
                     ]);
                 }
 
@@ -164,10 +167,10 @@ class CellcastProvider implements SmsProviderInterface
 
             } catch (Exception $e) {
                 $lastError = $e->getMessage();
-                
+
                 Log::warning("Cellcast API exception on attempt {$attempt}", [
                     'error' => $e->getMessage(),
-                    'attempt' => $attempt
+                    'attempt' => $attempt,
                 ]);
 
                 // Wait before retry
@@ -179,7 +182,7 @@ class CellcastProvider implements SmsProviderInterface
 
         return [
             'success' => false,
-            'message' => "Failed after {$this->maxRetries} attempts. Last error: " . $lastError
+            'message' => "Failed after {$this->maxRetries} attempts. Last error: ".$lastError,
         ];
     }
 
@@ -190,7 +193,7 @@ class CellcastProvider implements SmsProviderInterface
     {
         // Remove any non-digit characters except +
         $cleaned = preg_replace('/[^\d+]/', '', $phone);
-        
+
         // Check if it's a valid phone number format
         return preg_match('/^\+?[1-9]\d{9,14}$/', $cleaned);
     }
@@ -202,7 +205,7 @@ class CellcastProvider implements SmsProviderInterface
     {
         // Remove any non-digit characters
         $cleaned = preg_replace('/[^\d]/', '', $phone);
-        
+
         // Check if it starts with 4444444444 (placeholder pattern)
         return strpos($cleaned, '4444444444') === 0;
     }
@@ -210,29 +213,42 @@ class CellcastProvider implements SmsProviderInterface
     /**
      * Format phone number for Australian numbers
      */
-    protected function formatPhoneNumber($phone)
+    protected function formatPhoneNumber($phone): string
     {
         // Remove any non-digit characters except +
         $cleaned = preg_replace('/[^\d+]/', '', $phone);
-        
+
         // If it's an Australian number without country code, add it
         if (preg_match('/^0[2-9]\d{8}$/', $cleaned)) {
             // Remove leading 0 and add +61
-            return '+61' . substr($cleaned, 1);
+            return '+61'.substr($cleaned, 1);
         }
-        
+
         // If it's already formatted with +61, return as is
         if (strpos($cleaned, '+61') === 0) {
-            return $cleaned;
+            return $this->withoutAustralianTrunkZero($cleaned);
         }
-        
+
         // If it starts with 61, add +
         if (strpos($cleaned, '61') === 0) {
-            return '+' . $cleaned;
+            return $this->withoutAustralianTrunkZero('+'.$cleaned);
         }
-        
+
         // Return as is if already properly formatted
         return $cleaned;
+    }
+
+    /**
+     * Drop one trunk 0 that was left on after +61 (+6104… → +614…).
+     * A number that is already +614… does not match and is returned unchanged.
+     */
+    protected function withoutAustralianTrunkZero(string $phone): string
+    {
+        if (preg_match('/^\+610([2-9]\d{8})$/', $phone, $matches) === 1) {
+            return '+61'.$matches[1];
+        }
+
+        return $phone;
     }
 
     /**
@@ -241,6 +257,7 @@ class CellcastProvider implements SmsProviderInterface
     public function isAustralianNumber($phone)
     {
         $formatted = $this->formatPhoneNumber($phone);
+
         return strpos($formatted, '+61') === 0;
     }
 
@@ -252,33 +269,33 @@ class CellcastProvider implements SmsProviderInterface
         try {
             $response = Http::timeout(config('services.cellcast.timeout'))
                 ->withHeaders([
-                    'Authorization' => 'Bearer ' . $this->apiKey,
+                    'Authorization' => 'Bearer '.$this->apiKey,
                     'Content-Type' => 'application/json',
-                    'Accept' => 'application/json'
+                    'Accept' => 'application/json',
                 ])
-                ->get($this->baseUrl . '/sms/status/' . $messageId);
+                ->get($this->baseUrl.'/sms/status/'.$messageId);
 
             if ($response->successful()) {
                 return [
                     'success' => true,
-                    'data' => $response->json()
+                    'data' => $response->json(),
                 ];
             } else {
                 return [
                     'success' => false,
-                    'message' => "HTTP {$response->status()}: " . $response->body()
+                    'message' => "HTTP {$response->status()}: ".$response->body(),
                 ];
             }
 
         } catch (Exception $e) {
             Log::error('Cellcast SMS Status Check Error', [
                 'message_id' => $messageId,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             return [
                 'success' => false,
-                'message' => 'Status check error: ' . $e->getMessage()
+                'message' => 'Status check error: '.$e->getMessage(),
             ];
         }
     }
@@ -315,12 +332,12 @@ class CellcastProvider implements SmsProviderInterface
         $issues = [];
         $configured = true;
 
-        if (!config('services.cellcast.api_key')) {
+        if (! config('services.cellcast.api_key')) {
             $issues[] = 'Missing Cellcast API Key';
             $configured = false;
         }
 
-        if (!config('services.cellcast.base_url')) {
+        if (! config('services.cellcast.base_url')) {
             $issues[] = 'Missing Cellcast Base URL';
             $configured = false;
         }
@@ -333,8 +350,7 @@ class CellcastProvider implements SmsProviderInterface
                 'base_url' => config('services.cellcast.base_url') ?: 'Missing',
                 'sender_id' => config('services.cellcast.sender_id') ?: 'Not configured',
                 'timeout' => config('services.cellcast.timeout') ?: 'Default (30s)',
-            ]
+            ],
         ];
     }
 }
-

@@ -352,7 +352,9 @@ trait ClientCostAssignments
                 $TotalDoHASurcharges = 0;
             }
 
-            $TotalBLOCKFEE = $requestData['Block_1_Ex_Tax'] + $requestData['Block_2_Ex_Tax'] + $requestData['Block_3_Ex_Tax'];
+            $TotalBLOCKFEE = $this->blockFeeAmountForTotal($requestData['Block_1_Ex_Tax'] ?? null)
+                + $this->blockFeeAmountForTotal($requestData['Block_2_Ex_Tax'] ?? null)
+                + $this->blockFeeAmountForTotal($requestData['Block_3_Ex_Tax'] ?? null);
 
             $cost_assignment_cnt = CostAssignmentForm::where('client_id', $requestData['client_id'])->where('client_matter_id', $requestData['client_matter_id'])->count();
             $savedFormId = null;
@@ -959,7 +961,9 @@ trait ClientCostAssignments
                     $TotalDoHASurcharges = 0;
                 }
 
-                $TotalBLOCKFEE = $requestData['Block_1_Ex_Tax'] + $requestData['Block_2_Ex_Tax'] + $requestData['Block_3_Ex_Tax'];
+                $TotalBLOCKFEE = $this->blockFeeAmountForTotal($requestData['Block_1_Ex_Tax'] ?? null)
+                    + $this->blockFeeAmountForTotal($requestData['Block_2_Ex_Tax'] ?? null)
+                    + $this->blockFeeAmountForTotal($requestData['Block_3_Ex_Tax'] ?? null);
 
                 $cost_assignment_cnt = CostAssignmentForm::where('client_id', $requestData['client_id'])->where('client_matter_id', $lastInsertedId)->count();
                 // dd($surcharge);
@@ -1128,5 +1132,18 @@ trait ClientCostAssignments
             $response['cost_assignment_matterInfo'] = '';
         }
         echo json_encode($response);
+    }
+
+    /**
+     * Number used only when the three block fees are added. A blank field counts as zero.
+     * The value stored on the form is left as posted.
+     */
+    private function blockFeeAmountForTotal(mixed $amount): float
+    {
+        if ($amount === null || $amount === '') {
+            return 0.0;
+        }
+
+        return floatval($amount);
     }
 }

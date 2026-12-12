@@ -242,18 +242,16 @@ $(document).ready(function() {
                         window.syncComposeEmailTemplateSelectFromDom($templateSelect);
                     }
                     // Reply/Forward keeps its prefilled subject/body (no First Email overwrite).
-                    // Send Checklist shows First Email in the dropdown only — do not trigger change,
-                    // because that loads the template and would replace the checklist subject/body.
+                    // Send Checklist loads First Email like normal compose (subject/body + macros).
+                    // Checklist KPI still uses send_checklist_intent / fromSendChecklist for attachments.
                     var preserveReplyForwardBody = !!$('#emailmodal').data('preserveReplyForwardBody');
-                    if (!preserveReplyForwardBody && !fromSendChecklist) {
+                    if (!preserveReplyForwardBody) {
                         var fromSignature = $('#emailmodal').data('fromSignatureSend');
                         var toSelect = res.template ? res.template.id : (res.matter_templates && res.matter_templates[0] ? res.matter_templates[0].id : null);
                         if (toSelect) {
                             $templateSelect.val(toSelect).trigger('change');
                             if (fromSignature) $('#emailmodal').removeData('fromSignatureSend');
                         }
-                    } else if (fromSendChecklist && !preserveReplyForwardBody && res.template && res.template.id) {
-                        $templateSelect.val(String(res.template.id));
                     } else {
                         $templateSelect.val('').trigger('change');
                     }

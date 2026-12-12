@@ -2454,7 +2454,7 @@
                     });
                     
                     // Update the confirm button to handle visa upload
-                    $('#confirm-bulk-upload').off('click').on('click', function() {
+                    $('#confirm-bulk-upload').off('click.bulkUpload').on('click.bulkUpload', function() {
                         confirmVisaBulkUpload();
                     });
                     
@@ -2466,6 +2466,9 @@
                     const categoryId = currentVisaCategoryId;
                     const matterId = currentVisaMatterId;
                     const files = bulkUploadNominationFiles[categoryId];
+                    if (!files || files.length === 0) {
+                        return;
+                    }
                     const mappings = [];
                     const autoCreate = $('#auto-create-unmatched').is(':checked');
                     

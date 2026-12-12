@@ -2418,6 +2418,11 @@
                         }
                     });
                     
+                    // Update the confirm button to handle personal/general upload
+                    $('#confirm-bulk-upload').off('click.bulkUpload').on('click.bulkUpload', function() {
+                        confirmPersonalBulkUpload();
+                    });
+                    
                     modal.show();
                 }
                 
@@ -2429,9 +2434,12 @@
                 });
                 
                 // Confirm bulk upload
-                $('#confirm-bulk-upload').on('click', function() {
+                function confirmPersonalBulkUpload() {
                     const categoryId = currentCategoryId;
                     const files = bulkUploadFiles[categoryId];
+                    if (!files || files.length === 0) {
+                        return;
+                    }
                     const mappings = [];
                     const autoCreate = $('#auto-create-unmatched').is(':checked');
                     
@@ -2518,7 +2526,7 @@
                     
                     // Upload files
                     uploadBulkFiles(categoryId, files, mappings);
-                });
+                }
                 
                 // Extract checklist name from filename
                 function extractChecklistNameFromFile(fileName) {

@@ -846,7 +846,7 @@ class DocumentController extends Controller
                 ];
             })->values()->toArray();
 
-            return response()->json([
+            $payload = [
                 'success' => true,
                 'documentId' => $document->id,
                 'pdfPages' => $pdfPages,
@@ -854,7 +854,21 @@ class DocumentController extends Controller
                 'pdfHeightMM' => $pdfHeightMM,
                 'pagesDimensions' => $pagesDimensions,
                 'existingFields' => $existingFields,
-            ]);
+            ];
+
+            $isChecklistAgreement = $document->doc_type === 'agreement'
+                && ! empty($document->client_matter_id)
+                && ! empty($document->client_id);
+            if ($isChecklistAgreement) {
+                $recipient = $document->client?->resolveSigningRecipient();
+                $payload['checklistAgreement'] = true;
+                $payload['defaultSigner'] = $recipient ? [
+                    'name' => $recipient['name'],
+                    'email' => $recipient['email'],
+                ] : null;
+            }
+
+            return response()->json($payload);
         } catch (HttpException $e) {
             if ($e->getStatusCode() === 403) {
                 return $this->signaturePlacementAccessDeniedResponse();
@@ -1245,6 +1259,55 @@ class DocumentController extends Controller
 
                     // Use the client's ID (primary key from admins table)
                     $clientDatabaseId = $client->id;
+
+                    $people = $request->input('signers');
+                    $signerIndexes = $request->input('signer_indexes');
+                    if (is_array($people) && count($people) >= 2 && is_array($signerIndexes)) {
+                        $redirectUrl = $this->checklistAgreementReloadUrl($clientDatabaseId, (int) $document->client_matter_id);
+                        try {
+                            $signatureLinks = app(SignatureService::class)->assignChecklistPeople($document, $people, $signerIndexes);
+                        } catch (\RuntimeException $e) {
+                            if ($request->expectsJson()) {
+                                return response()->json([
+                                    'success' => false,
+                                    'message' => $e->getMessage(),
+                                ], 422);
+                            }
+
+                            return redirect($redirectUrl)->with('warning', $e->getMessage());
+                        }
+
+                        $document->update([
+                            'status' => 'sent',
+                            'signature_doc_link' => json_encode($signatureLinks),
+                        ]);
+
+                        $sentTo = collect($signatureLinks)
+                            ->map(fn (array $link) => ($link['name'] ?? '').' ('.($link['email'] ?? '').')')
+                            ->implode(', ');
+
+                        ActivitiesLog::create([
+                            'client_id' => $clientDatabaseId,
+                            'created_by' => auth('admin')->id(),
+                            'subject' => 'placed signature fields and sent cost agreement for signature',
+                            'description' => '<ul><li><strong>Document:</strong> '.htmlspecialchars($document->file_name ?? 'Agreement').'</li><li><strong>Sent to:</strong> '.htmlspecialchars($sentTo).'</li></ul>',
+                            'activity_type' => 'signature',
+                            'task_status' => 0,
+                            'pin' => 0,
+                        ]);
+
+                        if ($request->expectsJson()) {
+                            return response()->json([
+                                'success' => true,
+                                'message' => 'Signature fields placed successfully! Each person has their own signing link in the checklist.',
+                                'source' => 'checklists',
+                                'reload_url' => $redirectUrl,
+                            ]);
+                        }
+
+                        return redirect($redirectUrl)
+                            ->with('success', 'Signature fields placed successfully! Each person has their own signing link in the checklist.');
+                    }
 
                     // Create signer with token
                     $signer = $document->signers()->create([

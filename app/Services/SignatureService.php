@@ -13,6 +13,7 @@ use App\Support\DocumentStoredFilename;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -301,6 +302,117 @@ class SignatureService
         if ($document->signatureFields()->whereNull('signer_id')->exists()) {
             throw new \RuntimeException('Assign every signature box to a signer before sending to more than one person.');
         }
+    }
+
+    /**
+     * Checklist agreements with two or more people: one signer per person, each box assigned to one of them.
+     * One person stays on the existing checklist path and must not call this.
+     *
+     * @param  list<array{name?: string, email?: string}>  $people
+     * @param  list<int|string>  $signerIndexes  Same order as signature fields sorted by id.
+     * @return list<array{email: string, name: string, url: string}>
+     */
+    public function assignChecklistPeople(Document $document, array $people, array $signerIndexes): array
+    {
+        $people = array_values($people);
+        $signerIndexes = array_values($signerIndexes);
+        $fields = $document->signatureFields()->orderBy('id')->get()->values();
+
+        if ($fields->count() < 2) {
+            throw new \RuntimeException('Add at least two signature boxes before assigning more than one person.');
+        }
+
+        if (count($people) < 2) {
+            throw new \RuntimeException('Add each person before assigning signature boxes.');
+        }
+
+        if (count($signerIndexes) !== $fields->count()) {
+            throw new \RuntimeException('Assign every signature box to a person.');
+        }
+
+        $normalized = [];
+        $seenEmails = [];
+        foreach ($people as $person) {
+            $email = Admin::normalizeEmailForUniqueness($person['email'] ?? '');
+            $name = trim((string) ($person['name'] ?? ''));
+            if ($name === '' || strlen($name) < 2 || strlen($name) > 100 || $email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                throw new \RuntimeException('Each person needs a name and a valid email.');
+            }
+            if (Admin::isInternalPlaceholderEmail($email)) {
+                throw new \RuntimeException('Use a real email address for each person.');
+            }
+            if (isset($seenEmails[$email])) {
+                throw new \RuntimeException('Each person needs a different email address.');
+            }
+            $seenEmails[$email] = true;
+            $normalized[] = ['email' => $email, 'name' => $name];
+        }
+
+        $used = [];
+        foreach ($signerIndexes as $position => $index) {
+            if (is_string($index) && preg_match('/^\d+$/', $index) === 1) {
+                $index = (int) $index;
+            } elseif (! is_int($index)) {
+                throw new \RuntimeException('Assign every signature box to a person.');
+            }
+            if (! isset($normalized[$index])) {
+                throw new \RuntimeException('Assign every signature box to a person.');
+            }
+            $signerIndexes[$position] = $index;
+            $used[$index] = true;
+        }
+
+        if (count($used) < 2) {
+            throw new \RuntimeException('Assign the boxes to more than one person, or leave every box with the client.');
+        }
+
+        foreach (array_keys($normalized) as $index) {
+            if (! isset($used[$index])) {
+                throw new \RuntimeException('Each added person needs at least one signature box.');
+            }
+        }
+
+        return DB::transaction(function () use ($document, $normalized, $signerIndexes, $fields) {
+            $signersByIndex = [];
+            $links = [];
+
+            foreach ($normalized as $index => $person) {
+                $signer = $document->signers()
+                    ->where('status', '!=', 'cancelled')
+                    ->get()
+                    ->first(fn (Signer $row) => Admin::normalizeEmailForUniqueness($row->email) === $person['email']);
+
+                if ($signer) {
+                    $updates = ['name' => $person['name']];
+                    if ($signer->token === null || $signer->token === '') {
+                        $updates['token'] = Str::random(64);
+                    }
+                    $signer->update($updates);
+                    $signer->refresh();
+                } else {
+                    $signer = $document->signers()->create([
+                        'email' => $person['email'],
+                        'name' => $person['name'],
+                        'token' => Str::random(64),
+                        'status' => 'pending',
+                        'reminder_count' => 0,
+                    ]);
+                }
+
+                $signersByIndex[$index] = $signer;
+                $links[] = [
+                    'email' => $signer->email,
+                    'name' => $signer->name,
+                    'url' => url("/sign/{$document->id}/{$signer->token}"),
+                ];
+            }
+
+            foreach ($fields as $position => $field) {
+                $field->update(['signer_id' => $signersByIndex[$signerIndexes[$position]]->id]);
+            }
+
+            return $links;
+        });
     }
 
     public function signerMatchesDocumentClient(Document $document, Signer $signer): bool

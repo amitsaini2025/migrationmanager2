@@ -205,6 +205,16 @@
 							</div>
 						</div>
 						<div class="col-lg-4">
+							<div id="sig-people-panel" class="mb-3" style="display: none;">
+								<h6 class="font-weight-bold mb-1">Who signs each box</h6>
+								<p class="small mb-2" style="color: #4b5563;">Leave every box with the client when only one person is signing. Add another person when different people sign different boxes.</p>
+								<div id="sig-people-list" class="mb-2"></div>
+								<div class="border rounded p-2">
+									<input type="text" class="form-control form-control-sm mb-2" id="sig-person-name" placeholder="Person name" maxlength="100">
+									<input type="email" class="form-control form-control-sm mb-2" id="sig-person-email" placeholder="Email" maxlength="255">
+									<button type="button" class="btn btn-primary btn-sm btn-block" id="sig-add-person">Add person</button>
+								</div>
+							</div>
 							<h6 class="font-weight-bold mb-2">Signature Fields</h6>
 							<div id="sig-fields-container" class="mb-3" style="max-height: 280px; overflow-y: auto;"></div>
 							<button type="button" class="btn btn-outline-primary btn-sm btn-block mb-3" id="sig-add-field">

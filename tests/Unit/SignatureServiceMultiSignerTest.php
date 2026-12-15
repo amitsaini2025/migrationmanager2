@@ -177,6 +177,78 @@ class SignatureServiceMultiSignerTest extends TestCase
     }
 
     #[Test]
+    public function checklist_people_each_receive_only_their_signature_boxes(): void
+    {
+        $document = $this->document(['doc_type' => 'agreement', 'client_matter_id' => 5]);
+        $firstBox = $document->signatureFields()->create([
+            'page_number' => 1,
+            'x_percent' => 0.1,
+            'y_percent' => 0.2,
+            'width_percent' => 0.2,
+            'height_percent' => 0.05,
+        ]);
+        $secondBox = $document->signatureFields()->create([
+            'page_number' => 2,
+            'x_percent' => 0.3,
+            'y_percent' => 0.4,
+            'width_percent' => 0.2,
+            'height_percent' => 0.05,
+        ]);
+
+        $links = $this->signatures->assignChecklistPeople($document, [
+            ['name' => 'Client Person', 'email' => 'client@example.com'],
+            ['name' => 'Partner Person', 'email' => 'partner@example.com'],
+        ], [0, 1]);
+
+        $this->assertCount(2, $links);
+        $this->assertSame('client@example.com', $links[0]['email']);
+        $this->assertSame('partner@example.com', $links[1]['email']);
+        $this->assertNotSame($links[0]['url'], $links[1]['url']);
+
+        $client = $document->signers()->where('email', 'client@example.com')->first();
+        $partner = $document->signers()->where('email', 'partner@example.com')->first();
+        $this->assertSame($client->id, $firstBox->fresh()->signer_id);
+        $this->assertSame($partner->id, $secondBox->fresh()->signer_id);
+        $this->assertCount(1, $this->signatures->signatureFieldsForSigner($document, $client));
+        $this->assertCount(1, $this->signatures->signatureFieldsForSigner($document, $partner));
+        $this->assertSame($firstBox->id, $this->signatures->signatureFieldsForSigner($document, $client)->first()->id);
+    }
+
+    #[Test]
+    public function checklist_people_reuse_an_existing_signer_with_the_same_email(): void
+    {
+        $document = $this->document();
+        $existing = $this->signer($document, 'client@example.com', 'Old Name');
+        $document->signatureFields()->create(['page_number' => 1, 'x_percent' => 0.1, 'y_percent' => 0.1, 'width_percent' => 0.2, 'height_percent' => 0.05]);
+        $document->signatureFields()->create(['page_number' => 1, 'x_percent' => 0.4, 'y_percent' => 0.4, 'width_percent' => 0.2, 'height_percent' => 0.05]);
+
+        $this->signatures->assignChecklistPeople($document, [
+            ['name' => 'Client Person', 'email' => 'Client@example.com'],
+            ['name' => 'Partner Person', 'email' => 'partner@example.com'],
+        ], [0, 1]);
+
+        $this->assertSame(2, $document->signers()->count());
+        $this->assertSame('Client Person', $existing->fresh()->name);
+        $this->assertSame($existing->id, $document->signatureFields()->orderBy('id')->first()->signer_id);
+    }
+
+    #[Test]
+    public function checklist_people_are_refused_when_every_box_is_given_to_one_person(): void
+    {
+        $document = $this->document();
+        $document->signatureFields()->create(['page_number' => 1, 'x_percent' => 0.1, 'y_percent' => 0.1, 'width_percent' => 0.2, 'height_percent' => 0.05]);
+        $document->signatureFields()->create(['page_number' => 1, 'x_percent' => 0.4, 'y_percent' => 0.4, 'width_percent' => 0.2, 'height_percent' => 0.05]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Assign the boxes to more than one person');
+
+        $this->signatures->assignChecklistPeople($document, [
+            ['name' => 'Client Person', 'email' => 'client@example.com'],
+            ['name' => 'Partner Person', 'email' => 'partner@example.com'],
+        ], [1, 1]);
+    }
+
+    #[Test]
     public function a_single_signer_finishes_the_document_on_submit(): void
     {
         $document = $this->document(['status' => 'sent']);

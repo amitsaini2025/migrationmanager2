@@ -110,8 +110,106 @@
         isDragging: false,
         dragFieldIndex: -1,
         dragOffsetX: 0,
-        dragOffsetY: 0
+        dragOffsetY: 0,
+        checklistAgreement: false,
+        defaultSigner: null,
+        people: []
     };
+
+    function escapeSigText(value) {
+        return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function showChecklistPeople() {
+        return sigState.checklistAgreement && sigState.defaultSigner && sigState.signatureFields.length >= 2 && sigState.people.length > 0;
+    }
+
+    function ensurePersonIndexes() {
+        if (!showChecklistPeople()) {
+            return;
+        }
+        sigState.signatureFields.forEach(function(field) {
+            if (typeof field.personIndex !== 'number' || !sigState.people[field.personIndex]) {
+                field.personIndex = 0;
+            }
+        });
+    }
+
+    function renderPeoplePanel() {
+        var $ = liveJquery();
+        var $panel = $('#sig-people-panel');
+        if (!$panel.length) {
+            return;
+        }
+        if (!showChecklistPeople()) {
+            $panel.hide();
+            return;
+        }
+        var html = '';
+        sigState.people.forEach(function(person, index) {
+            html += '<div class="d-flex justify-content-between align-items-center mb-1">';
+            html += '<span class="small">' + escapeSigText(person.name) + ' (' + escapeSigText(person.email) + ')</span>';
+            if (!person.locked) {
+                html += '<button type="button" class="btn btn-link btn-sm text-danger p-0 sig-remove-person" data-index="' + index + '">Remove</button>';
+            }
+            html += '</div>';
+        });
+        $('#sig-people-list').html(html);
+        $panel.show();
+    }
+
+    function checklistSignerPayload() {
+        if (!showChecklistPeople()) {
+            return {};
+        }
+        var usesAnotherPerson = sigState.signatureFields.some(function(field) {
+            return (field.personIndex || 0) > 0;
+        });
+        if (!usesAnotherPerson) {
+            return {};
+        }
+        var used = {};
+        sigState.signatureFields.forEach(function(field) {
+            used[field.personIndex || 0] = true;
+        });
+        var usedKeys = Object.keys(used).map(function(key) {
+            return parseInt(key, 10);
+        }).sort(function(a, b) {
+            return a - b;
+        });
+        if (usedKeys.length < 2) {
+            return { error: 'Choose more than one person, or set every box back to the client.' };
+        }
+        var signers = [];
+        var remap = {};
+        var missing = false;
+        usedKeys.forEach(function(oldIndex) {
+            var person = sigState.people[oldIndex];
+            if (!person || !String(person.name || '').trim() || !String(person.email || '').trim()) {
+                missing = true;
+                return;
+            }
+            remap[oldIndex] = signers.length;
+            signers.push({
+                name: String(person.name).trim(),
+                email: String(person.email).trim()
+            });
+        });
+        if (missing || signers.length < 2) {
+            return { error: 'Each person needs a name and email.' };
+        }
+        var indexes = sigState.signatureFields.map(function(field) {
+            return remap[field.personIndex || 0];
+        });
+        if (indexes.some(function(index) { return typeof index !== 'number'; })) {
+            return { error: 'Assign every signature box to a person.' };
+        }
+        return { signers: signers, indexes: indexes };
+    }
 
     function openSignaturePlacementModal(docId) {
         var $ = liveJquery();
@@ -125,6 +223,12 @@
         sigState.signatureFields = [];
         sigState.currentPage = 1;
         sigState.selectedFieldIndex = -1;
+        sigState.checklistAgreement = false;
+        sigState.defaultSigner = null;
+        sigState.people = [];
+        $('#sig-people-panel').hide();
+        $('#sig-person-name').val('');
+        $('#sig-person-email').val('');
         $('#signaturePlacementModal').removeData('lastSaveSource');
         $('#signaturePlacementModal').removeData('skipReloadOnHide');
         showSignatureModal($('#signaturePlacementModal'));
@@ -146,6 +250,15 @@
             sigState.pagesDimensions = data.pagesDimensions || {};
             sigState.pdfWidthMM = data.pdfWidthMM || 210;
             sigState.pdfHeightMM = data.pdfHeightMM || 297;
+            sigState.checklistAgreement = data.checklistAgreement === true;
+            sigState.defaultSigner = data.defaultSigner || null;
+            sigState.people = (sigState.checklistAgreement && sigState.defaultSigner)
+                ? [{
+                    name: sigState.defaultSigner.name || '',
+                    email: sigState.defaultSigner.email || '',
+                    locked: true
+                }]
+                : [];
             sigState.signatureFields = (data.existingFields || []).map(function(f, i) {
                 var toDecimal = function(v) { return (v > 1 ? v / 100 : v) || 0; };
                 return {
@@ -211,14 +324,18 @@
         var yP = dims.height ? y / dims.height : 0;
         var wP = dims.width ? w / dims.width : 0.2;
         var hP = dims.height ? h / dims.height : 0.1;
-        sigState.signatureFields.push({
+        var field = {
             id: Date.now(),
             page_number: page,
             x_percent: xP,
             y_percent: yP,
             w_percent: wP,
             h_percent: hP
-        });
+        };
+        if (sigState.people.length) {
+            field.personIndex = 0;
+        }
+        sigState.signatureFields.push(field);
         updateSigForm();
         updateSigPreview();
         sigState.selectedFieldIndex = sigState.signatureFields.length - 1;
@@ -226,6 +343,9 @@
 
     function updateSigForm() {
         var $ = liveJquery();
+        ensurePersonIndexes();
+        renderPeoplePanel();
+        var showPeople = showChecklistPeople();
         var html = '';
         sigState.signatureFields.forEach(function(f, i) {
             var rowClass = 'd-flex justify-content-between align-items-center mb-2 p-2 border rounded sig-field-row';
@@ -236,7 +356,17 @@
                 ? 'btn btn-primary btn-sm sig-edit-field mr-1'
                 : 'btn btn-outline-secondary btn-sm sig-edit-field mr-1';
             html += '<div class="' + rowClass + '" data-index="' + i + '">';
-            html += '<span class="small">Signature ' + (i + 1) + ' (Pg ' + f.page_number + ')</span>';
+            if (showPeople) {
+                html += '<div class="flex-grow-1 mr-2">';
+                html += '<span class="small">Signature ' + (i + 1) + ' (Pg ' + f.page_number + ')</span>';
+                html += '<select class="form-control form-control-sm mt-1 sig-person-select" data-index="' + i + '">';
+                sigState.people.forEach(function(person, personIndex) {
+                    html += '<option value="' + personIndex + '"' + (f.personIndex === personIndex ? ' selected' : '') + '>' + escapeSigText(person.name) + '</option>';
+                });
+                html += '</select></div>';
+            } else {
+                html += '<span class="small">Signature ' + (i + 1) + ' (Pg ' + f.page_number + ')</span>';
+            }
             html += '<div><button type="button" class="' + editBtnClass + '" data-index="' + i + '">Edit</button>';
             html += '<button type="button" class="btn btn-outline-danger btn-sm sig-delete-field" data-index="' + i + '">Delete</button></div></div>';
         });
@@ -263,7 +393,11 @@
                 width: (f.w_percent * dims.width) + 'px',
                 height: (f.h_percent * dims.height) + 'px'
             });
-            $el.html('<span class="sig-field-label">Signature ' + (i + 1) + '</span>');
+            var label = 'Signature ' + (i + 1);
+            if (showChecklistPeople() && sigState.people[f.personIndex]) {
+                label += ' · ' + sigState.people[f.personIndex].name;
+            }
+            $el.html('<span class="sig-field-label">' + escapeSigText(label) + '</span>');
             $container.append($el);
         });
     }
@@ -279,6 +413,59 @@
         $('#sig-add-field').off('click.sig').on('click.sig', function() {
             var dims = getSigDisplayDims();
             sigAddField(sigState.currentPage, dims.width / 2, dims.height / 2);
+        });
+        $('#sig-add-person').off('click.sig').on('click.sig', function() {
+            if (!sigState.checklistAgreement || !sigState.defaultSigner) {
+                return;
+            }
+            var name = String($('#sig-person-name').val() || '').trim();
+            var email = String($('#sig-person-email').val() || '').trim();
+            if (name.length < 2) {
+                alert('Enter the person\'s name.');
+                return;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                alert('Enter a valid email address.');
+                return;
+            }
+            var emailKey = email.toLowerCase();
+            var duplicate = sigState.people.some(function(person) {
+                return String(person.email || '').trim().toLowerCase() === emailKey;
+            });
+            if (duplicate) {
+                alert('That email is already added.');
+                return;
+            }
+            sigState.people.push({ name: name, email: email, locked: false });
+            $('#sig-person-name').val('');
+            $('#sig-person-email').val('');
+            updateSigForm();
+            updateSigPreview();
+        });
+        $(document).off('click.sig', '.sig-remove-person').on('click.sig', '.sig-remove-person', function(e) {
+            e.preventDefault();
+            var removed = parseInt($(this).data('index'), 10);
+            if (isNaN(removed) || removed <= 0 || !sigState.people[removed] || sigState.people[removed].locked) {
+                return;
+            }
+            sigState.people.splice(removed, 1);
+            sigState.signatureFields.forEach(function(field) {
+                if (field.personIndex === removed) {
+                    field.personIndex = 0;
+                } else if (typeof field.personIndex === 'number' && field.personIndex > removed) {
+                    field.personIndex -= 1;
+                }
+            });
+            updateSigForm();
+            updateSigPreview();
+        });
+        $(document).off('change.sig', '.sig-person-select').on('change.sig', '.sig-person-select', function() {
+            var i = parseInt($(this).data('index'), 10);
+            var personIndex = parseInt($(this).val(), 10);
+            if (!isNaN(i) && sigState.signatureFields[i] && !isNaN(personIndex)) {
+                sigState.signatureFields[i].personIndex = personIndex;
+                updateSigPreview();
+            }
         });
         $('#sig-prev-page').off('click.sig').on('click.sig', function() { sigSwitchPage(sigState.currentPage - 1); });
         $('#sig-next-page').off('click.sig').on('click.sig', function() { sigSwitchPage(sigState.currentPage + 1); });
@@ -395,6 +582,11 @@
                     h_percent: parseFloat((f.h_percent * 100).toFixed(2))
                 };
             });
+            var packedSigners = checklistSignerPayload();
+            if (packedSigners.error) {
+                alert(packedSigners.error);
+                return;
+            }
             var $btn = $(this);
             $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm mr-1"></span>Saving...');
             var postData = {
@@ -402,6 +594,10 @@
                 _token: ($('meta[name="csrf-token"]').attr('content') || $('input[name="_token"]').val()),
                 signatures: signatures
             };
+            if (packedSigners.signers) {
+                postData.signers = packedSigners.signers;
+                postData.signer_indexes = packedSigners.indexes;
+            }
             $.ajax({
                 url: '/documents/' + sigState.documentId,
                 method: 'POST',

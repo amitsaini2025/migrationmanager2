@@ -366,8 +366,83 @@
                                                             @endphp
                                                             <!-- Signature Link Section -->
                                                             <div class="signature-section mt-3 p-3 bg-light rounded">
-                                                                <h6 class="font-weight-bold mb-2">@icon('fa-signature', ['class' => 'mr-2'])Signature Link</h6>
-                                                                @if($signingUrl)
+                                                                <h6 class="font-weight-bold mb-2">@icon('fa-signature', ['class' => 'mr-2'])@if(is_array($signatureLinks) && count($signatureLinks) > 1)Signature Links @else Signature Link @endif</h6>
+                                                                @if(is_array($signatureLinks) && count($signatureLinks) > 1 && $signingUrl)
+                                                                @php
+                                                                    $pendingByEmail = $agreementDoc->status !== 'signed'
+                                                                        ? $agreementDoc->signers()->where('status', 'pending')->get()->keyBy(fn ($signer) => strtolower((string) $signer->email))
+                                                                        : collect();
+                                                                    $clientProfileEmail = strtolower(trim((string) ($fetchedData->email ?? '')));
+                                                                @endphp
+                                                                <p class="mb-2 small text-muted">Each person only signs the boxes assigned to them.</p>
+                                                                @foreach($signatureLinks as $link)
+                                                                    @php
+                                                                        $linkUrl = $link['url'] ?? '';
+                                                                        $linkName = $link['name'] ?? '';
+                                                                        $linkEmail = $link['email'] ?? '';
+                                                                        $linkEmailKey = strtolower(trim((string) $linkEmail));
+                                                                        $linkSigner = $pendingByEmail->get($linkEmailKey);
+                                                                        $linkIsClient = $linkEmailKey !== '' && $linkEmailKey === $clientProfileEmail;
+                                                                    @endphp
+                                                                    @if($linkUrl !== '')
+                                                                    <div class="signature-link-row mb-3">
+                                                                        <div class="mb-2">
+                                                                            <small class="text-muted">
+                                                                                <strong>Signer:</strong> {{ $linkName }} ({{ $linkEmail }})
+                                                                            </small>
+                                                                        </div>
+                                                                        <div class="input-group">
+                                                                            <input type="text" class="form-control signature-link-input" value="{{ $linkUrl }}" readonly>
+                                                                            <div class="input-group-append">
+                                                                                <button class="btn btn-outline-secondary btn-copy-signature-link" type="button" data-link="{{ $linkUrl }}">
+                                                                                    @icon('fa-copy') Copy
+                                                                                </button>
+                                                                                <a href="{{ $linkUrl }}" target="_blank" class="btn btn-outline-primary">
+                                                                                    @icon('fa-external-link-alt') View
+                                                                                </a>
+                                                                                @if($linkIsClient)
+                                                                                <button type="button" class="btn btn-info btn-send-signature-email" title="Send Email with Signature Link"
+                                                                                    data-signing-url="{{ $linkUrl }}"
+                                                                                    data-signer-email="{{ $linkEmail }}"
+                                                                                    data-signer-name="{{ $linkName }}"
+                                                                                    data-client-id="{{ $fetchedData->id }}"
+                                                                                    data-client-email="{{ $fetchedData->email ?? '' }}"
+                                                                                    data-client-name="{{ $fetchedData->first_name ?? '' }} {{ $fetchedData->last_name ?? '' }}"
+                                                                                    data-client-matter-id="{{ $form->client_matter_id }}">
+                                                                                    @icon('fa-envelope', ['class' => 'mr-1']) Send Email
+                                                                                </button>
+                                                                                @elseif($linkSigner)
+                                                                                <button type="button" class="btn btn-info btn-send-checklist-signer" title="Email this person's signing link"
+                                                                                    data-document-id="{{ $agreementDoc->id }}"
+                                                                                    data-signer-id="{{ $linkSigner->id }}"
+                                                                                    data-signer-name="{{ $linkName }}">
+                                                                                    @icon('fa-envelope', ['class' => 'mr-1']) Send Email
+                                                                                </button>
+                                                                                @endif
+                                                                                @if($linkSigner)
+                                                                                <button type="button" class="btn btn-warning btn-send-signature-reminder ml-1" title="Send reminder to signer"
+                                                                                    data-document-id="{{ $agreementDoc->id }}"
+                                                                                    data-signer-id="{{ $linkSigner->id }}"
+                                                                                    data-reminder-count="{{ $linkSigner->reminder_count }}"
+                                                                                    {{ $linkSigner->reminder_count >= 3 ? 'disabled' : '' }}>
+                                                                                    @icon('fa-bell', ['class' => 'mr-1']) Send Reminder ({{ $linkSigner->reminder_count }}/3)
+                                                                                </button>
+                                                                                @endif
+                                                                            </div>
+                                                                        </div>
+                                                                        @if($linkSigner)
+                                                                        <small class="text-muted d-block mt-1 checklist-signature-reminder-status">
+                                                                            @if($linkSigner->last_reminder_sent_at)
+                                                                                @icon('fa-clock') Last reminder: {{ $linkSigner->last_reminder_sent_at->format('M d, Y g:i A') }}
+                                                                            @else
+                                                                                @icon('fa-info-circle') No reminders sent yet
+                                                                            @endif
+                                                                        </small>
+                                                                        @endif
+                                                                    </div>
+                                                                    @endif
+                                                                @endforeach
+                                                                @elseif($signingUrl)
                                                                 <div class="mb-2">
                                                                     <small class="text-muted">
                                                                         <strong>Signer:</strong> {{ $signerName }} ({{ $signerEmail }})
@@ -1358,6 +1433,59 @@
             showChecklistModal($('#emailmodal'));
         });
 
+        $(document).on('click.checklistsTabUi', '.btn-send-checklist-signer', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var $btn = $(this);
+            if ($btn.prop('disabled')) {
+                return;
+            }
+            var docId = $btn.data('document-id');
+            var signerId = $btn.data('signer-id');
+            var signerName = ($btn.data('signer-name') || 'this person').toString();
+            if (!docId || !signerId) {
+                alert('Unable to send the signing link.');
+                return;
+            }
+            if (!confirm('Send the signing link to ' + signerName + '?')) {
+                return;
+            }
+            var originalHtml = $btn.html();
+            $btn.prop('disabled', true).html(crmI('fas fa-spinner fa-spin', { class: 'mr-1' }) + ' Sending...');
+            $.ajax({
+                url: '{{ url("/signatures") }}/' + docId + '/send',
+                method: 'POST',
+                data: {
+                    _token: '{{ csrf_token() }}',
+                    signer_id: signerId
+                },
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                dataType: 'json'
+            }).done(function(resp) {
+                $btn.prop('disabled', false).html(originalHtml);
+                var message = (resp && resp.message) ? resp.message : 'Signing link sent.';
+                if (resp && resp.success) {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({ icon: 'success', title: 'Success', text: message, timer: 2000 });
+                    } else {
+                        alert(message);
+                    }
+                } else if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'Error', text: message });
+                } else {
+                    alert(message);
+                }
+            }).fail(function(xhr) {
+                $btn.prop('disabled', false).html(originalHtml);
+                var errMsg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Failed to send the signing link.';
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'Error', text: errMsg });
+                } else {
+                    alert(errMsg);
+                }
+            });
+        });
+
         // Send Reminder - AJAX (no full page reload)
         $(document).on('click.checklistsTabUi', '.btn-send-signature-reminder', function(e) {
             e.preventDefault();
@@ -1402,7 +1530,10 @@
                         $btn.prop('disabled', false);
                     }
 
-                    var $status = $btn.closest('.signature-section').find('.checklist-signature-reminder-status');
+                    var $status = $btn.closest('.signature-link-row').find('.checklist-signature-reminder-status');
+                    if (!$status.length) {
+                        $status = $btn.closest('.signature-section').find('.checklist-signature-reminder-status');
+                    }
                     if ($status.length) {
                         if (resp.last_reminder_sent_at) {
                             $status.html(crmI('fas fa-clock') + ' Last reminder: ' + resp.last_reminder_sent_at);

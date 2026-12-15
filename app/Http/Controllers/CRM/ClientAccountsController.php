@@ -4811,7 +4811,7 @@ class ClientAccountsController extends Controller
     {
         $this->ensureAccountsClientFromRequest($request);
 
-        $query = AccountClientReceipt::where('receipt_type', 1);
+        $query = AccountClientReceipt::where('receipt_type', 1)->excludingVoidedFeeTransfers();
         AccountsListAccess::excludeLockedClients($query, 'client_id');
 
         // Filter: Client ID

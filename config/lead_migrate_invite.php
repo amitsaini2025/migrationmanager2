@@ -36,6 +36,11 @@ return [
         'ajneet',
         'vijay',
         'jsapreet',
+        'celesty',
+        'konika',
+        'triza',
+        'shubam',
+        'raj',
     ],
 
     /**
@@ -46,5 +51,7 @@ return [
     'assignee_staff_aliases' => [
         'sayed' => ['sayed', 'syed'],
         'jsapreet' => ['jsapreet', 'jaspreet'],
+        'shubam' => ['shubam', 'shubham'],
+        'raj' => ['raj', 'raj skill'],
     ],
 ];

@@ -23,6 +23,7 @@ class VisaSheetRelatedEmployerColumnsTest extends TestCase
         // Sponsor-only columns and shared comment column must remain.
         $this->assertStringContainsString('<th>TRN</th>', $sheet);
         $this->assertStringContainsString('<th>Comment</th>', $sheet);
+        $this->assertStringContainsString("asset('css/listing-pagination.css')", $sheet);
     }
 
     #[Test]

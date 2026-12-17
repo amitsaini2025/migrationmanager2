@@ -3,6 +3,7 @@
 
 @section('styles')
 <link rel="stylesheet" href="{{ asset('css/listing-container.css') }}">
+<link rel="stylesheet" href="{{ asset('css/listing-pagination.css') }}">
 <style>
     /* Remove top blank space */
     .visa-sheet-page.listing-container { 

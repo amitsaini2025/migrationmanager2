@@ -2,7 +2,7 @@
     @if(!empty($row->matter_internal_id) && (int) ($row->matter_status ?? 1) === 1)
         @php
             $currentStatus = $row->tr_checklist_status ?? 'active';
-            $statusLabels = ['active' => 'Active', 'convert_to_client' => 'Convert to client', 'discontinue' => 'Discontinue', 'hold' => 'Hold'];
+            $statusLabels = ['active' => 'Active', 'convert_to_client' => 'Convert to client', 'discontinue' => 'Remove', 'hold' => 'Hold'];
         @endphp
         <select class="form-control form-control-sm checklist-status-select" data-matter-id="{{ $matterId }}" data-visa-type="{{ $visaType }}" title="Status">
             @foreach($statusLabels as $val => $label)

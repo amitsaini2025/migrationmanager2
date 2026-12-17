@@ -459,6 +459,11 @@
     } elseif ($showRelatedEmployerColumns) {
         $emptyColspan += 2;
     }
+    // TR and Student Lodged tabs only. Yes/No follows the same lodged stage list as the tab filter.
+    $showLodgementColumn = $tab === 'lodged' && in_array($visaType, ['tr', 'student'], true);
+    if ($showLodgementColumn) {
+        $emptyColspan++;
+    }
     $currentSort = request('sort');
     $currentDirection = request('direction', 'asc');
     $sortThClass = function (string $field) use ($currentSort, $currentDirection): string {
@@ -677,6 +682,9 @@
                                         @if($tab !== 'checklist')
                                         <th class="sortable {{ $sortThClass('stage') }}" data-sort="stage">Current Stage</th>
                                         @endif
+                                        @if($showLodgementColumn)
+                                        <th>Lodgement</th>
+                                        @endif
                                         <th class="text-nowrap visa-sheet-col-payment-receipt" title="Full amount received for this matter">Payment Received</th>
                                         @if($showSponsorColumns)
                                         <th>TRN</th>
@@ -817,6 +825,9 @@
                                                 <td class="client-name-col {{ $freezeThirdIsClientName ? 'frozen-col frozen-col-3 frozen-col-last' : '' }}" onclick="event.stopPropagation();"><a href="{{ $detailUrl }}" class="art-link client-name-label" title="{{ $clientName !== '' ? $clientName : '—' }}">{{ $clientName !== '' ? $clientName : '—' }}</a></td>
                                                 @if($tab !== 'checklist')
                                                 <td>{{ $row->application_stage ?? '—' }}</td>
+                                                @endif
+                                                @if($showLodgementColumn)
+                                                <td>{{ \App\Support\VisaSheetLodgement::label($row->application_stage ?? null, $config['lodged_stages'] ?? []) }}</td>
                                                 @endif
                                                 <td title="Full amount received for this matter">
                                                     @php

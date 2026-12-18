@@ -18,6 +18,7 @@ use App\Services\BansalAppointmentSync\ConsultantAssignmentService;
 
 use App\Services\BansalAppointmentSync\NotificationService;
 use App\Support\AppointmentActivityDescription;
+use App\Support\AppointmentBookingNotice;
 use App\Support\AppointmentBookingWindow;
 use App\Support\AppointmentSlotOverwrite;
 use App\Support\BansalSchedulingServiceType; // Import the ClientAddress model
@@ -544,15 +545,10 @@ trait ClientAppointments
                     'api_error' => $bansalApiError,
                 ]);
             }
-            $successMessage = 'Appointment booked successfully';
-            if ($confirmationEmailFailed) {
-                $successMessage = 'Appointment saved, but the confirmation email could not be sent.';
-                if ($bansalApiError) {
-                    $successMessage .= ' Note: Appointment created in CRM but could not be synced to Bansal website. Error: '.$bansalApiError;
-                }
-            } elseif ($bansalApiError) {
-                $successMessage .= '. Note: Appointment created in CRM but could not be synced to Bansal website. Error: '.$bansalApiError;
-            }
+            $successMessage = AppointmentBookingNotice::successMessage(
+                (bool) $bansalApiError,
+                $confirmationEmailFailed
+            );
 
             // Return JSON response matching expected format
             if ($request->expectsJson() || $request->ajax()) {

@@ -89,6 +89,56 @@ class HomeControllerCrmExtraSlotsTest extends TestCase
         });
     }
 
+    #[Test]
+    public function getdatetimebackend_uses_the_crm_calendar_when_the_website_is_down(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://www.bansalimmigration.com.au/api/crm/appointments/get-datetime-backend' => Http::response([
+                'success' => false,
+                'message' => 'Failed to fetch datetime backend from external API',
+            ], 500),
+        ]);
+
+        $response = json_decode($this->homeController()->getdatetimebackend($this->scheduleRequest([
+            'id' => 1,
+            'enquiry_item' => 1,
+            'inperson_address' => 1,
+            'slot_overwrite' => 0,
+        ])), true);
+
+        $this->assertTrue($response['success'] ?? false);
+        $this->assertSame(15, $response['duration']);
+        $this->assertSame('10:45', $response['start_time']);
+        $this->assertSame('16:00', $response['end_time']);
+        $this->assertSame([], $response['disabledatesarray']);
+        Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), '/appointments/get-datetime-backend'));
+    }
+
+    #[Test]
+    public function getdisableddatetime_uses_crm_booked_times_when_the_website_is_down(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://www.bansalimmigration.com.au/api/crm/appointments/get-disabled-datetime' => Http::response([
+                'success' => false,
+                'message' => 'down',
+            ], 500),
+        ]);
+
+        $response = json_decode($this->homeController()->getdisableddatetime($this->scheduleRequest([
+            'service_id' => 2,
+            'enquiry_item' => 1,
+            'inperson_address' => 1,
+            'sel_date' => '24/08/2026',
+            'slot_overwrite' => 0,
+        ])), true);
+
+        $this->assertTrue($response['success'] ?? false);
+        $this->assertSame([], $response['disabledtimeslotes']);
+        Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), '/appointments/get-disabled-datetime'));
+    }
+
     private function homeController(): HomeController
     {
         return new HomeController(Request::create('/getdatetimebackend', 'POST'));

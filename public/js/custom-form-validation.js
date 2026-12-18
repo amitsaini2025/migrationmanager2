@@ -6,6 +6,14 @@ var min = "This field should be greater than or equal to ";
 var max = "This field should be less than or equal to ";
 var equal = "This field should be equal to ";
 
+/** Appointment booking notice is plain text, so a website error page cannot be executed. */
+function showAppointFormNotice(message, isError) {
+	var alertClass = isError ? 'alert alert-danger' : 'alert alert-success';
+	var $alert = $('<span>', { 'class': alertClass });
+	$alert.text(message == null ? '' : String(message));
+	$('.custom-error-msg').empty().append($alert);
+}
+
 /** UTF-8 safe base64 for compose email bodies (avoids WAF/mod_security 403 on HTML/URLs). */
 function mmUtf8ToBase64(str) {
 	try {
@@ -2556,7 +2564,7 @@ function customValidate(formName, savetype = '')
                                             location.reload();
                                         }*/
                                         $('.add_appointment').modal('hide');
-                                        $('.custom-error-msg').html('<span class="alert alert-success">'+obj.message+'</span>');
+                                        showAppointFormNotice(obj.message, false);
                                         $.ajax({
                                             url: site_url+'/get-appointments',
                                             type:'GET',
@@ -2568,7 +2576,7 @@ function customValidate(formName, savetype = '')
                                         //Fetch All Activities
                                         getallactivities(client_id);
 									}else{
-										$('.custom-error-msg').html('<span class="alert alert-danger">'+obj.message+'</span>');
+										showAppointFormNotice(obj.message, true);
                                     }
 								},
                                 error: function(xhr, status, error) {
@@ -2587,7 +2595,7 @@ function customValidate(formName, savetype = '')
                                         // Response is not JSON
                                     }
                                     
-                                    $('.custom-error-msg').html('<span class="alert alert-danger">' + errorMessage + '</span>');
+                                    showAppointFormNotice(errorMessage, true);
                                 }
 							});
 					  	}

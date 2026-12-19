@@ -11,6 +11,7 @@ use App\Support\ArtAppealSubject;
 use App\Support\CurrentVisaExpiry;
 use App\Support\StaffClientVisibility;
 use App\Support\VisaSheetCategory;
+use App\Support\VisaSheetLodgement;
 use App\Support\WorkflowStageNavigation;
 use App\Traits\ClientAuthorization;
 use App\Traits\LogsClientActivity;
@@ -133,6 +134,10 @@ class VisaTypeSheetController extends Controller
 
             if ($this->shouldShowRelatedEmployerColumns($visaType, $config)) {
                 $this->attachRelatedEmployers($rows->getCollection());
+            }
+
+            if ($tab === 'lodged' && in_array($visaType, ['tr', 'student'], true)) {
+                $this->attachLodgementDates($rows->getCollection());
             }
         }
 
@@ -1329,6 +1334,45 @@ class VisaTypeSheetController extends Controller
         $today = Carbon::today();
 
         return $date->greaterThanOrEqualTo($today) && $date->lessThanOrEqualTo($today->copy()->addDays($days));
+    }
+
+    /**
+     * Attach the latest Application Lodged date for each matter on the TR and Student Lodged tabs.
+     */
+    protected function attachLodgementDates(Collection $rows): void
+    {
+        if ($rows->isEmpty() || ! Schema::hasTable('activities_logs') || ! Schema::hasTable('client_matters')) {
+            return;
+        }
+
+        $clientIds = $rows->pluck('client_id')->filter()->unique()->values();
+        if ($clientIds->isEmpty()) {
+            return;
+        }
+
+        $matterCounts = DB::table('client_matters')
+            ->whereIn('client_id', $clientIds)
+            ->selectRaw('client_id, COUNT(*) as matter_count')
+            ->groupBy('client_id')
+            ->pluck('matter_count', 'client_id');
+
+        $logs = DB::table('activities_logs')
+            ->whereIn('client_id', $clientIds)
+            ->where('activity_type', 'stage')
+            ->where('description', 'like', '%Application Lodged%')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['client_id', 'subject', 'description', 'created_at']);
+
+        foreach ($rows as $row) {
+            $clientId = (int) ($row->client_id ?? 0);
+            $row->lodgement_date = VisaSheetLodgement::latestDateForMatter(
+                $logs,
+                $clientId,
+                (string) ($row->client_unique_matter_no ?? ''),
+                (int) ($matterCounts[$clientId] ?? $matterCounts[(string) $clientId] ?? 0)
+            );
+        }
     }
 
     /**

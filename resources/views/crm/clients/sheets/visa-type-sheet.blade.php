@@ -684,7 +684,7 @@
                                         <th class="sortable {{ $sortThClass('stage') }}" data-sort="stage">Current Stage</th>
                                         @endif
                                         @if($showLodgementColumn)
-                                        <th>Lodgement</th>
+                                        <th>Lodgement Date</th>
                                         @endif
                                         <th class="text-nowrap visa-sheet-col-payment-receipt" title="Full amount received for this matter">Payment Received</th>
                                         @if($showSponsorColumns)
@@ -828,7 +828,7 @@
                                                 <td>{{ $row->application_stage ?? '—' }}</td>
                                                 @endif
                                                 @if($showLodgementColumn)
-                                                <td>{{ \App\Support\VisaSheetLodgement::label($row->application_stage ?? null, $config['lodged_stages'] ?? []) }}</td>
+                                                <td>{{ ! empty($row->lodgement_date) ? \Carbon\Carbon::parse($row->lodgement_date)->format('d/m/Y') : '—' }}</td>
                                                 @endif
                                                 <td title="Full amount received for this matter">
                                                     @php

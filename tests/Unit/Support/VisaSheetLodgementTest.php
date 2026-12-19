@@ -8,40 +8,69 @@ use Tests\TestCase;
 
 class VisaSheetLodgementTest extends TestCase
 {
-    /**
-     * @return array<int, string>
-     */
-    private function lodgedStages(): array
+    #[Test]
+    public function only_a_move_into_application_lodged_counts(): void
     {
-        return [
-            'Application Lodged',
-            'Immi Request Received',
-            'Decision Received',
-            'Ready to Close',
+        $this->assertTrue(VisaSheetLodgement::isMoveToApplicationLodged(
+            'moved the stage from <b>Draft Application confirmation received</b> to <b>Application Lodged</b>'
+        ));
+        $this->assertTrue(VisaSheetLodgement::isMoveToApplicationLodged(
+            '<p>Stage: <strong>Ready for Lodgement</strong> → <strong>Application Lodged</strong></p>'
+        ));
+
+        $this->assertFalse(VisaSheetLodgement::isMoveToApplicationLodged(
+            'moved the stage from <b>Application Lodged</b> to <b>Immi Request Received</b>'
+        ));
+        $this->assertFalse(VisaSheetLodgement::isMoveToApplicationLodged(null));
+    }
+
+    #[Test]
+    public function latest_matching_date_is_used_for_the_matter(): void
+    {
+        $logs = [
+            (object) [
+                'client_id' => 10,
+                'subject' => 'HARM2500096 Stage: Draft Application confirmation received',
+                'description' => 'moved the stage from <b>Draft Application confirmation received</b> to <b>Application Lodged</b>',
+                'created_at' => '2026-12-19 10:00:00',
+            ],
+            (object) [
+                'client_id' => 10,
+                'subject' => 'HARM2500096 Stage: Ready for Lodgement',
+                'description' => 'moved the stage from <b>Ready for Lodgement</b> to <b>Application Lodged</b>',
+                'created_at' => '2026-11-01 09:00:00',
+            ],
+            (object) [
+                'client_id' => 10,
+                'subject' => 'OTHER1 Stage: Draft Application confirmation received',
+                'description' => 'moved the stage from <b>Draft Application confirmation received</b> to <b>Application Lodged</b>',
+                'created_at' => '2026-12-20 10:00:00',
+            ],
         ];
+
+        $this->assertSame(
+            '2026-12-19 10:00:00',
+            VisaSheetLodgement::latestDateForMatter($logs, 10, 'HARM2500096', 2)
+        );
     }
 
     #[Test]
-    public function lodged_stages_show_yes(): void
+    public function a_log_without_a_matter_number_is_used_only_for_a_single_matter_client(): void
     {
-        foreach ($this->lodgedStages() as $stage) {
-            $this->assertSame('Yes', VisaSheetLodgement::label($stage, $this->lodgedStages()));
-        }
+        $log = (object) [
+            'client_id' => 10,
+            'subject' => 'Stage: Draft Application confirmation received',
+            'description' => 'moved the stage from <b>Draft Application confirmation received</b> to <b>Application Lodged</b>',
+            'created_at' => '2026-12-18 08:00:00',
+        ];
 
-        $this->assertSame('Yes', VisaSheetLodgement::label('  application lodged  ', $this->lodgedStages()));
+        $this->assertTrue(VisaSheetLodgement::logBelongsToMatter($log, 'HARM2500096', 1));
+        $this->assertFalse(VisaSheetLodgement::logBelongsToMatter($log, 'HARM2500096', 2));
+        $this->assertNull(VisaSheetLodgement::latestDateForMatter([$log], 10, 'HARM2500096', 2));
     }
 
     #[Test]
-    public function any_other_stage_shows_no(): void
-    {
-        $this->assertSame('No', VisaSheetLodgement::label('Checklist', $this->lodgedStages()));
-        $this->assertSame('No', VisaSheetLodgement::label('Documents Completed and Preparing for Lodgement', $this->lodgedStages()));
-        $this->assertSame('No', VisaSheetLodgement::label('', $this->lodgedStages()));
-        $this->assertSame('No', VisaSheetLodgement::label(null, $this->lodgedStages()));
-    }
-
-    #[Test]
-    public function lodgement_column_is_limited_to_tr_and_student_lodged_tabs(): void
+    public function lodgement_date_column_is_limited_to_tr_and_student_lodged_tabs(): void
     {
         $sheet = file_get_contents(resource_path('views/crm/clients/sheets/visa-type-sheet.blade.php'));
         $this->assertIsString($sheet);
@@ -50,11 +79,8 @@ class VisaSheetLodgementTest extends TestCase
             "\$showLodgementColumn = \$tab === 'lodged' && in_array(\$visaType, ['tr', 'student'], true);",
             $sheet
         );
-        $this->assertStringContainsString('<th>Lodgement</th>', $sheet);
-        $this->assertStringContainsString('VisaSheetLodgement::label', $sheet);
-        $this->assertStringContainsString(
-            "\$emptyColspan = \$tab === 'checklist' ? 12 : (\$tab === 'discontinue' ? 11 : 9);",
-            $sheet
-        );
+        $this->assertStringContainsString('<th>Lodgement Date</th>', $sheet);
+        $this->assertStringContainsString('$row->lodgement_date', $sheet);
+        $this->assertStringNotContainsString('VisaSheetLodgement::label', $sheet);
     }
 }

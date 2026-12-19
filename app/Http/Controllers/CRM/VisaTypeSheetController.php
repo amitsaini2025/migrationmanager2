@@ -12,6 +12,7 @@ use App\Support\CurrentVisaExpiry;
 use App\Support\StaffClientVisibility;
 use App\Support\VisaSheetCategory;
 use App\Support\VisaSheetLodgement;
+use App\Support\VisaSheetNeedToUpdate;
 use App\Support\WorkflowStageNavigation;
 use App\Traits\ClientAuthorization;
 use App\Traits\LogsClientActivity;
@@ -149,6 +150,8 @@ class VisaTypeSheetController extends Controller
         $showSponsorColumns = $this->isSponsorSheet($config);
         $showRelatedEmployerColumns = $this->shouldShowRelatedEmployerColumns($visaType, $config);
         $showRefusedVisaType = $this->hasRefusedVisaTypeFeature($config);
+        $showNeedToUpdateColumn = $this->hasNeedToUpdateFeature($config);
+        $needToUpdateOptions = $showNeedToUpdateColumn ? VisaSheetNeedToUpdate::options() : [];
         $refusedVisaTypeFromMatter = $showRefusedVisaType && VisaSheetCategory::derivesFromMatter($config);
         $refusedVisaTypeOptions = $showRefusedVisaType ? $this->getRefusedVisaTypeOptions($config) : [];
         $refusedVisaTypeGroups = $showRefusedVisaType ? $this->getRefusedVisaTypeGroups($config) : [];
@@ -173,6 +176,8 @@ class VisaTypeSheetController extends Controller
             'showSponsorColumns',
             'showRelatedEmployerColumns',
             'showRefusedVisaType',
+            'showNeedToUpdateColumn',
+            'needToUpdateOptions',
             'refusedVisaTypeFromMatter',
             'refusedVisaTypeOptions',
             'refusedVisaTypeGroups',
@@ -194,6 +199,13 @@ class VisaTypeSheetController extends Controller
         return ! empty($config['has_refused_visa_type'])
             && ($config['reference_table'] ?? '') === 'client_matter_references'
             && Schema::hasColumn('client_matter_references', 'refused_visa_type');
+    }
+
+    protected function hasNeedToUpdateFeature(array $config): bool
+    {
+        return ! empty($config['has_need_to_update'])
+            && ($config['reference_table'] ?? '') === 'client_matter_references'
+            && Schema::hasColumn('client_matter_references', 'need_to_update');
     }
 
     protected function usesArtAppealSubject(array $config): bool
@@ -478,6 +490,7 @@ class VisaTypeSheetController extends Controller
             "{$refAlias}.current_status",
             "{$refAlias}.payment_display_note",
             "{$refAlias}.comments as sheet_comment_text",
+            $this->needToUpdateSelectColumn($refAlias),
             "{$refAlias}.checklist_sent_at",
             "{$refAlias}.is_pinned",
             $this->verifiedByNameSelect($refAlias),
@@ -537,6 +550,7 @@ class VisaTypeSheetController extends Controller
                     DB::raw('NULL as current_status'),
                     DB::raw('NULL as payment_display_note'),
                     DB::raw('NULL as sheet_comment_text'),
+                    DB::raw('NULL as need_to_update'),
                     'lr.checklist_sent_at',
                     DB::raw('false as is_pinned'),
                     DB::raw('NULL as verified_by_name'),
@@ -775,6 +789,7 @@ class VisaTypeSheetController extends Controller
                 "{$refAlias}.payment_display_note",
                 "{$refAlias}.institute_override",
                 "{$refAlias}.comments as sheet_comment_text",
+                $this->needToUpdateSelectColumn($refAlias),
                 "{$refAlias}.checklist_sent_at",
                 "{$refAlias}.is_pinned",
                 $this->verifiedByNameSelect($refAlias),
@@ -1644,6 +1659,15 @@ class VisaTypeSheetController extends Controller
         $this->logClientActivity($clientId, $subject, $description, 'activity');
     }
 
+    protected function needToUpdateSelectColumn(string $refAlias): Expression|string
+    {
+        if (! Schema::hasColumn('client_matter_references', 'need_to_update')) {
+            return DB::raw('NULL as need_to_update');
+        }
+
+        return "{$refAlias}.need_to_update";
+    }
+
     protected function verifiedByNameSelect(string $refAlias): Expression|string
     {
         if (! Schema::hasColumn('client_matter_references', 'verified_by')) {
@@ -1921,6 +1945,108 @@ class VisaTypeSheetController extends Controller
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Could not save comment'], 500);
+        }
+    }
+
+    /**
+     * Save the TR sheet Need To Update multi-select for a client matter row.
+     */
+    public function updateNeedToUpdate(Request $request, string $visaType)
+    {
+        if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet($visaType)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $config = $this->getVisaTypeConfig($visaType);
+        if (! $config || ! $this->hasNeedToUpdateFeature($config)) {
+            return response()->json(['success' => false, 'message' => 'Not available for this sheet'], 404);
+        }
+
+        $clientId = (int) $request->input('client_id', 0);
+        $matterInternalId = (int) $request->input('matter_internal_id', 0);
+        $normalized = VisaSheetNeedToUpdate::normalize($request->input('need_to_update', []));
+
+        if ($clientId <= 0 || $matterInternalId <= 0) {
+            return response()->json(['success' => false, 'message' => 'Missing required parameters'], 400);
+        }
+
+        if ($normalized === null) {
+            return response()->json(['success' => false, 'message' => 'Invalid Need To Update selection'], 422);
+        }
+
+        $refTable = $config['reference_table'];
+        $refType = $config['reference_type'] ?? $visaType;
+
+        if (! Schema::hasTable($refTable)) {
+            return response()->json(['success' => false, 'message' => 'Reference table not found'], 404);
+        }
+
+        $matterCondition = $this->getMatterCondition($config);
+
+        $matterRow = DB::table('client_matters as cm')
+            ->join('matters as m', 'm.id', '=', 'cm.sel_matter_id')
+            ->where('cm.id', $matterInternalId)
+            ->where('cm.client_id', $clientId)
+            ->whereRaw($matterCondition)
+            ->whereRaw('cm.matter_status = 1')
+            ->select('cm.id', 'cm.client_id')
+            ->first();
+
+        if (! $matterRow) {
+            return response()->json(['success' => false, 'message' => 'Matter not found or not on this sheet'], 404);
+        }
+
+        if (! StaffClientVisibility::canAccessClientOrLead((int) $matterRow->client_id, Auth::user())) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $stored = VisaSheetNeedToUpdate::encode($normalized);
+
+        try {
+            $query = DB::table($refTable)
+                ->where('client_id', $clientId)
+                ->where('client_matter_id', $matterInternalId);
+            if (! empty($refType) && $refTable === 'client_matter_references') {
+                $query->where('type', $refType);
+            }
+            $reference = $query->first();
+
+            if ($reference) {
+                $updateQuery = DB::table($refTable)
+                    ->where('client_id', $clientId)
+                    ->where('client_matter_id', $matterInternalId);
+                if (! empty($refType) && $refTable === 'client_matter_references') {
+                    $updateQuery->where('type', $refType);
+                }
+                $updateQuery->update([
+                    'need_to_update' => $stored,
+                    'updated_by' => Auth::id(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                $insertData = [
+                    'client_id' => $clientId,
+                    'client_matter_id' => $matterInternalId,
+                    'need_to_update' => $stored,
+                    'created_by' => Auth::id(),
+                    'updated_by' => Auth::id(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+                if ($refTable === 'client_matter_references') {
+                    $insertData['type'] = $refType;
+                }
+                DB::table($refTable)->insert($insertData);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Need To Update saved',
+                'need_to_update' => $normalized,
+                'label' => VisaSheetNeedToUpdate::labels($normalized),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Could not save Need To Update'], 500);
         }
     }
 

@@ -217,6 +217,69 @@
         color: #64748b;
         margin-top: 2px;
     }
+    .visa-sheet-page .need-to-update-cell {
+        min-width: 170px;
+        max-width: 230px;
+        position: relative;
+        overflow: visible;
+        vertical-align: middle;
+    }
+    .visa-sheet-page .need-to-update-toggle {
+        width: 100%;
+        min-height: 32px;
+        padding: 4px 24px 4px 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M1.4.6 6 5.2 10.6.6 12 2 6 8 0 2z'/%3E%3C/svg%3E") no-repeat right 8px center;
+        color: #334155;
+        font-size: 12px;
+        line-height: 1.3;
+        text-align: left;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .visa-sheet-page .need-to-update-toggle.is-placeholder {
+        color: #94a3b8;
+        font-style: italic;
+    }
+    .visa-sheet-page .need-to-update-toggle:disabled {
+        opacity: 0.7;
+        cursor: wait;
+    }
+    .visa-sheet-page .need-to-update-menu {
+        display: none;
+        position: fixed;
+        z-index: 1040;
+        min-width: 180px;
+        padding: 6px 0;
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+    .visa-sheet-page .need-to-update-menu.is-open {
+        display: block;
+    }
+    .visa-sheet-page .need-to-update-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 6px 10px;
+        font-size: 12px;
+        color: #334155;
+        cursor: pointer;
+        user-select: none;
+    }
+    .visa-sheet-page .need-to-update-option:hover {
+        background: #f8fafc;
+    }
+    .visa-sheet-page .need-to-update-option input {
+        margin: 0;
+        cursor: pointer;
+    }
     .visa-sheet-page .checklist-status-cell .checklist-status-select { 
         min-width: 140px; 
         max-width: 180px; 
@@ -449,6 +512,8 @@
     $showSponsorColumns = (bool) ($showSponsorColumns ?? false);
     // Controller passes this; hidden on TR/Visitor/Student/Partner/Parents only.
     $showRelatedEmployerColumns = (bool) ($showRelatedEmployerColumns ?? false);
+    $showNeedToUpdateColumn = (bool) ($showNeedToUpdateColumn ?? false);
+    $needToUpdateOptions = is_array($needToUpdateOptions ?? null) ? $needToUpdateOptions : [];
     // Base = non-sponsor header count without related-employer columns.
     // Sponsor sheets add Company, Type, TRN, Nominee, Occupation, LMT (Approval End replaces Visa Expiry).
     $emptyColspan = $tab === 'checklist' ? 12 : ($tab === 'discontinue' ? 11 : 9);
@@ -463,6 +528,9 @@
     // TR and Student Lodged tabs only. Yes/No follows the same lodged stage list as the tab filter.
     $showLodgementColumn = $tab === 'lodged' && in_array($visaType, ['tr', 'student'], true);
     if ($showLodgementColumn) {
+        $emptyColspan++;
+    }
+    if ($showNeedToUpdateColumn) {
         $emptyColspan++;
     }
     $currentSort = request('sort');
@@ -706,6 +774,9 @@
                                         <th>File Status</th>
                                         @endif
                                         <th>Comment</th>
+                                        @if($showNeedToUpdateColumn)
+                                        <th>Need To Update</th>
+                                        @endif
                                         @if($tab === 'checklist')
                                         <th>Status</th>
                                         <th>Checklist sent</th>
@@ -911,6 +982,37 @@
                                                         <span class="sheet-comment-hint">Click to edit</span>
                                                     @endif
                                                 </td>
+                                                @if($showNeedToUpdateColumn)
+                                                @php
+                                                    $needToUpdateSelected = \App\Support\VisaSheetNeedToUpdate::decode($row->need_to_update ?? null);
+                                                    $needToUpdateLabel = \App\Support\VisaSheetNeedToUpdate::labels($needToUpdateSelected);
+                                                    $canEditNeedToUpdate = ! $isLead && ! empty($matterId);
+                                                @endphp
+                                                <td class="need-to-update-cell" onclick="event.stopPropagation();">
+                                                    @if($canEditNeedToUpdate)
+                                                        <button type="button"
+                                                                class="need-to-update-toggle {{ $needToUpdateLabel === '' ? 'is-placeholder' : '' }}"
+                                                                data-client-id="{{ $row->client_id }}"
+                                                                data-matter-id="{{ $matterId }}"
+                                                                title="Select pending items">
+                                                            {{ $needToUpdateLabel !== '' ? $needToUpdateLabel : '—' }}
+                                                        </button>
+                                                        <div class="need-to-update-menu">
+                                                            @foreach($needToUpdateOptions as $needToUpdateKey => $needToUpdateOptionLabel)
+                                                                <label class="need-to-update-option">
+                                                                    <input type="checkbox"
+                                                                           class="need-to-update-checkbox"
+                                                                           value="{{ $needToUpdateKey }}"
+                                                                           {{ in_array($needToUpdateKey, $needToUpdateSelected, true) ? 'checked' : '' }}>
+                                                                    <span>{{ $needToUpdateOptionLabel }}</span>
+                                                                </label>
+                                                            @endforeach
+                                                        </div>
+                                                    @else
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                </td>
+                                                @endif
                                                 @if($tab === 'checklist')
                                                 @include('crm.clients.sheets.partials.checklist-status-cell')
                                                 <td onclick="event.stopPropagation();" class="checklist-sent-cell">
@@ -1374,7 +1476,221 @@ jQuery(document).ready(function($) {
     @endif
 
     var visaTypeForComments = @json($visaType);
+    var visaTypeForNeedToUpdate = @json($visaType);
+    var needToUpdateOptions = @json($needToUpdateOptions ?? []);
     var activeCommentEditor = null;
+    var activeNeedToUpdateMenu = null;
+
+    function needToUpdateLabel(keys) {
+        var labels = [];
+        (keys || []).forEach(function(key) {
+            if (needToUpdateOptions[key]) {
+                labels.push(needToUpdateOptions[key]);
+            }
+        });
+        return labels.join(', ');
+    }
+
+    function needToUpdateCellFromMenu($menu) {
+        var clientId = String($menu.attr('data-owner-client-id') || '');
+        var matterId = String($menu.attr('data-owner-matter-id') || '');
+        if (clientId !== '' && matterId !== '') {
+            var $toggle = $('.visa-sheet-page .need-to-update-toggle').filter(function() {
+                return String($(this).data('client-id')) === clientId
+                    && String($(this).data('matter-id')) === matterId;
+            }).first();
+            if ($toggle.length) {
+                return $toggle.closest('.need-to-update-cell');
+            }
+        }
+        return $menu.closest('.need-to-update-cell');
+    }
+
+    function needToUpdateMenuForCell($cell) {
+        var $menu = $cell.find('.need-to-update-menu');
+        if ($menu.length) {
+            return $menu;
+        }
+        var $toggle = $cell.find('.need-to-update-toggle');
+        var clientId = String($toggle.data('client-id') || '');
+        var matterId = String($toggle.data('matter-id') || '');
+        if (activeNeedToUpdateMenu
+            && String(activeNeedToUpdateMenu.attr('data-owner-client-id') || '') === clientId
+            && String(activeNeedToUpdateMenu.attr('data-owner-matter-id') || '') === matterId) {
+            return activeNeedToUpdateMenu;
+        }
+        return $();
+    }
+
+    function selectedNeedToUpdateKeys($cell) {
+        var keys = [];
+        needToUpdateMenuForCell($cell).find('.need-to-update-checkbox:checked').each(function() {
+            keys.push(String($(this).val()));
+        });
+        if (keys.indexOf('none') !== -1) {
+            return ['none'];
+        }
+        return keys;
+    }
+
+    function setNeedToUpdateChecks($cell, keys) {
+        needToUpdateMenuForCell($cell).find('.need-to-update-checkbox').each(function() {
+            $(this).prop('checked', keys.indexOf(String($(this).val())) !== -1);
+        });
+    }
+
+    function renderNeedToUpdateToggle($cell, keys) {
+        var $toggle = $cell.find('.need-to-update-toggle');
+        var label = needToUpdateLabel(keys);
+        $toggle.text(label !== '' ? label : '—');
+        $toggle.toggleClass('is-placeholder', label === '');
+        $cell.data('saved-need-to-update', keys);
+    }
+
+    function closeNeedToUpdateMenu() {
+        if (!activeNeedToUpdateMenu) {
+            return;
+        }
+        var $menu = activeNeedToUpdateMenu;
+        var $cell = needToUpdateCellFromMenu($menu);
+        activeNeedToUpdateMenu = null;
+        $menu.removeClass('is-open').css({ top: '', left: '', width: '' });
+        if ($cell && $cell.length) {
+            $cell.append($menu);
+        }
+    }
+
+    function openNeedToUpdateMenu($cell) {
+        var $toggle = $cell.find('.need-to-update-toggle');
+        var $menu = $cell.find('.need-to-update-menu');
+        if (!$toggle.length || !$menu.length) {
+            return;
+        }
+        if (activeNeedToUpdateMenu && activeNeedToUpdateMenu.is($menu)) {
+            closeNeedToUpdateMenu();
+            return;
+        }
+        closeNeedToUpdateMenu();
+        var rect = $toggle[0].getBoundingClientRect();
+        $menu.attr('data-owner-client-id', String($toggle.data('client-id') || ''));
+        $menu.attr('data-owner-matter-id', String($toggle.data('matter-id') || ''));
+        $menu.appendTo($('.visa-sheet-page').first());
+        $menu.addClass('is-open').css({
+            top: (rect.bottom + 2) + 'px',
+            left: rect.left + 'px',
+            width: Math.max(rect.width, 180) + 'px'
+        });
+        var menuHeight = $menu.outerHeight() || 0;
+        if (rect.bottom + 2 + menuHeight > window.innerHeight - 8) {
+            $menu.css('top', Math.max(8, rect.top - menuHeight - 2) + 'px');
+        }
+        activeNeedToUpdateMenu = $menu;
+    }
+
+    function saveNeedToUpdate($cell) {
+        var $toggle = $cell.find('.need-to-update-toggle');
+        var clientId = $toggle.data('client-id');
+        var matterId = $toggle.data('matter-id');
+        var keys = selectedNeedToUpdateKeys($cell);
+        var previous = $cell.data('saved-need-to-update') || [];
+        if (!clientId || !matterId) {
+            return;
+        }
+        $toggle.prop('disabled', true);
+        $.ajax({
+            url: '{{ url('/clients/sheets') }}/' + encodeURIComponent(String(visaTypeForNeedToUpdate)) + '/need-to-update',
+            method: 'POST',
+            data: {
+                client_id: clientId,
+                matter_internal_id: matterId,
+                need_to_update: keys,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(response) {
+                $toggle.prop('disabled', false);
+                if (response.success) {
+                    var saved = response.need_to_update || [];
+                    setNeedToUpdateChecks($cell, saved);
+                    renderNeedToUpdateToggle($cell, saved);
+                    if (typeof iziToast !== 'undefined') {
+                        iziToast.success({ title: 'Saved', message: response.message || 'Need To Update saved', position: 'topRight', timeout: 2000 });
+                    }
+                } else {
+                    setNeedToUpdateChecks($cell, previous);
+                    renderNeedToUpdateToggle($cell, previous);
+                    if (typeof iziToast !== 'undefined') {
+                        iziToast.error({ title: 'Error', message: response.message || 'Could not save', position: 'topRight' });
+                    }
+                }
+            },
+            error: function(xhr) {
+                $toggle.prop('disabled', false);
+                setNeedToUpdateChecks($cell, previous);
+                renderNeedToUpdateToggle($cell, previous);
+                var msg = 'Could not save Need To Update.';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
+                }
+                if (typeof iziToast !== 'undefined') {
+                    iziToast.error({ title: 'Error', message: msg, position: 'topRight' });
+                }
+            }
+        });
+    }
+
+    $('.visa-sheet-page .need-to-update-cell').each(function() {
+        var $cell = $(this);
+        renderNeedToUpdateToggle($cell, selectedNeedToUpdateKeys($cell));
+    });
+
+    // Capture phase so the arrow click works despite td onclick stopPropagation.
+    if (visaTable) {
+        visaTable.addEventListener('click', function(e) {
+            var toggle = e.target.closest('.need-to-update-toggle');
+            if (!toggle) {
+                return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            openNeedToUpdateMenu($(toggle).closest('.need-to-update-cell'));
+        }, true);
+    }
+
+    $(document).on('click', '.need-to-update-menu', function(e) {
+        e.stopPropagation();
+    });
+
+    $(document).on('change', '.need-to-update-checkbox', function() {
+        var $checkbox = $(this);
+        var $menu = $checkbox.closest('.need-to-update-menu');
+        var $cell = needToUpdateCellFromMenu($menu);
+        if ($checkbox.val() === 'none' && $checkbox.is(':checked')) {
+            $menu.find('.need-to-update-checkbox').not($checkbox).prop('checked', false);
+        } else if ($checkbox.val() !== 'none' && $checkbox.is(':checked')) {
+            $menu.find('.need-to-update-checkbox[value="none"]').prop('checked', false);
+        }
+        if ($cell && $cell.length) {
+            renderNeedToUpdateToggle($cell, selectedNeedToUpdateKeys($cell));
+            saveNeedToUpdate($cell);
+        }
+    });
+
+    $(document).on('click', function(e) {
+        if (!activeNeedToUpdateMenu) {
+            return;
+        }
+        if ($(e.target).closest('.need-to-update-menu, .need-to-update-toggle').length) {
+            return;
+        }
+        closeNeedToUpdateMenu();
+    });
+
+    $('#visa-table-scroll').on('scroll', function() {
+        closeNeedToUpdateMenu();
+    });
+    $(window).on('resize', function() {
+        closeNeedToUpdateMenu();
+    });
 
     function truncateCommentText(text, maxLen) {
         text = text || '';

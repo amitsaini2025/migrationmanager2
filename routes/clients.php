@@ -96,6 +96,10 @@ Route::post('/clients/sheets/{visaType}/comment', [VisaTypeSheetController::clas
     ->where('visaType', CrmSheets::visaTypeRoutePattern())
     ->name('clients.sheets.visa-type.comment');
 
+Route::post('/clients/sheets/{visaType}/need-to-update', [VisaTypeSheetController::class, 'updateNeedToUpdate'])
+    ->where('visaType', CrmSheets::visaTypeRoutePattern())
+    ->name('clients.sheets.visa-type.need-to-update');
+
 Route::post('/clients/sheets/{visaType}/refused-visa-type', [VisaTypeSheetController::class, 'updateRefusedVisaType'])
     ->where('visaType', CrmSheets::visaTypeRoutePattern())
     ->name('clients.sheets.visa-type.refused-visa-type');

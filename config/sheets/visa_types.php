@@ -55,6 +55,7 @@ return [
         'discontinue_stages' => ['File Closed'],
         'checklist_convert_to_client_stage' => 'Cost Agreement, form 956 and First email Sent',
 
+        'has_need_to_update' => true,
         'has_refused_visa_type' => true,
         'refused_visa_type_from_matter' => true,
         'refused_visa_type_label' => 'TR Stream',

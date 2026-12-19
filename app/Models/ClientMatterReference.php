@@ -19,6 +19,7 @@ class ClientMatterReference extends Model
         'institute_override',
         'visa_category_override',
         'comments',
+        'need_to_update',
         'checklist_sent_at',
         'is_pinned',
         'refused_visa_type',
@@ -29,6 +30,7 @@ class ClientMatterReference extends Model
     protected $casts = [
         'checklist_sent_at' => 'date',
         'is_pinned' => 'boolean',
+        'need_to_update' => 'array',
     ];
 
     public function client(): BelongsTo

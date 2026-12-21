@@ -608,6 +608,14 @@ class ClientDetailTabsTest extends TestCase
         Assert::assertStringContainsString('data-signature-placement-style', $modal);
         Assert::assertStringContainsString('.sig-field-preview', $modal);
         Assert::assertStringContainsString('#sig-fields-preview', $modal);
+        Assert::assertStringContainsString('id="sig-client-search"', $modal);
+        Assert::assertStringContainsString('id="sig-person-name"', $modal);
+        Assert::assertStringContainsString('id="sig-person-email"', $modal);
+        Assert::assertStringContainsString('id="sig-add-person"', $modal);
+        Assert::assertStringContainsString('get-recipients', $module);
+        Assert::assertStringContainsString('sig-client-search-pick', $module);
+        Assert::assertStringContainsString("status || '').toLowerCase() !== 'client'", $module);
+        Assert::assertStringContainsString('Enter a valid email address.', $module);
 
         $checklistsBlade = file_get_contents($this->projectPath('resources/views/crm/clients/tabs/checklists.blade.php'));
         Assert::assertNotFalse($checklistsBlade);

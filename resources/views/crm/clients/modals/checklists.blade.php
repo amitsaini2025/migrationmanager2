@@ -207,9 +207,12 @@
 						<div class="col-lg-4">
 							<div id="sig-people-panel" class="mb-3" style="display: none;">
 								<h6 class="font-weight-bold mb-1">Who signs each box</h6>
-								<p class="small mb-2" style="color: #4b5563;">Leave every box with the client when only one person is signing. Add another person when different people sign different boxes.</p>
+								<p class="small mb-2" style="color: #4b5563;">Leave every box with the client when only one person is signing. Add another person when different people sign different boxes. Search a client by name or email, or type someone who is not a client.</p>
 								<div id="sig-people-list" class="mb-2"></div>
 								<div class="border rounded p-2">
+									<label class="small mb-1" for="sig-client-search" style="color: #4b5563;">Search client</label>
+									<input type="text" class="form-control form-control-sm mb-1" id="sig-client-search" placeholder="Name or email" maxlength="100" autocomplete="off">
+									<div id="sig-client-search-results" class="mb-2" style="display: none;"></div>
 									<input type="text" class="form-control form-control-sm mb-2" id="sig-person-name" placeholder="Person name" maxlength="100">
 									<input type="email" class="form-control form-control-sm mb-2" id="sig-person-email" placeholder="Email" maxlength="255">
 									<button type="button" class="btn btn-primary btn-sm btn-block" id="sig-add-person">Add person</button>
@@ -268,6 +271,28 @@
     padding: 2px 6px;
     font-size: 10px;
     border-radius: 3px;
+}
+#sig-client-search-results {
+    max-height: 160px;
+    overflow-y: auto;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+}
+#sig-client-search-results .sig-client-search-pick {
+    display: block;
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    color: #111827;
+    padding: 6px 8px;
+    font-size: 12px;
+}
+#sig-client-search-results .sig-client-search-pick:hover {
+    background: #f3f4f6;
 }
 </style>
 

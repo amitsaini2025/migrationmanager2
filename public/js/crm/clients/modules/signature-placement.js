@@ -115,6 +115,9 @@
         defaultSigner: null,
         people: []
     };
+    var sigClientSearchTimer = null;
+    var sigClientSearchXhr = null;
+    var sigClientSearchHits = [];
 
     function escapeSigText(value) {
         return String(value || '')
@@ -122,6 +125,88 @@
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function sigClientSearchUrl() {
+        var config = window.ClientDetailConfig;
+        if (config && config.urls && config.urls.getRecipients) {
+            return config.urls.getRecipients;
+        }
+        return '/clients/get-recipients';
+    }
+
+    function hideSigClientSearchResults() {
+        var $ = liveJquery();
+        if (!$) {
+            return;
+        }
+        sigClientSearchHits = [];
+        $('#sig-client-search-results').hide().empty();
+    }
+
+    function renderSigClientSearchResults(clients) {
+        var $ = liveJquery();
+        var $list = $('#sig-client-search-results');
+        sigClientSearchHits = clients;
+        if (!clients.length) {
+            $list.html('<div class="small px-2 py-1" style="color:#6b7280;">No clients found. Type the name and email below.</div>').show();
+            return;
+        }
+        var html = '';
+        clients.forEach(function(client, index) {
+            var label = escapeSigText(client.name || client.email);
+            if (client.name && client.email) {
+                label += ' (' + escapeSigText(client.email) + ')';
+            }
+            html += '<button type="button" class="sig-client-search-pick" data-index="' + index + '">' + label + '</button>';
+        });
+        $list.html(html).show();
+    }
+
+    function searchSigClients(query) {
+        var $ = liveJquery();
+        if (!$ || !query) {
+            return;
+        }
+        if (sigClientSearchXhr && sigClientSearchXhr.abort) {
+            sigClientSearchXhr.abort();
+        }
+        sigClientSearchXhr = $.ajax({
+            url: sigClientSearchUrl(),
+            method: 'GET',
+            dataType: 'json',
+            data: { q: query },
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        }).done(function(data) {
+            if (String($('#sig-client-search').val() || '').trim() !== query) {
+                return;
+            }
+            var items = (data && data.items) ? data.items : [];
+            var clients = [];
+            var i;
+            for (i = 0; i < items.length && clients.length < 8; i++) {
+                var item = items[i] || {};
+                if (String(item.status || '').toLowerCase() !== 'client') {
+                    continue;
+                }
+                var name = String(item.name || '').trim();
+                var email = String(item.email || '').trim();
+                if (!name && !email) {
+                    continue;
+                }
+                clients.push({ name: name, email: email });
+            }
+            renderSigClientSearchResults(clients);
+        }).fail(function(xhr, textStatus) {
+            if (textStatus === 'abort' || (xhr && xhr.statusText === 'abort')) {
+                return;
+            }
+            if (String($('#sig-client-search').val() || '').trim() !== query) {
+                return;
+            }
+            sigClientSearchHits = [];
+            $('#sig-client-search-results').html('<div class="small px-2 py-1" style="color:#6b7280;">Search failed. Type the name and email below.</div>').show();
+        });
     }
 
     function showChecklistPeople() {
@@ -147,6 +232,7 @@
         }
         if (!showChecklistPeople()) {
             $panel.hide();
+            hideSigClientSearchResults();
             return;
         }
         var html = '';
@@ -229,6 +315,8 @@
         $('#sig-people-panel').hide();
         $('#sig-person-name').val('');
         $('#sig-person-email').val('');
+        $('#sig-client-search').val('');
+        hideSigClientSearchResults();
         $('#signaturePlacementModal').removeData('lastSaveSource');
         $('#signaturePlacementModal').removeData('skipReloadOnHide');
         showSignatureModal($('#signaturePlacementModal'));
@@ -439,8 +527,43 @@
             sigState.people.push({ name: name, email: email, locked: false });
             $('#sig-person-name').val('');
             $('#sig-person-email').val('');
+            $('#sig-client-search').val('');
+            hideSigClientSearchResults();
             updateSigForm();
             updateSigPreview();
+        });
+        $('#sig-client-search').off('input.sig').on('input.sig', function() {
+            var query = String($(this).val() || '').trim();
+            if (sigClientSearchTimer) {
+                clearTimeout(sigClientSearchTimer);
+                sigClientSearchTimer = null;
+            }
+            if (query.length < 2) {
+                if (sigClientSearchXhr && sigClientSearchXhr.abort) {
+                    sigClientSearchXhr.abort();
+                }
+                hideSigClientSearchResults();
+                return;
+            }
+            sigClientSearchTimer = setTimeout(function() {
+                searchSigClients(query);
+            }, 300);
+        });
+        $(document).off('click.sig', '.sig-client-search-pick').on('click.sig', '.sig-client-search-pick', function(e) {
+            e.preventDefault();
+            var index = parseInt($(this).attr('data-index'), 10);
+            var picked = sigClientSearchHits[index];
+            if (!picked) {
+                return;
+            }
+            if (picked.name) {
+                $('#sig-person-name').val(picked.name);
+            }
+            if (picked.email) {
+                $('#sig-person-email').val(picked.email);
+            }
+            $('#sig-client-search').val('');
+            hideSigClientSearchResults();
         });
         $(document).off('click.sig', '.sig-remove-person').on('click.sig', '.sig-remove-person', function(e) {
             e.preventDefault();

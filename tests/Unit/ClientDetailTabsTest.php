@@ -556,6 +556,9 @@ class ClientDetailTabsTest extends TestCase
 
         $checklistsBlade = file_get_contents($this->projectPath('resources/views/crm/clients/tabs/checklists.blade.php'));
         Assert::assertNotFalse($checklistsBlade);
+        Assert::assertStringContainsString('btn-send-checklist-signers', $checklistsBlade);
+        Assert::assertStringContainsString('btn-send-signature-email', $checklistsBlade);
+        Assert::assertStringContainsString('Each person only signs the boxes assigned to them.', $checklistsBlade);
         Assert::assertStringContainsString('ClientDetailChecklistsTab::build', $checklistsBlade);
         Assert::assertStringContainsString('btn-add-checklist', $checklistsBlade);
         Assert::assertStringContainsString('btn-setup-cost-assignment-for-matter', $checklistsBlade);

@@ -1299,14 +1299,14 @@ class DocumentController extends Controller
                         if ($request->expectsJson()) {
                             return response()->json([
                                 'success' => true,
-                                'message' => 'Signature fields placed successfully! Each person has their own signing link in the checklist.',
+                                'message' => 'Signature fields placed. Use Send Email to email each person only their own signature locations.',
                                 'source' => 'checklists',
                                 'reload_url' => $redirectUrl,
                             ]);
                         }
 
                         return redirect($redirectUrl)
-                            ->with('success', 'Signature fields placed successfully! Each person has their own signing link in the checklist.');
+                            ->with('success', 'Signature fields placed. Use Send Email to email each person only their own signature locations.');
                     }
 
                     // Create signer with token

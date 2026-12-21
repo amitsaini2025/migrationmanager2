@@ -1,6 +1,10 @@
 @extends('layouts.crm_client_detail')
 @section('title', 'Staff')
 
+@section('styles')
+<link rel="stylesheet" href="{{ asset('css/listing-pagination.css') }}">
+@endsection
+
 @section('content')
 
 <!-- Main Content -->
@@ -17,7 +21,7 @@
 					@include('../Elements/CRM/setting')
 				</div>
 				<div class="col-9 col-md-9 col-lg-9">
-					<div class="card">
+					<div class="card listing-container">
 						<div class="card-header">
 							<h4>Staff</h4>
 							<div class="card-header-action">

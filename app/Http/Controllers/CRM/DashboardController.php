@@ -19,6 +19,7 @@ use App\Support\NoteDescriptionHtml;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -75,8 +76,30 @@ class DashboardController extends Controller
             $board['sessions'],
             $board,
         );
-        $dashboardData['myDayActivityCounts'] = $this->staffDayCrmEventsService->activityCountsForStaff($staffId, null, $dayEvents);
+        $dashboardData['myDayActivityCounts'] = $this->staffDayCrmEventsService->activityCountsForStaff(
+            $staffId,
+            null,
+            $dayEvents,
+            $this->viewerSeesAllStaffActionCounts(),
+        );
         $dashboardData['myDayBoard'] = $board;
+    }
+
+    protected function viewerSeesAllStaffActionCounts(): bool
+    {
+        $staff = Auth::user();
+
+        return $staff instanceof Staff && (int) ($staff->role ?? 0) === 1;
+    }
+
+    protected function authenticatedStaffOrAbort(): Staff
+    {
+        $staff = Auth::user();
+        if (! $staff instanceof Staff) {
+            abort(403, 'Unauthorized');
+        }
+
+        return $staff;
     }
 
     /**
@@ -162,7 +185,7 @@ class DashboardController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $payload = $this->dashboardService->getCasesRequiringAttentionPayload(Auth::user());
+        $payload = $this->dashboardService->getCasesRequiringAttentionPayload($this->authenticatedStaffOrAbort());
 
         return response()->view('crm.partials.dashboard-cases-attention-fragment', $payload);
     }
@@ -176,7 +199,7 @@ class DashboardController extends Controller
             return redirect()->route('dashboard', $request->query());
         }
 
-        $payload = $this->dashboardService->getClientMattersTablePayload($request, Auth::user());
+        $payload = $this->dashboardService->getClientMattersTablePayload($request, $this->authenticatedStaffOrAbort());
         /** @var LengthAwarePaginator $data */
         $data = $payload['data'];
         $data->setPath(route('dashboard'));
@@ -263,7 +286,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Validation failed: '.implode(', ', array_flatten($e->errors())),
+                'message' => 'Validation failed: '.implode(', ', Arr::flatten($e->errors())),
             ], 422);
         } catch (\Exception $e) {
             Log::error('Error in extendDeadlineDate: '.$e->getMessage(), [
@@ -305,7 +328,7 @@ class DashboardController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Validation failed: '.implode(', ', array_flatten($e->errors())),
+                'message' => 'Validation failed: '.implode(', ', Arr::flatten($e->errors())),
             ], 422);
         } catch (\Exception $e) {
             Log::error('Error in updateActionCompleted: '.$e->getMessage(), [

@@ -55,7 +55,12 @@ class DashboardMyDayController extends Controller
             'success' => true,
             'hours' => $this->hours->forStaff($staffId),
             'crm_events' => $crmEvents,
-            'activity_counts' => $this->crmEvents->activityCountsForStaff($staffId, null, $dayEvents),
+            'activity_counts' => $this->crmEvents->activityCountsForStaff(
+                $staffId,
+                null,
+                $dayEvents,
+                (int) ($staff->role ?? 0) === 1,
+            ),
             'board' => array_merge($board, [
                 'sessions' => $sessions,
             ]),

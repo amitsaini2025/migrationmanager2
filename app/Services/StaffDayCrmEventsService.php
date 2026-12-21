@@ -66,15 +66,27 @@ class StaffDayCrmEventsService
     /**
      * Uncapped today-counts for the My Day activity strip. Does not change the capped event list.
      *
+     * Existing tiles stay scoped to this staff. Calls / InPerson use completed Call / Checklist
+     * actions today; Super Admin can include every staff member for those two tiles only.
+     *
      * @param  Collection<int, array<string, mixed>>|null  $dayEvents
-     * @return array{checklists: int, documents: int, actions: int, sms: int, date: string}
+     * @return array{checklists: int, documents: int, actions: int, sms: int, calls: int, in_person: int, date: string}
      */
-    public function activityCountsForStaff(int $staffId, ?Carbon $day = null, ?Collection $dayEvents = null): array
-    {
+    public function activityCountsForStaff(
+        int $staffId,
+        ?Carbon $day = null,
+        ?Collection $dayEvents = null,
+        bool $allStaffActionCounts = false,
+    ): array {
         [$start, $end] = $this->workloadService->dayBounds($day);
         $items = $dayEvents ?? $this->eventsForStaffWindow($staffId, $start, $end, true);
+        $counts = $this->activityCountsFromEvents($items, $start->toDateString());
+        $actionCounts = $this->completedCallAndChecklistCounts($staffId, $start, $end, $allStaffActionCounts);
 
-        return $this->activityCountsFromEvents($items, $start->toDateString());
+        $counts['calls'] = $actionCounts['calls'];
+        $counts['in_person'] = $actionCounts['in_person'];
+
+        return $counts;
     }
 
     /**
@@ -112,6 +124,42 @@ class StaffDayCrmEventsService
             'actions' => $actions,
             'sms' => $sms,
             'date' => $date,
+        ];
+    }
+
+    /**
+     * Today's completed Call and Checklist actions for the two extra activity tiles.
+     *
+     * @return array{calls: int, in_person: int}
+     */
+    private function completedCallAndChecklistCounts(
+        int $staffId,
+        Carbon $start,
+        Carbon $end,
+        bool $allStaff,
+    ): array {
+        if (! Schema::hasTable('activities_logs')) {
+            return ['calls' => 0, 'in_person' => 0];
+        }
+
+        $query = ActivitiesLog::query()
+            ->where('subject', 'like', 'completed action for%')
+            ->where('task_status', 1)
+            ->whereIn('task_group', ['Call', 'Checklist'])
+            ->whereBetween('created_at', [$start, $end]);
+
+        if (! $allStaff) {
+            $query->where('created_by', $staffId);
+        }
+
+        $grouped = $query
+            ->selectRaw('task_group, COUNT(*) as cnt')
+            ->groupBy('task_group')
+            ->pluck('cnt', 'task_group');
+
+        return [
+            'calls' => (int) ($grouped['Call'] ?? 0),
+            'in_person' => (int) ($grouped['Checklist'] ?? 0),
         ];
     }
 

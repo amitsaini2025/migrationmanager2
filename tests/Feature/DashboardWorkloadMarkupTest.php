@@ -56,6 +56,11 @@ class DashboardWorkloadMarkupTest extends TestCase
         $this->assertStringContainsString('defer_heavy_widgets', $dashboardController);
         $this->assertStringContainsString('hydrateMyDay', $dashboardController);
         $this->assertStringContainsString('boardForStaff', $dashboardController);
+        $this->assertStringContainsString('authenticatedStaffOrAbort()', $dashboardController);
+        $this->assertStringContainsString('Arr::flatten($e->errors())', $dashboardController);
+        $this->assertStringNotContainsString('array_flatten(', $dashboardController);
+        $this->assertStringNotContainsString('getCasesRequiringAttentionPayload(Auth::user())', $dashboardController);
+        $this->assertStringNotContainsString('getClientMattersTablePayload($request, Auth::user())', $dashboardController);
 
         $myDayJs = file_get_contents(public_path('js/dashboard-my-day.js'));
         $this->assertNotFalse($myDayJs);
@@ -78,9 +83,17 @@ class DashboardWorkloadMarkupTest extends TestCase
         $this->assertStringContainsString('myDayCountActions', $activityCounts);
         $this->assertStringContainsString('data-dash-section="activity-counts"', $activityCounts);
         $this->assertStringContainsString('myDayCountSms', $activityCounts);
+        $this->assertStringContainsString('myDayCountCalls', $activityCounts);
+        $this->assertStringContainsString('myDayCountInPerson', $activityCounts);
+        $this->assertStringContainsString('Calls', $activityCounts);
+        $this->assertStringContainsString('InPerson', $activityCounts);
         $this->assertLessThan(
             strpos($activityCounts, 'myDayCountChecklists'),
             strpos($activityCounts, 'Checklists sent')
+        );
+        $this->assertLessThan(
+            strpos($activityCounts, 'myDayCountCalls'),
+            strpos($activityCounts, 'myDayCountSms')
         );
 
         $fileTimeAuto = file_get_contents(resource_path('views/components/dashboard/file-time-auto.blade.php'));

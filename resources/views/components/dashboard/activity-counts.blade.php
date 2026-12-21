@@ -9,6 +9,8 @@
     $documents = $placeholder ?? (int) ($counts['documents'] ?? 0);
     $actions = $placeholder ?? (int) ($counts['actions'] ?? 0);
     $sms = $placeholder ?? (int) ($counts['sms'] ?? 0);
+    $calls = $placeholder ?? (int) ($counts['calls'] ?? 0);
+    $inPerson = $placeholder ?? (int) ($counts['in_person'] ?? 0);
 @endphp
 
 <section class="my-day-card my-day-activity-counts" id="myDayActivityCounts" aria-label="No. of activities" data-dash-section="activity-counts">
@@ -35,6 +37,14 @@
         <div class="my-day-kpi">
             <div class="l">SMS sent</div>
             <div class="n" id="myDayCountSms">{{ $sms }}</div>
+        </div>
+        <div class="my-day-kpi">
+            <div class="l">Calls</div>
+            <div class="n" id="myDayCountCalls">{{ $calls }}</div>
+        </div>
+        <div class="my-day-kpi">
+            <div class="l">InPerson</div>
+            <div class="n" id="myDayCountInPerson">{{ $inPerson }}</div>
         </div>
     </div>
 </section>

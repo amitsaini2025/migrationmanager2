@@ -652,13 +652,20 @@ class StaffDayCrmEventsServiceTest extends TestCase
         $this->assertSame(2, $counts['documents']);
         $this->assertSame(1, $counts['actions']);
         $this->assertSame(1, $counts['sms']);
+        $this->assertSame(0, $counts['calls']);
+        $this->assertSame(0, $counts['in_person']);
         $this->assertSame('2026-09-15', $counts['date']);
         $this->assertNotContains('Checklist sent to client', collect($list['items'])->pluck('title')->all());
         $this->assertNotContains('Document Checklist sent to client', collect($list['items'])->pluck('title')->all());
 
         [$start, $end] = (new StaffWorkloadService)->dayBounds($today);
         $dayEvents = $this->service->eventsForStaffWindow(1, $start, $end, true);
-        $this->assertSame($counts, $this->service->activityCountsFromEvents($dayEvents, '2026-09-15'));
+        $fromEvents = $this->service->activityCountsFromEvents($dayEvents, '2026-09-15');
+        $this->assertSame($fromEvents['checklists'], $counts['checklists']);
+        $this->assertSame($fromEvents['documents'], $counts['documents']);
+        $this->assertSame($fromEvents['actions'], $counts['actions']);
+        $this->assertSame($fromEvents['sms'], $counts['sms']);
+        $this->assertSame($fromEvents['date'], $counts['date']);
         $this->assertSame($counts, $this->service->activityCountsForStaff(1, $today, $dayEvents));
         $listFromDay = $this->service->forStaff(1, $today, 50, $dayEvents);
         $this->assertSame(
@@ -666,6 +673,114 @@ class StaffDayCrmEventsServiceTest extends TestCase
             collect($listFromDay['items'])->pluck('title')->all(),
         );
         $this->assertNotContains('Checklist sent to client', collect($listFromDay['items'])->pluck('title')->all());
+    }
+
+    #[Test]
+    public function call_and_checklist_tiles_count_todays_completed_actions_with_super_admin_all_staff(): void
+    {
+        $today = Carbon::parse('2026-09-15 14:00:00', 'Australia/Melbourne');
+        $yesterday = $today->copy()->subDay();
+        Carbon::setTestNow($today);
+
+        DB::table('activities_logs')->insert([
+            [
+                'id' => 1,
+                'client_id' => 1,
+                'created_by' => 1,
+                'subject' => 'completed action for Jane',
+                'activity_type' => 'note',
+                'task_group' => 'Call',
+                'task_status' => 1,
+                'pin' => 0,
+                'created_at' => $today,
+                'updated_at' => $today,
+            ],
+            [
+                'id' => 2,
+                'client_id' => 1,
+                'created_by' => 1,
+                'subject' => 'completed action for Jane',
+                'activity_type' => 'note',
+                'task_group' => 'Checklist',
+                'task_status' => 1,
+                'pin' => 0,
+                'created_at' => $today,
+                'updated_at' => $today,
+            ],
+            [
+                'id' => 3,
+                'client_id' => 1,
+                'created_by' => 2,
+                'subject' => 'completed action for Bob',
+                'activity_type' => 'note',
+                'task_group' => 'Call',
+                'task_status' => 1,
+                'pin' => 0,
+                'created_at' => $today,
+                'updated_at' => $today,
+            ],
+            [
+                'id' => 4,
+                'client_id' => 1,
+                'created_by' => 2,
+                'subject' => 'completed action for Bob',
+                'activity_type' => 'note',
+                'task_group' => 'Checklist',
+                'task_status' => 1,
+                'pin' => 0,
+                'created_at' => $today,
+                'updated_at' => $today,
+            ],
+            [
+                'id' => 5,
+                'client_id' => 1,
+                'created_by' => 1,
+                'subject' => 'completed action for Jane',
+                'activity_type' => 'note',
+                'task_group' => 'Call',
+                'task_status' => 1,
+                'pin' => 0,
+                'created_at' => $yesterday,
+                'updated_at' => $yesterday,
+            ],
+            [
+                'id' => 6,
+                'client_id' => 1,
+                'created_by' => 1,
+                'subject' => 'Updated action for Jane',
+                'activity_type' => 'note',
+                'task_group' => 'Call',
+                'task_status' => 0,
+                'pin' => 0,
+                'created_at' => $today,
+                'updated_at' => $today,
+            ],
+            [
+                'id' => 7,
+                'client_id' => 1,
+                'created_by' => 1,
+                'subject' => 'completed action for Jane',
+                'activity_type' => 'note',
+                'task_group' => 'Review',
+                'task_status' => 1,
+                'pin' => 0,
+                'created_at' => $today,
+                'updated_at' => $today,
+            ],
+        ]);
+
+        $staffCounts = $this->service->activityCountsForStaff(1, $today);
+        $this->assertSame(1, $staffCounts['calls']);
+        $this->assertSame(1, $staffCounts['in_person']);
+        $this->assertSame(3, $staffCounts['actions']);
+
+        $adminCounts = $this->service->activityCountsForStaff(1, $today, null, true);
+        $this->assertSame(2, $adminCounts['calls']);
+        $this->assertSame(2, $adminCounts['in_person']);
+        $this->assertSame(3, $adminCounts['actions']);
+        $this->assertSame($staffCounts['checklists'], $adminCounts['checklists']);
+        $this->assertSame($staffCounts['documents'], $adminCounts['documents']);
+        $this->assertSame($staffCounts['sms'], $adminCounts['sms']);
     }
 
     private function createSchema(): void

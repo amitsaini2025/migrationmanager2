@@ -27,7 +27,9 @@
             checklists: 0,
             documents: 0,
             actions: 0,
-            sms: 0
+            sms: 0,
+            calls: 0,
+            in_person: 0
         }),
         selected: null,
         selectedKind: null,
@@ -693,6 +695,8 @@
         setText('myDayCountDocuments', '—');
         setText('myDayCountActions', '—');
         setText('myDayCountSms', '—');
+        setText('myDayCountCalls', '—');
+        setText('myDayCountInPerson', '—');
     }
 
     function loadDeferredMyDay() {
@@ -717,7 +721,9 @@
             checklists: parseInt(counts.checklists, 10) || 0,
             documents: parseInt(counts.documents, 10) || 0,
             actions: parseInt(counts.actions, 10) || 0,
-            sms: parseInt(counts.sms, 10) || 0
+            sms: parseInt(counts.sms, 10) || 0,
+            calls: parseInt(counts.calls, 10) || 0,
+            in_person: parseInt(counts.in_person, 10) || 0
         };
         renderActivityCounts();
     }
@@ -728,6 +734,8 @@
         setText('myDayCountDocuments', String(counts.documents || 0));
         setText('myDayCountActions', String(counts.actions || 0));
         setText('myDayCountSms', String(counts.sms || 0));
+        setText('myDayCountCalls', String(counts.calls || 0));
+        setText('myDayCountInPerson', String(counts.in_person || 0));
     }
 
     function renderCrmList(payload) {

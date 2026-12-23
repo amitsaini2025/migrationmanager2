@@ -43,9 +43,9 @@ class IncompleteFilesQueryTest extends TestCase
         ]);
 
         DB::table('account_client_receipts')->insert([
-            ['id' => 30, 'client_id' => 5, 'client_matter_id' => 12, 'receipt_type' => 3, 'invoice_no' => 'INV-1', 'client_fund_ledger_type' => null],
-            ['id' => 31, 'client_id' => 3, 'client_matter_id' => 10, 'receipt_type' => 3, 'invoice_no' => 'INV-2', 'client_fund_ledger_type' => null],
-            ['id' => 32, 'client_id' => 5, 'client_matter_id' => 12, 'receipt_type' => 1, 'trans_no' => 'FEE-1', 'client_fund_ledger_type' => 'Fee Transfer'],
+            ['id' => 30, 'client_id' => 5, 'client_matter_id' => 12, 'receipt_type' => 3, 'invoice_no' => 'INV-1', 'trans_no' => null, 'client_fund_ledger_type' => null],
+            ['id' => 31, 'client_id' => 3, 'client_matter_id' => 10, 'receipt_type' => 3, 'invoice_no' => 'INV-2', 'trans_no' => null, 'client_fund_ledger_type' => null],
+            ['id' => 32, 'client_id' => 5, 'client_matter_id' => 12, 'receipt_type' => 1, 'invoice_no' => null, 'trans_no' => 'FEE-1', 'client_fund_ledger_type' => 'Fee Transfer'],
         ]);
 
         $rows = (new IncompleteFilesQuery)->rows();
@@ -60,7 +60,7 @@ class IncompleteFilesQueryTest extends TestCase
 
         $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_LEAD)->count());
         $this->assertSame(3, $rows->where('type', IncompleteFilesQuery::TYPE_MATTER)->count());
-        $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_DUAL_BRANCH)->count());
+        $this->assertSame(2, $rows->where('type', IncompleteFilesQuery::TYPE_DUAL_BRANCH)->count());
         $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_CLIENT_NO_MATTER)->count());
         $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_STAFF)->count());
         $this->assertSame(2, $rows->where('type', IncompleteFilesQuery::TYPE_MONEY)->count());

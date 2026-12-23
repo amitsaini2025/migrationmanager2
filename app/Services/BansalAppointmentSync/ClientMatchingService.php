@@ -5,6 +5,7 @@ namespace App\Services\BansalAppointmentSync;
 use App\Models\Admin;
 use App\Models\ClientContact;
 use App\Services\ClientReferenceService;
+use App\Support\BranchOffice;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -104,6 +105,11 @@ class ClientMatchingService
             $client->created_at = now();
             $client->updated_at = now();
             $client->save();
+
+            BranchOffice::assignLeadOfficeIfMissing(
+                $client,
+                BranchOffice::officeIdFromAppointmentLocation($appointmentData['location'] ?? null)
+            );
 
             // Create client contact entry if phone exists
             if (! empty($appointmentData['phone'])) {

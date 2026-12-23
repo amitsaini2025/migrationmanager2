@@ -49,7 +49,12 @@
 											<td>{{ @$list->mobile == "" ? config('constants.empty') : Str::limit(@$list->mobile, '50', '...') }}</td> 
 											<td>{{ @$list->phone == "" ? config('constants.empty') : Str::limit(@$list->phone, '50', '...') }}</td> 
 											<td>{{ @$list->contact_person == "" ? config('constants.empty') : Str::limit(@$list->contact_person, '50', '...') }}</td>
-											<td>{{ $list->principal ? trim($list->principal->first_name.' '.$list->principal->last_name) : config('constants.empty') }}</td>
+											<td>
+												{{ $list->principal ? trim($list->principal->first_name.' '.$list->principal->last_name) : config('constants.empty') }}
+												@if($list->principal && \App\Support\BranchOffice::principalNeedsReplacement((int) $list->principal_staff_id, (int) $list->id))
+													<br><small class="text-warning">Needs replacement</small>
+												@endif
+											</td>
 											<td>
 												<div class="dropdown d-inline">
 													<button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Action</button>

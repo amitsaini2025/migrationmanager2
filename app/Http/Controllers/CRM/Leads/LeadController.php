@@ -21,6 +21,7 @@ use App\Services\ClientLeadListExportService;
 use App\Services\ClientReferenceService;
 use App\Services\LeadFollowUpNoteService;
 use App\Services\LegalCrm\LegalCrmApiClient;
+use App\Support\BranchOffice;
 use App\Support\LeadSources;
 use App\Support\StaffClientVisibility;
 use App\Traits\ClientHelpers;
@@ -542,7 +543,7 @@ class LeadController extends Controller
                         'lead_status' => 'nullable|in:new,follow_up,not_qualified,hostile',
                         'followup_date' => 'nullable|date',
                         'assigned_staff_id' => 'nullable|exists:staff,id',
-                        'office_id' => 'required|exists:branches,id',
+                        'office_id' => BranchOffice::workingOfficeRule(),
                     ];
 
                     $validationMessages = [
@@ -568,7 +569,7 @@ class LeadController extends Controller
                         'lead_status' => 'nullable|in:new,follow_up,not_qualified,hostile',
                         'followup_date' => 'nullable|date',
                         'assigned_staff_id' => 'nullable|exists:staff,id',
-                        'office_id' => 'required|exists:branches,id',
+                        'office_id' => BranchOffice::workingOfficeRule(),
                     ];
 
                     $validationMessages = [
@@ -1016,7 +1017,7 @@ class LeadController extends Controller
             'lead_status' => 'sometimes|in:new,follow_up,not_qualified,hostile',
             'followup_date' => 'nullable|date',
             'assigned_staff_id' => 'nullable|exists:staff,id',
-            'office_id' => 'required|exists:branches,id',
+            'office_id' => BranchOffice::workingOfficeRule(),
         ]);
 
         // Custom validation for phone array
@@ -1511,7 +1512,7 @@ class LeadController extends Controller
         }
 
         $validated = $request->validate([
-            'office_id' => 'required|exists:branches,id',
+            'office_id' => BranchOffice::workingOfficeRule(),
         ]);
 
         $lead->office_id = (int) $validated['office_id'];

@@ -50,4 +50,14 @@ class PrincipalMaraAgentTest extends TestCase
 
         $this->assertSame([1], $ids);
     }
+
+    #[Test]
+    public function outdated_principal_stays_visible_until_replaced(): void
+    {
+        $ids = BranchOffice::principalCandidates(6, 3)->pluck('id')->all();
+
+        $this->assertContains(3, $ids);
+        $this->assertTrue(BranchOffice::principalNeedsReplacement(3, 6));
+        $this->assertFalse(BranchOffice::principalNeedsReplacement(1, 6));
+    }
 }

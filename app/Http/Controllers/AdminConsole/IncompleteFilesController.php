@@ -4,19 +4,21 @@ namespace App\Http\Controllers\AdminConsole;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
-use App\Models\Branch;
 use App\Models\ClientMatter;
 use App\Models\Staff;
 use App\Support\BranchOffice;
 use App\Support\IncompleteFilesQuery;
+use App\Support\MatterOfficeAssignment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class IncompleteFilesController extends Controller
 {
-    public function __construct(private IncompleteFilesQuery $incompleteFiles)
-    {
+    public function __construct(
+        private IncompleteFilesQuery $incompleteFiles,
+        private MatterOfficeAssignment $matterOfficeAssignment
+    ) {
         $this->middleware('auth:admin');
     }
 
@@ -27,19 +29,18 @@ class IncompleteFilesController extends Controller
             $type = '';
         }
 
-        $rows = $this->incompleteFiles->rows($type !== '' ? $type : null);
         $perPage = 50;
         $page = max(1, (int) $request->query('page', 1));
-        $paged = $rows->forPage($page, $perPage)->values();
+        $paged = $this->incompleteFiles->paginate($type !== '' ? $type : null, $page, $perPage);
 
         return view('AdminConsole.system.incomplete_files.index', [
-            'rows' => $paged,
-            'totalData' => $rows->count(),
+            'rows' => $paged['rows'],
+            'totalData' => $paged['total'],
             'page' => $page,
             'perPage' => $perPage,
             'type' => $type,
             'typeLabels' => IncompleteFilesQuery::typeLabels(),
-            'offices' => BranchOffice::dropdownOffices(),
+            'offices' => $this->incompleteFiles->assignableOffices(),
         ]);
     }
 
@@ -52,8 +53,8 @@ class IncompleteFilesController extends Controller
         ]);
 
         $officeId = (int) $validated['office_id'];
-        if (! Branch::query()->whereKey($officeId)->exists()) {
-            return redirect()->back()->with('error', 'Select a valid branch.');
+        if (! BranchOffice::isWorkingOfficeId($officeId)) {
+            return redirect()->back()->with('error', 'Select a working branch.');
         }
 
         if ($validated['type'] === 'lead') {
@@ -68,8 +69,7 @@ class IncompleteFilesController extends Controller
             if (! $matter) {
                 return redirect()->back()->with('error', 'Matter not found.');
             }
-            $matter->office_id = $officeId;
-            $matter->save();
+            $this->matterOfficeAssignment->assign($matter, $officeId);
         } else {
             $staff = Staff::query()->whereKey($validated['id'])->first();
             if (! $staff) {

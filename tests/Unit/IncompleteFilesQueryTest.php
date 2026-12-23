@@ -24,6 +24,7 @@ class IncompleteFilesQueryTest extends TestCase
         DB::table('admins')->insert([
             ['id' => 1, 'type' => 'lead', 'first_name' => 'No', 'last_name' => 'Branch', 'client_id' => 'L1', 'office_id' => null, 'is_deleted' => null],
             ['id' => 2, 'type' => 'lead', 'first_name' => 'Has', 'last_name' => 'Branch', 'client_id' => 'L2', 'office_id' => 6, 'is_deleted' => null],
+            ['id' => 6, 'type' => 'lead', 'first_name' => 'India', 'last_name' => 'Lead', 'client_id' => 'L3', 'office_id' => 8, 'is_deleted' => null],
             ['id' => 3, 'type' => 'client', 'first_name' => 'Dual', 'last_name' => 'Client', 'client_id' => 'C1', 'office_id' => null, 'is_deleted' => null],
             ['id' => 4, 'type' => 'client', 'first_name' => 'No', 'last_name' => 'Matter', 'client_id' => 'C2', 'office_id' => null, 'is_deleted' => null],
             ['id' => 5, 'type' => 'client', 'first_name' => 'Blank', 'last_name' => 'Matter', 'client_id' => 'C3', 'office_id' => null, 'is_deleted' => null],
@@ -58,9 +59,10 @@ class IncompleteFilesQueryTest extends TestCase
         $this->assertContains(IncompleteFilesQuery::TYPE_STAFF, $types);
         $this->assertContains(IncompleteFilesQuery::TYPE_MONEY, $types);
 
-        $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_LEAD)->count());
+        $this->assertSame(2, $rows->where('type', IncompleteFilesQuery::TYPE_LEAD)->count());
         $this->assertSame(3, $rows->where('type', IncompleteFilesQuery::TYPE_MATTER)->count());
-        $this->assertSame(2, $rows->where('type', IncompleteFilesQuery::TYPE_DUAL_BRANCH)->count());
+        $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_DUAL_BRANCH)->count());
+        $this->assertEqualsCanonicalizing([6, 7], (new IncompleteFilesQuery)->assignableOffices()->pluck('id')->all());
         $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_CLIENT_NO_MATTER)->count());
         $this->assertSame(1, $rows->where('type', IncompleteFilesQuery::TYPE_STAFF)->count());
         $this->assertSame(2, $rows->where('type', IncompleteFilesQuery::TYPE_MONEY)->count());

@@ -17,6 +17,8 @@ use App\Models\ClientTravelInformation;
 use App\Models\ClientVisaCountry;
 use App\Models\Country;
 use App\Models\Matter;
+use App\Models\Staff;
+use App\Support\BranchOffice;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -207,6 +209,13 @@ class ClientImportService
             $client->is_archived = 0;
             // Note: archived_by is not set during import - imported clients are not archived
             // archived_by will be null for imported clients
+
+            if (Schema::hasColumn('admins', 'office_id') && ($client->type ?? '') === 'lead') {
+                $importer = Auth::user();
+                $client->office_id = BranchOffice::defaultOfficeIdForStaff(
+                    $importer instanceof Staff ? $importer : null
+                );
+            }
 
             $client->save();
             $newClientId = $client->id;

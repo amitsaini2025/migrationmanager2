@@ -79,7 +79,7 @@
                                             ? \App\Support\BranchOffice::defaultOfficeIdForLead($fetchedData, Auth::user())
                                             : Auth::user()->office_id;
                                     @endphp
-                                    @foreach(\App\Models\Branch::orderBy('office_name')->get() as $office)
+                                    @foreach(\App\Support\BranchOffice::workingOffices() as $office)
                                         <option value="{{$office->id}}" 
                                             {{ (string) $convertOfficeId === (string) $office->id ? 'selected' : '' }}>
                                             {{$office->office_name}}

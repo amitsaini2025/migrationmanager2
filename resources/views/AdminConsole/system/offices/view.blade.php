@@ -79,7 +79,12 @@
 										</tr>
 										<tr>
 											<td><b>Principal MARA agent:</b></td>
-											<td>{{ $fetchedData->principal ? trim($fetchedData->principal->first_name.' '.$fetchedData->principal->last_name) : 'Not set' }}</td>
+											<td>
+												{{ $fetchedData->principal ? trim($fetchedData->principal->first_name.' '.$fetchedData->principal->last_name) : 'Not set' }}
+												@if($fetchedData->principal && \App\Support\BranchOffice::principalNeedsReplacement((int) $fetchedData->principal_staff_id, (int) $fetchedData->id))
+													<br><small class="text-warning">Needs replacement</small>
+												@endif
+											</td>
 										</tr>
 									</table>
 								</div>

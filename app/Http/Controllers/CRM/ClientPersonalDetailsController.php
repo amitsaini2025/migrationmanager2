@@ -34,6 +34,7 @@ use App\Services\ClientEditService;
 use App\Services\EnglishProficiencyService;
 use App\Services\LeadFollowUpNoteService;
 use App\Services\PointsService;
+use App\Support\BranchOffice;
 use App\Support\LeadSources;
 use App\Support\LmtMatterWriter;
 use App\Support\StaffClientVisibility;
@@ -2564,7 +2565,7 @@ class ClientPersonalDetailsController extends Controller
                     'lead_status' => 'sometimes|in:new,follow_up,not_qualified,hostile',
                     'followup_date' => 'nullable|date',
                     'assigned_staff_id' => 'nullable|exists:staff,id',
-                    'office_id' => 'required|exists:branches,id',
+                    'office_id' => BranchOffice::workingOfficeRule(),
                 ]);
 
                 if ($request->has('lead_status')) {

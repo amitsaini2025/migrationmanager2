@@ -114,9 +114,16 @@ class BranchesController extends Controller
             $id = $this->decodeString($id);
             if (Branch::where('id', '=', $id)->exists()) {
                 $fetchedData = Branch::find($id);
-                $principalCandidates = BranchOffice::principalCandidates((int) $id);
+                $principalCandidates = BranchOffice::principalCandidates(
+                    (int) $id,
+                    $fetchedData->principal_staff_id ? (int) $fetchedData->principal_staff_id : null
+                );
+                $principalNeedsReplacement = BranchOffice::principalNeedsReplacement(
+                    $fetchedData->principal_staff_id ? (int) $fetchedData->principal_staff_id : null,
+                    (int) $id
+                );
 
-                return view('AdminConsole.system.offices.edit', compact(['fetchedData', 'principalCandidates']));
+                return view('AdminConsole.system.offices.edit', compact(['fetchedData', 'principalCandidates', 'principalNeedsReplacement']));
             } else {
                 return redirect()->route('adminconsole.system.offices.index')->with('error', 'Branch Not Exist');
             }
@@ -157,7 +164,9 @@ class BranchesController extends Controller
         $obj->mobile = @$requestData['mobile'];
         $obj->contact_person = @$requestData['contact_person'];
         $principalStaffId = $request->filled('principal_staff_id') ? (int) $request->input('principal_staff_id') : null;
-        if (! BranchOffice::isValidPrincipal($principalStaffId, (int) $obj->id)) {
+        $currentPrincipalId = $obj->principal_staff_id ? (int) $obj->principal_staff_id : null;
+        $keepingCurrentPrincipal = $principalStaffId !== null && $principalStaffId === $currentPrincipalId;
+        if (! $keepingCurrentPrincipal && ! BranchOffice::isValidPrincipal($principalStaffId, (int) $obj->id)) {
             return redirect()->back()->withInput()->with('error', 'Principal MARA agent must be an active MARA agent in this branch.');
         }
         $obj->principal_staff_id = $principalStaffId;

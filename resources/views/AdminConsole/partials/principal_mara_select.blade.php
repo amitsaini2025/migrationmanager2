@@ -15,6 +15,9 @@
     @if($principalCandidates->isEmpty())
         <small class="form-text text-muted">Active MARA agents in this branch will appear here after they are assigned to the branch.</small>
     @endif
+    @if(!empty($principalNeedsReplacement))
+        <small class="form-text text-warning">The current principal is no longer an active MARA agent in this branch. Choose a replacement when you are ready. Saving other branch details will keep the current principal.</small>
+    @endif
     @if ($errors->has('principal_staff_id'))
         <span class="custom-error" role="alert">
             <strong>{{ $errors->first('principal_staff_id') }}</strong>

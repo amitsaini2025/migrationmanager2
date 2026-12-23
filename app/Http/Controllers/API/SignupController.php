@@ -8,12 +8,14 @@ use App\Models\ClientContact;
 use App\Models\ClientEmail;
 use App\Models\Staff;
 use App\Services\ClientReferenceService;
+use App\Support\BranchOffice;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 class SignupController extends BaseController
@@ -72,13 +74,13 @@ class SignupController extends BaseController
         // Parse DOB (dd/mm/yyyy or similar) and calculate age from it
         $dob = null;
         $age = null;
-        if (!empty($data['dob'])) {
+        if (! empty($data['dob'])) {
             $parts = preg_split('/[\/\-]/', trim($data['dob']), 3);
             if (count($parts) === 3) {
                 $dob = sprintf('%04d-%02d-%02d', (int) $parts[2], (int) $parts[1], (int) $parts[0]);
                 try {
                     $dobDate = Carbon::parse($dob);
-                    if (!$dobDate->isFuture()) {
+                    if (! $dobDate->isFuture()) {
                         $age = $dobDate->diff(Carbon::now())->format('%y years %m months');
                     }
                 } catch (\Exception $e) {
@@ -126,6 +128,10 @@ class SignupController extends BaseController
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
+
+            if (Schema::hasColumn('admins', 'office_id')) {
+                $adminData['office_id'] = BranchOffice::melbourneId();
+            }
 
             $adminId = DB::table('admins')->insertGetId($adminData);
 
@@ -177,10 +183,11 @@ class SignupController extends BaseController
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Signup API error: ' . $e->getMessage(), [
+            Log::error('Signup API error: '.$e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
                 'request' => $request->only(['first_name', 'last_name', 'email']),
             ]);
+
             return $this->sendError('An error occurred while creating your account. Please try again.', [], 500);
         }
     }
@@ -223,31 +230,33 @@ class SignupController extends BaseController
         $digits = preg_replace('/\D/', '', $phone);
         if ($countryCode && preg_match('/\+?(\d+)/', $countryCode, $m)) {
             $code = $m[1];
-            $local = preg_replace('/^' . preg_quote($code, '/') . '/', '', $digits);
+            $local = preg_replace('/^'.preg_quote($code, '/').'/', '', $digits);
             if ($local !== $digits) {
-                return '+' . $code . $local;
+                return '+'.$code.$local;
             }
-            return '+' . $code . $digits;
+
+            return '+'.$code.$digits;
         }
         if (str_starts_with($phone, '+')) {
-            return '+' . $digits;
+            return '+'.$digits;
         }
         if (strlen($digits) === 9 && str_starts_with($digits, '4')) {
-            return '+61' . $digits;
+            return '+61'.$digits;
         }
         if (strlen($digits) === 10 && str_starts_with($digits, '0')) {
-            return '+61' . substr($digits, 1);
+            return '+61'.substr($digits, 1);
         }
         if (strlen($digits) >= 10 && str_starts_with($digits, '61')) {
-            return '+' . $digits;
+            return '+'.$digits;
         }
-        return '+61' . $digits;
+
+        return '+61'.$digits;
     }
 
     private function extractCountryCodeForSignup(?string $phone, ?string $countryCode = null): ?string
     {
         if ($countryCode && preg_match('/\+?(\d{1,4})/', trim($countryCode), $m)) {
-            return '+' . $m[1];
+            return '+'.$m[1];
         }
         if (empty($phone)) {
             return null;
@@ -259,6 +268,7 @@ class SignupController extends BaseController
         if (strlen($digits) === 9 && $digits[0] === '4') {
             return '+61';
         }
+
         return '+61';
     }
 }

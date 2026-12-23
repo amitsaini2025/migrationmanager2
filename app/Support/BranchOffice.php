@@ -8,6 +8,7 @@ use App\Models\ClientMatter;
 use App\Models\Staff;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class BranchOffice
 {
@@ -16,11 +17,56 @@ class BranchOffice
      */
     public static function dropdownOffices(): Collection
     {
+        return self::workingOffices();
+    }
+
+    /**
+     * Working branches are every office except India and Remote.
+     *
+     * @return Collection<int, Branch>
+     */
+    public static function workingOffices(): Collection
+    {
         if (! Schema::hasTable('branches')) {
             return collect();
         }
 
-        return Branch::query()->orderBy('office_name')->get();
+        return Branch::query()
+            ->orderBy('office_name')
+            ->get()
+            ->filter(fn (Branch $branch) => self::isWorkingOfficeName((string) $branch->office_name))
+            ->values();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function workingOfficeIds(): array
+    {
+        return self::workingOffices()->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function officeNameMap(): array
+    {
+        if (! Schema::hasTable('branches')) {
+            return [];
+        }
+
+        return Branch::query()
+            ->pluck('office_name', 'id')
+            ->map(fn ($name) => (string) $name)
+            ->all();
+    }
+
+    /**
+     * @return list<int|string>
+     */
+    public static function workingOfficeRule(): array
+    {
+        return ['required', 'integer', Rule::in(self::workingOfficeIds())];
     }
 
     public static function melbourneId(): ?int
@@ -37,10 +83,34 @@ class BranchOffice
         return $id ? (int) $id : null;
     }
 
+    public static function adelaideId(): ?int
+    {
+        if (! Schema::hasTable('branches')) {
+            return null;
+        }
+
+        $id = Branch::query()
+            ->whereRaw('UPPER(office_name) = ?', ['ADELAIDE'])
+            ->orderBy('id')
+            ->value('id');
+
+        return $id ? (int) $id : null;
+    }
+
+    public static function officeIdFromAppointmentLocation(mixed $location): ?int
+    {
+        $normalized = strtolower(trim((string) $location));
+        if ($normalized === 'adelaide') {
+            return self::adelaideId() ?? self::melbourneId();
+        }
+
+        return self::melbourneId();
+    }
+
     public static function defaultOfficeIdForStaff(?Staff $staff): ?int
     {
         $staffOfficeId = (int) ($staff?->office_id ?? 0);
-        if ($staffOfficeId > 0 && Branch::query()->whereKey($staffOfficeId)->exists()) {
+        if (self::isWorkingOfficeId($staffOfficeId)) {
             return $staffOfficeId;
         }
 
@@ -50,22 +120,42 @@ class BranchOffice
     public static function defaultOfficeIdForLead(?Admin $lead, ?Staff $staff): ?int
     {
         $leadOfficeId = (int) ($lead?->office_id ?? 0);
-        if ($leadOfficeId > 0 && Branch::query()->whereKey($leadOfficeId)->exists()) {
+        if (self::isWorkingOfficeId($leadOfficeId)) {
             return $leadOfficeId;
         }
 
         return self::defaultOfficeIdForStaff($staff);
     }
 
-    public static function officeName(?int $officeId): string
+    public static function officeName(?int $officeId, ?array $officeNames = null): string
     {
         if ($officeId === null || $officeId <= 0) {
             return 'No office';
         }
 
-        $name = Branch::query()->whereKey($officeId)->value('office_name');
+        $names = $officeNames ?? self::officeNameMap();
+        $name = $names[$officeId] ?? null;
 
         return $name !== null && $name !== '' ? (string) $name : 'Office '.$officeId;
+    }
+
+    public static function isWorkingOfficeId(?int $officeId): bool
+    {
+        if ($officeId === null || $officeId <= 0 || ! Schema::hasTable('branches')) {
+            return false;
+        }
+
+        $name = Branch::query()->whereKey($officeId)->value('office_name');
+        if ($name === null) {
+            return false;
+        }
+
+        return self::isWorkingOfficeName((string) $name);
+    }
+
+    public static function isWorkingOfficeName(string $officeName): bool
+    {
+        return ! in_array(strtoupper(trim($officeName)), ['INDIA', 'REMOTE'], true);
     }
 
     public static function isIncompleteMatterOffice(?int $officeId): bool
@@ -78,31 +168,29 @@ class BranchOffice
             return true;
         }
 
-        $branch = Branch::query()->find($officeId);
-        if (! $branch) {
-            return true;
-        }
+        return ! self::isWorkingOfficeId($officeId);
+    }
 
-        $name = strtoupper(trim((string) $branch->office_name));
-
-        return in_array($name, ['INDIA', 'REMOTE'], true);
+    public static function isIncompleteLeadOffice(?int $officeId): bool
+    {
+        return ! self::isWorkingOfficeId($officeId);
     }
 
     /**
-     * First matter on conversion takes the lead branch when the lead has one.
+     * Conversion uses the office chosen on the form, then the lead branch, then the staff default.
      */
     public static function officeIdForConvertedLeadMatter(?Admin $record, mixed $formOfficeId, ?Staff $staff): ?int
     {
+        if ($formOfficeId !== null && $formOfficeId !== '') {
+            return (int) $formOfficeId;
+        }
+
         if ($record) {
             $leadOfficeId = (int) ($record->office_id ?? 0);
             $existingMatterCount = ClientMatter::query()->where('client_id', $record->id)->count();
-            if ($existingMatterCount === 0 && $leadOfficeId > 0) {
+            if ($existingMatterCount === 0 && self::isWorkingOfficeId($leadOfficeId)) {
                 return $leadOfficeId;
             }
-        }
-
-        if ($formOfficeId !== null && $formOfficeId !== '') {
-            return (int) $formOfficeId;
         }
 
         return self::defaultOfficeIdForStaff($staff);
@@ -111,19 +199,28 @@ class BranchOffice
     /**
      * @return Collection<int, Staff>
      */
-    public static function principalCandidates(?int $branchId): Collection
+    public static function principalCandidates(?int $branchId, ?int $currentPrincipalId = null): Collection
     {
         if ($branchId === null || $branchId <= 0 || ! Schema::hasTable('staff')) {
             return collect();
         }
 
-        return Staff::query()
+        $candidates = Staff::query()
             ->where('status', 1)
             ->where('is_migration_agent', 1)
             ->where('office_id', $branchId)
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->get(['id', 'first_name', 'last_name', 'email']);
+
+        if ($currentPrincipalId && ! $candidates->contains('id', $currentPrincipalId)) {
+            $current = Staff::query()->find($currentPrincipalId, ['id', 'first_name', 'last_name', 'email']);
+            if ($current) {
+                $candidates->prepend($current);
+            }
+        }
+
+        return $candidates->values();
     }
 
     public static function isValidPrincipal(?int $staffId, ?int $branchId): bool
@@ -144,6 +241,15 @@ class BranchOffice
             ->exists();
     }
 
+    public static function principalNeedsReplacement(?int $staffId, ?int $branchId): bool
+    {
+        if ($staffId === null || $staffId <= 0) {
+            return false;
+        }
+
+        return ! self::isValidPrincipal($staffId, $branchId);
+    }
+
     public static function staffDisplayName(?Staff $staff): string
     {
         if (! $staff) {
@@ -151,5 +257,21 @@ class BranchOffice
         }
 
         return trim($staff->first_name.' '.$staff->last_name);
+    }
+
+    public static function assignLeadOfficeIfMissing(Admin $lead, ?int $officeId = null): void
+    {
+        if (! Schema::hasColumn('admins', 'office_id')) {
+            return;
+        }
+
+        if ((int) ($lead->office_id ?? 0) > 0) {
+            return;
+        }
+
+        $lead->office_id = $officeId && self::isWorkingOfficeId($officeId)
+            ? $officeId
+            : self::melbourneId();
+        $lead->save();
     }
 }

@@ -12,6 +12,12 @@ class MonthlyBranchEarningsReport
 {
     public const TIMEZONE = 'Australia/Melbourne';
 
+    /** @var array<int, string>|null */
+    private ?array $officeNames = null;
+
+    /** @var list<int>|null */
+    private ?array $branchIds = null;
+
     /**
      * @return array{start: Carbon, end: Carbon, label: string, month: string}
      */
@@ -35,19 +41,32 @@ class MonthlyBranchEarningsReport
     }
 
     /**
-     * @return array{period: array<string, mixed>, rows: Collection<int, array<string, mixed>>}
+     * @return array{period: array<string, mixed>, rows: Collection<int, array<string, mixed>>, dates_to_correct: Collection<int, array<string, mixed>>}
      */
     public function summary(?string $month): array
     {
         $period = $this->resolvePeriod($month);
         $buckets = $this->emptyBuckets();
+        $datesToCorrect = collect();
+        $linesByReceipt = $this->invoiceLinesByReceiptId();
 
-        foreach ($this->receiptsInPeriod($period['start'], $period['end']) as $receipt) {
+        foreach ($this->receipts() as $receipt) {
+            $parsed = $this->parseReceiptDate($receipt);
+            if ($parsed['status'] !== 'ok') {
+                $datesToCorrect->push($this->dateCorrectionRow($receipt, $parsed['raw']));
+
+                continue;
+            }
+
+            if (! $parsed['date']->betweenIncluded($period['start']->copy()->startOfDay(), $period['end']->copy()->endOfDay())) {
+                continue;
+            }
+
             $key = $this->bucketKey($receipt->office_id ?? null);
             if (! isset($buckets[$key])) {
-                $buckets[$key] = $this->emptyBucket($key, BranchOffice::officeName($key === 'none' ? null : (int) $key));
+                $buckets[$key] = $this->emptyBucket($key, BranchOffice::officeName($key === 'none' ? null : (int) $key, $this->officeNames()));
             }
-            $this->addReceiptToBucket($buckets[$key], $receipt);
+            $this->addReceiptToBucket($buckets[$key], $receipt, $linesByReceipt);
         }
 
         $rows = collect($buckets)->values()->map(function (array $bucket) {
@@ -57,6 +76,7 @@ class MonthlyBranchEarningsReport
         return [
             'period' => $period,
             'rows' => $rows,
+            'dates_to_correct' => $datesToCorrect->values(),
         ];
     }
 
@@ -67,8 +87,16 @@ class MonthlyBranchEarningsReport
     {
         $period = $this->resolvePeriod($month);
         $lines = collect();
+        $linesByReceipt = $this->invoiceLinesByReceiptId();
 
-        foreach ($this->receiptsInPeriod($period['start'], $period['end']) as $receipt) {
+        foreach ($this->receipts() as $receipt) {
+            $parsed = $this->parseReceiptDate($receipt);
+            if ($parsed['status'] !== 'ok') {
+                continue;
+            }
+            if (! $parsed['date']->betweenIncluded($period['start']->copy()->startOfDay(), $period['end']->copy()->endOfDay())) {
+                continue;
+            }
             if ($this->bucketKey($receipt->office_id ?? null) !== $branchKey) {
                 continue;
             }
@@ -81,13 +109,13 @@ class MonthlyBranchEarningsReport
                 'client' => trim(($receipt->first_name ?? '').' '.($receipt->last_name ?? '')),
                 'matter' => (string) ($receipt->client_unique_matter_no ?? ''),
                 'amount' => $this->lineAmount($receipt),
-                'gst' => $this->lineGst($receipt),
+                'gst' => $this->lineGst($receipt, $linesByReceipt),
             ]);
         }
 
         $branchName = $branchKey === 'none'
             ? 'No office'
-            : BranchOffice::officeName((int) $branchKey);
+            : BranchOffice::officeName((int) $branchKey, $this->officeNames());
 
         return [
             'period' => $period,
@@ -125,6 +153,7 @@ class MonthlyBranchEarningsReport
             'name' => $name,
             'invoiced' => 0.0,
             'fees_collected' => 0.0,
+            'office_receipts' => 0.0,
             'refunds' => 0.0,
             'deposits' => 0.0,
             'disbursements' => 0.0,
@@ -135,13 +164,36 @@ class MonthlyBranchEarningsReport
     /**
      * @return Collection<int, object>
      */
-    private function receiptsInPeriod(Carbon $start, Carbon $end): Collection
+    private function receipts(): Collection
     {
         if (! Schema::hasTable('account_client_receipts')) {
             return collect();
         }
 
-        $rows = DB::table('account_client_receipts as r')
+        $columns = [
+            'r.id',
+            'r.receipt_id',
+            'r.receipt_type',
+            'r.client_fund_ledger_type',
+            'r.trans_date',
+            'r.trans_no',
+            'r.invoice_no',
+            'r.deposit_amount',
+            'r.withdraw_amount',
+            'r.gst_included',
+            'r.created_at',
+            'r.client_id',
+            'm.office_id',
+            'm.client_unique_matter_no',
+            'a.first_name',
+            'a.last_name',
+        ];
+
+        if (Schema::hasColumn('account_client_receipts', 'save_type')) {
+            $columns[] = 'r.save_type';
+        }
+
+        return DB::table('account_client_receipts as r')
             ->leftJoin('client_matters as m', 'm.id', '=', 'r.client_matter_id')
             ->leftJoin('admins as a', 'a.id', '=', 'r.client_id')
             ->where(function ($query) {
@@ -150,54 +202,57 @@ class MonthlyBranchEarningsReport
             ->where(function ($query) {
                 $query->whereNull('r.void_fee_transfer')->orWhere('r.void_fee_transfer', 0);
             })
-            ->get([
-                'r.id',
-                'r.receipt_type',
-                'r.client_fund_ledger_type',
-                'r.trans_date',
-                'r.trans_no',
-                'r.invoice_no',
-                'r.deposit_amount',
-                'r.withdraw_amount',
-                'r.gst_included',
-                'r.created_at',
-                'r.client_id',
-                'm.office_id',
-                'm.client_unique_matter_no',
-                'a.first_name',
-                'a.last_name',
-            ]);
+            ->get($columns)
+            ->filter(function ($receipt) {
+                $type = (int) ($receipt->receipt_type ?? 0);
+                $saveType = strtolower(trim((string) ($receipt->save_type ?? '')));
 
-        return $rows->filter(function ($receipt) use ($start, $end) {
-            $date = $this->parseReceiptDate($receipt);
-            if ($date === null) {
-                return false;
-            }
-
-            return $date->betweenIncluded($start->copy()->startOfDay(), $end->copy()->endOfDay());
-        })->values();
+                return ! (($type === 2 || $type === 3) && $saveType === 'draft');
+            })
+            ->values();
     }
 
-    private function parseReceiptDate(object $receipt): ?Carbon
+    /**
+     * @return array{status: string, date: ?Carbon, raw: string}
+     */
+    private function parseReceiptDate(object $receipt): array
     {
         $raw = trim((string) ($receipt->trans_date ?? ''));
-        if ($raw !== '') {
+        if ($raw === '') {
+            return ['status' => 'bad', 'date' => null, 'raw' => ''];
+        }
+
+        foreach (['d/m/Y', 'd/m/y'] as $format) {
             try {
-                return Carbon::createFromFormat('d/m/Y', $raw, self::TIMEZONE)->startOfDay();
-            } catch (\Throwable) {
-                try {
-                    return Carbon::parse($raw, self::TIMEZONE)->startOfDay();
-                } catch (\Throwable) {
-                    // Fall through to created_at.
+                $date = Carbon::createFromFormat('!'.$format, $raw, self::TIMEZONE);
+                if ($date !== false && $date->format($format) === $raw) {
+                    return ['status' => 'ok', 'date' => $date->startOfDay(), 'raw' => $raw];
                 }
+            } catch (\Throwable) {
+                // Try the next accepted format.
             }
         }
 
-        if (! empty($receipt->created_at)) {
-            return Carbon::parse($receipt->created_at, self::TIMEZONE);
-        }
+        return ['status' => 'bad', 'date' => null, 'raw' => $raw];
+    }
 
-        return null;
+    /**
+     * @return array<string, mixed>
+     */
+    private function dateCorrectionRow(object $receipt, string $raw): array
+    {
+        return [
+            'id' => (int) $receipt->id,
+            'date' => $raw !== '' ? $raw : 'Missing',
+            'type' => $this->lineType($receipt),
+            'reference' => (string) ($receipt->invoice_no ?: $receipt->trans_no ?: $receipt->id),
+            'client' => trim(($receipt->first_name ?? '').' '.($receipt->last_name ?? '')),
+            'matter' => (string) ($receipt->client_unique_matter_no ?? ''),
+            'branch' => BranchOffice::officeName(
+                isset($receipt->office_id) ? (int) $receipt->office_id : null,
+                $this->officeNames()
+            ),
+        ];
     }
 
     private function bucketKey(mixed $officeId): string
@@ -207,7 +262,7 @@ class MonthlyBranchEarningsReport
             return 'none';
         }
 
-        if (Schema::hasTable('branches') && ! Branch::query()->whereKey($id)->exists()) {
+        if (! in_array($id, $this->branchIds(), true)) {
             return 'none';
         }
 
@@ -216,8 +271,9 @@ class MonthlyBranchEarningsReport
 
     /**
      * @param  array<string, mixed>  $bucket
+     * @param  array<int, Collection<int, object>>  $linesByReceipt
      */
-    private function addReceiptToBucket(array &$bucket, object $receipt): void
+    private function addReceiptToBucket(array &$bucket, object $receipt, array $linesByReceipt): void
     {
         $type = (int) ($receipt->receipt_type ?? 0);
         $ledger = (string) ($receipt->client_fund_ledger_type ?? '');
@@ -225,7 +281,13 @@ class MonthlyBranchEarningsReport
         if ($type === 3) {
             $amount = (float) ($receipt->withdraw_amount ?? 0);
             $bucket['invoiced'] += $amount;
-            $bucket['gst'] += $this->gstFromAmount($amount, $receipt->gst_included ?? null);
+            $bucket['gst'] += $this->invoiceGst($receipt, $linesByReceipt);
+
+            return;
+        }
+
+        if ($type === 2) {
+            $bucket['office_receipts'] += (float) ($receipt->deposit_amount ?? 0);
 
             return;
         }
@@ -255,6 +317,30 @@ class MonthlyBranchEarningsReport
         }
     }
 
+    /**
+     * @param  array<int, Collection<int, object>>  $linesByReceipt
+     */
+    private function invoiceGst(object $receipt, array $linesByReceipt): float
+    {
+        $receiptId = (int) ($receipt->receipt_id ?? 0);
+        $lines = $receiptId > 0 ? ($linesByReceipt[$receiptId] ?? collect()) : collect();
+
+        if ($lines->isEmpty()) {
+            return $this->gstFromAmount((float) ($receipt->withdraw_amount ?? 0), $receipt->gst_included ?? null);
+        }
+
+        $gst = 0.0;
+        foreach ($lines as $line) {
+            $amount = (float) ($line->withdraw_amount ?? 0);
+            if (strcasecmp((string) ($line->payment_type ?? ''), 'Discount') === 0) {
+                $amount = -$amount;
+            }
+            $gst += $this->gstFromAmount($amount, $line->gst_included ?? null);
+        }
+
+        return round($gst, 2);
+    }
+
     private function gstFromAmount(float $amount, mixed $gstIncluded): float
     {
         if (strcasecmp((string) $gstIncluded, 'Yes') !== 0) {
@@ -265,12 +351,28 @@ class MonthlyBranchEarningsReport
     }
 
     /**
+     * @return array<int, Collection<int, object>>
+     */
+    private function invoiceLinesByReceiptId(): array
+    {
+        if (! Schema::hasTable('account_all_invoice_receipts')) {
+            return [];
+        }
+
+        return DB::table('account_all_invoice_receipts')
+            ->where('receipt_type', 3)
+            ->get(['receipt_id', 'withdraw_amount', 'gst_included', 'payment_type'])
+            ->groupBy(fn ($line) => (int) $line->receipt_id)
+            ->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $bucket
      * @return array<string, mixed>
      */
     private function formatBucket(array $bucket): array
     {
-        foreach (['invoiced', 'fees_collected', 'refunds', 'deposits', 'disbursements', 'gst'] as $field) {
+        foreach (['invoiced', 'fees_collected', 'office_receipts', 'refunds', 'deposits', 'disbursements', 'gst'] as $field) {
             $bucket[$field] = round((float) $bucket[$field], 2);
         }
 
@@ -279,8 +381,12 @@ class MonthlyBranchEarningsReport
 
     private function lineType(object $receipt): string
     {
-        if ((int) $receipt->receipt_type === 3) {
+        $type = (int) $receipt->receipt_type;
+        if ($type === 3) {
             return 'Invoice';
+        }
+        if ($type === 2) {
+            return 'Office receipt';
         }
 
         $ledger = trim((string) ($receipt->client_fund_ledger_type ?? ''));
@@ -290,8 +396,12 @@ class MonthlyBranchEarningsReport
 
     private function lineAmount(object $receipt): float
     {
-        if ((int) $receipt->receipt_type === 3) {
+        $type = (int) $receipt->receipt_type;
+        if ($type === 3) {
             return round((float) ($receipt->withdraw_amount ?? 0), 2);
+        }
+        if ($type === 2) {
+            return round((float) ($receipt->deposit_amount ?? 0), 2);
         }
 
         $ledger = (string) ($receipt->client_fund_ledger_type ?? '');
@@ -302,14 +412,44 @@ class MonthlyBranchEarningsReport
         return round((float) ($receipt->withdraw_amount ?? 0), 2);
     }
 
-    private function lineGst(object $receipt): float
+    /**
+     * @param  array<int, Collection<int, object>>  $linesByReceipt
+     */
+    private function lineGst(object $receipt, array $linesByReceipt): float
     {
         $type = (int) ($receipt->receipt_type ?? 0);
         $ledger = (string) ($receipt->client_fund_ledger_type ?? '');
-        if ($type === 3 || ($type === 1 && $ledger === 'Disbursement')) {
+        if ($type === 3) {
+            return $this->invoiceGst($receipt, $linesByReceipt);
+        }
+        if ($type === 1 && $ledger === 'Disbursement') {
             return $this->gstFromAmount($this->lineAmount($receipt), $receipt->gst_included ?? null);
         }
 
         return 0.0;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function officeNames(): array
+    {
+        return $this->officeNames ??= BranchOffice::officeNameMap();
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function branchIds(): array
+    {
+        if ($this->branchIds !== null) {
+            return $this->branchIds;
+        }
+
+        if (! Schema::hasTable('branches')) {
+            return $this->branchIds = [];
+        }
+
+        return $this->branchIds = Branch::query()->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 }

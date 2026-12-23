@@ -613,7 +613,7 @@
                                             Auth::user()
                                         );
                                     @endphp
-                                    @foreach(\App\Models\Branch::orderBy('office_name')->get() as $office)
+                                    @foreach(\App\Support\BranchOffice::workingOffices() as $office)
                                         <option value="{{$office->id}}" 
                                             {{ (string) $leadConvertOfficeId === (string) $office->id ? 'selected' : '' }}>
                                             {{$office->office_name}}

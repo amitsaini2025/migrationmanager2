@@ -4,7 +4,6 @@ namespace App\Traits;
 
 use App\Models\ActivitiesLog;
 use App\Models\Admin;
-use App\Models\Branch;
 use App\Models\CheckinLog;
 use App\Models\ClientAddress;
 use App\Models\ClientContact;
@@ -51,6 +50,7 @@ use App\Support\ClientDetailChecklistsTab;
 use App\Support\ClientDetailTabs;
 use App\Support\ClientMatterSidebarStatus;
 use App\Support\ComposeEmailPayload;
+use App\Support\MatterOfficeAssignment;
 use App\Support\NoteDescriptionHtml;
 use App\Support\StaffClientVisibility;
 use App\Support\WorkflowAssignment;
@@ -2631,29 +2631,11 @@ trait ClientCrmFollowups
             ]);
 
             $matter = ClientMatter::findOrFail($request->matter_id);
-            $oldOffice = $matter->office ? $matter->office->office_name : 'None';
-            $newOffice = Branch::findOrFail($request->office_id);
-
-            // Update matter
-            $matter->office_id = $request->office_id;
-            $matter->save();
-
-            // Log activity
-            $activitySubject = $oldOffice === 'None'
-                ? "assigned matter to {$newOffice->office_name} office"
-                : "changed matter office from {$oldOffice} to {$newOffice->office_name}";
-
-            if (! empty($request->notes)) {
-                $activitySubject .= " - Notes: {$request->notes}";
-            }
-
-            $activityLog = new ActivitiesLog;
-            $activityLog->client_id = $matter->client_id;
-            $activityLog->created_by = Auth::id();
-            $activityLog->subject = $activitySubject;
-            $activityLog->task_status = 0;
-            $activityLog->pin = 0;
-            $activityLog->save();
+            $newOffice = app(MatterOfficeAssignment::class)->assign(
+                $matter,
+                (int) $request->office_id,
+                $request->notes
+            );
 
             return response()->json([
                 'success' => true,

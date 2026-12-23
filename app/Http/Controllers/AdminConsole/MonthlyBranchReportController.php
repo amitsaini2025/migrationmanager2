@@ -21,6 +21,7 @@ class MonthlyBranchReportController extends Controller
         return view('AdminConsole.system.monthly_report.index', [
             'period' => $summary['period'],
             'rows' => $summary['rows'],
+            'datesToCorrect' => $summary['dates_to_correct'],
         ]);
     }
 

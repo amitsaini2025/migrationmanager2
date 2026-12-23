@@ -17,6 +17,7 @@ use App\Services\Payment\StripePaymentService;
 use App\Support\AppointmentActivityDescription;
 use App\Support\BansalSchedulingServiceType;
 use App\Support\BookingAppointmentStatus;
+use App\Support\BranchOffice;
 use Carbon\Carbon;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
@@ -1309,6 +1310,8 @@ class ClientPortalAppointmentController extends BaseController
             $admin->created_at = now();
             $admin->updated_at = now();
             $admin->save();
+
+            BranchOffice::assignLeadOfficeIfMissing($admin);
 
             $systemUserId = config('app.system_user_id', 1);
 

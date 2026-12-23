@@ -22,6 +22,8 @@ class LeadBranchOfficeTest extends TestCase
         DB::table('branches')->insert([
             ['id' => 6, 'office_name' => 'MELBOURNE'],
             ['id' => 7, 'office_name' => 'ADELAIDE'],
+            ['id' => 8, 'office_name' => 'INDIA'],
+            ['id' => 9, 'office_name' => 'REMOTE'],
         ]);
     }
 
@@ -35,19 +37,45 @@ class LeadBranchOfficeTest extends TestCase
     }
 
     #[Test]
-    public function first_converted_matter_takes_the_lead_branch(): void
+    public function india_or_remote_staff_default_new_leads_to_melbourne(): void
+    {
+        $staff = new Staff;
+        $staff->office_id = 8;
+
+        $this->assertSame(6, BranchOffice::defaultOfficeIdForStaff($staff));
+        $this->assertEqualsCanonicalizing([6, 7], BranchOffice::workingOfficeIds());
+    }
+
+    #[Test]
+    public function conversion_uses_the_office_chosen_on_the_form(): void
     {
         DB::table('admins')->insert([
             'id' => 1,
             'type' => 'client',
-            'office_id' => 7,
+            'office_id' => 6,
         ]);
 
         $record = Admin::query()->find(1);
         $staff = new Staff;
         $staff->office_id = 6;
 
-        $this->assertSame(7, BranchOffice::officeIdForConvertedLeadMatter($record, 6, $staff));
+        $this->assertSame(7, BranchOffice::officeIdForConvertedLeadMatter($record, 7, $staff));
+    }
+
+    #[Test]
+    public function conversion_falls_back_to_the_lead_branch_when_the_form_office_is_empty(): void
+    {
+        DB::table('admins')->insert([
+            'id' => 3,
+            'type' => 'client',
+            'office_id' => 7,
+        ]);
+
+        $record = Admin::query()->find(3);
+        $staff = new Staff;
+        $staff->office_id = 6;
+
+        $this->assertSame(7, BranchOffice::officeIdForConvertedLeadMatter($record, null, $staff));
     }
 
     #[Test]

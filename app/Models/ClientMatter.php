@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\VisaSheetService;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Query\Builder;
@@ -28,6 +29,7 @@ class ClientMatter extends Model
      */
     protected $casts = [
         'deadline' => 'date',
+        'lodgement_date' => 'datetime',
         'lmt_required' => 'boolean',
         'lmt_start_date' => 'date',
         'lmt_end_date' => 'date',
@@ -53,6 +55,7 @@ class ClientMatter extends Model
         'decision_note',
         'matter_status',
         'deadline',
+        'lodgement_date',
         'client_unique_matter_no',
         'sel_matter_id',
         'updated_at_type',
@@ -247,7 +250,7 @@ class ClientMatter extends Model
     /**
      * Scope to filter matters by office.
      */
-    public function scopeByOffice($query, $officeId)
+    public function scopeByOffice(EloquentBuilder $query, int|string $officeId): EloquentBuilder
     {
         return $query->where('office_id', $officeId);
     }
@@ -255,7 +258,7 @@ class ClientMatter extends Model
     /**
      * Scope to get active matters only.
      */
-    public function scopeActive($query)
+    public function scopeActive(EloquentBuilder $query): EloquentBuilder
     {
         return $query->where('matter_status', 1);
     }
@@ -263,7 +266,7 @@ class ClientMatter extends Model
     /**
      * Scope to get inactive matters only.
      */
-    public function scopeInactive($query)
+    public function scopeInactive(EloquentBuilder $query): EloquentBuilder
     {
         return $query->where('matter_status', '!=', 1);
     }
@@ -271,7 +274,7 @@ class ClientMatter extends Model
     /**
      * Scope to get matters without office assigned.
      */
-    public function scopeWithoutOffice($query)
+    public function scopeWithoutOffice(EloquentBuilder $query): EloquentBuilder
     {
         return $query->whereNull('office_id');
     }
@@ -279,7 +282,7 @@ class ClientMatter extends Model
     /**
      * Scope to get matters with office assigned.
      */
-    public function scopeWithOffice($query)
+    public function scopeWithOffice(EloquentBuilder $query): EloquentBuilder
     {
         return $query->whereNotNull('office_id');
     }
@@ -288,7 +291,7 @@ class ClientMatter extends Model
      * Match My Day file search: matter no, client unique id, combined
      * client_id-matter_no, client name, or matter title.
      */
-    public function scopeMatchingFileSearch($query, string $q)
+    public function scopeMatchingFileSearch(EloquentBuilder $query, string $q): EloquentBuilder
     {
         $q = trim($q);
         if ($q === '') {

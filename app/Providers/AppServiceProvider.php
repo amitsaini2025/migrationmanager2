@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\ClientMatter;
 use App\Models\Notification;
+use App\Observers\ClientMatterObserver;
 use App\Observers\NotificationObserver;
 use App\Support\NotificationInsertCacheBuster;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -27,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
         Schema::defaultStringLength(191);
         Paginator::useBootstrap();
         Notification::observe(NotificationObserver::class);
+        ClientMatter::observe(ClientMatterObserver::class);
 
         DB::listen(function ($query) {
             NotificationInsertCacheBuster::forgetReceivers($query->sql, $query->bindings);

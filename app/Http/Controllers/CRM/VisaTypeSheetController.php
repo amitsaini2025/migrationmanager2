@@ -17,6 +17,7 @@ use App\Support\WorkflowStageNavigation;
 use App\Traits\ClientAuthorization;
 use App\Traits\LogsClientActivity;
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -68,7 +69,7 @@ class VisaTypeSheetController extends Controller
         if ($request->has('clear_filters')) {
             session()->forget($sessionKey);
 
-            return redirect()->route($config['route'], ['visaType' => $visaType, 'tab' => $tab]);
+            return redirect()->route('clients.sheets.visa-type', ['visaType' => $visaType, 'tab' => $tab]);
         }
 
         $request->merge($this->getFiltersFromSession($request, $sessionKey));
@@ -89,7 +90,7 @@ class VisaTypeSheetController extends Controller
 
         if ($setupRequired) {
             $rows = new LengthAwarePaginator([], 0, $perPage, 1, [
-                'path' => route($config['route'], ['visaType' => $visaType]),
+                'path' => route('clients.sheets.visa-type', ['visaType' => $visaType]),
                 'pageName' => 'page',
             ]);
             $rows->appends(array_merge($request->except('page'), ['tab' => $tab]));
@@ -698,7 +699,7 @@ class VisaTypeSheetController extends Controller
         $page = (int) $request->get('page', 1);
         $slice = $all->slice(($page - 1) * $perPage, $perPage)->values();
         $visaTypeParam = $request->route('visaType');
-        $path = route($config['route'], ['visaType' => $visaTypeParam]);
+        $path = route('clients.sheets.visa-type', ['visaType' => $visaTypeParam]);
 
         return new LengthAwarePaginator($slice, $total, $perPage, $page, ['path' => $path, 'pageName' => 'page']);
     }
@@ -726,6 +727,9 @@ class VisaTypeSheetController extends Controller
         $visaType = $request->route('visaType', '');
         $refType = $config['reference_type'] ?? $visaType;
         $checklistCol = $config['checklist_status_column'];
+        $lodgementDateSql = Schema::hasColumn('client_matters', 'lodgement_date')
+            ? 'cm.lodgement_date,'
+            : 'NULL as lodgement_date,';
 
         // One row per matter (per plan: "one row per TR matter — filtered by active tab").
         // Show ALL matters matching the visa type and tab, not just latest per client.
@@ -745,6 +749,7 @@ class VisaTypeSheetController extends Controller
                 cm.decision_note,
                 cm.matter_status,
                 cm.deadline,
+                {$lodgementDateSql}
                 cm.{$checklistCol} as checklist_status,
                 m.title as matter_title,
                 m.nick_name as matter_nick
@@ -777,6 +782,7 @@ class VisaTypeSheetController extends Controller
                 'latest_matter.matter_title',
                 'latest_matter.matter_nick',
                 'latest_matter.deadline',
+                'latest_matter.lodgement_date',
                 'latest_matter.matter_status',
                 'latest_matter.other_reference',
                 'latest_matter.department_reference',
@@ -813,7 +819,7 @@ class VisaTypeSheetController extends Controller
         return $query;
     }
 
-    protected function applyTabFilter($query, string $tab, array $config): void
+    protected function applyTabFilter(QueryBuilder $query, string $tab, array $config): void
     {
         $ongoingStages = array_map('strtolower', $config['ongoing_stages'] ?? []);
         $lodgedStages = array_map('strtolower', $config['lodged_stages'] ?? []);
@@ -863,7 +869,7 @@ class VisaTypeSheetController extends Controller
      *
      * @param  string  $matterAlias  Table alias for the matter columns (e.g. 'latest_matter' for buildBaseQuery subquery, 'cm' for buildChecklistTabWithLeads client query)
      */
-    protected function applyFilters($query, Request $request, array $config, string $matterAlias = 'latest_matter')
+    protected function applyFilters(QueryBuilder $query, Request $request, array $config, string $matterAlias = 'latest_matter'): QueryBuilder
     {
         $refAlias = $config['reference_alias'] ?? 'ref';
 
@@ -973,7 +979,7 @@ class VisaTypeSheetController extends Controller
         return $query;
     }
 
-    protected function applySorting($query, Request $request, string $tab, array $config)
+    protected function applySorting(QueryBuilder $query, Request $request, string $tab, array $config): QueryBuilder
     {
         $refAlias = $config['reference_alias'] ?? 'ref';
 
@@ -1028,7 +1034,7 @@ class VisaTypeSheetController extends Controller
         return $query;
     }
 
-    protected function applyExplicitSort($query, string $sortField, string $sortDirection, array $config = []): void
+    protected function applyExplicitSort(QueryBuilder $query, string $sortField, string $sortDirection, array $config = []): void
     {
         $nullsLast = $sortDirection === 'asc' ? 'LAST' : 'FIRST';
         $sponsorSort = $this->isSponsorSheet($config) && $this->sponsorTablesReady();
@@ -1076,7 +1082,7 @@ class VisaTypeSheetController extends Controller
         }
     }
 
-    protected function sortChecklistCollection($collection, Request $request, array $config = [])
+    protected function sortChecklistCollection(Collection $collection, Request $request, array $config = []): Collection
     {
         $sortField = $request->get('sort');
         $sortDirection = strtolower($request->get('direction', 'asc')) === 'desc' ? 'desc' : 'asc';
@@ -1352,15 +1358,30 @@ class VisaTypeSheetController extends Controller
     }
 
     /**
-     * Attach the latest Application Lodged date for each matter on the TR and Student Lodged tabs.
+     * Attach the Application Lodged date for each matter on the TR and Student Lodged tabs.
+     * A stored matter date is kept after later stage moves. Rows without a stored date
+     * still fall back to the matching activity log.
      */
     protected function attachLodgementDates(Collection $rows): void
     {
-        if ($rows->isEmpty() || ! Schema::hasTable('activities_logs') || ! Schema::hasTable('client_matters')) {
+        if ($rows->isEmpty()) {
             return;
         }
 
-        $clientIds = $rows->pluck('client_id')->filter()->unique()->values();
+        $rowsNeedingLogDate = $rows->filter(function ($row) {
+            $storedDate = VisaSheetLodgement::displayDate($row->lodgement_date ?? null, null);
+            $row->lodgement_date = $storedDate;
+
+            return $storedDate === null;
+        });
+
+        if ($rowsNeedingLogDate->isEmpty()
+            || ! Schema::hasTable('activities_logs')
+            || ! Schema::hasTable('client_matters')) {
+            return;
+        }
+
+        $clientIds = $rowsNeedingLogDate->pluck('client_id')->filter()->unique()->values();
         if ($clientIds->isEmpty()) {
             return;
         }
@@ -1379,14 +1400,24 @@ class VisaTypeSheetController extends Controller
             ->orderByDesc('id')
             ->get(['client_id', 'subject', 'description', 'created_at']);
 
-        foreach ($rows as $row) {
+        foreach ($rowsNeedingLogDate as $row) {
             $clientId = (int) ($row->client_id ?? 0);
-            $row->lodgement_date = VisaSheetLodgement::latestDateForMatter(
-                $logs,
-                $clientId,
-                (string) ($row->client_unique_matter_no ?? ''),
-                (int) ($matterCounts[$clientId] ?? $matterCounts[(string) $clientId] ?? 0)
+            $row->lodgement_date = VisaSheetLodgement::displayDate(
+                null,
+                VisaSheetLodgement::latestDateForMatter(
+                    $logs,
+                    $clientId,
+                    (string) ($row->client_unique_matter_no ?? ''),
+                    (int) ($matterCounts[$clientId] ?? $matterCounts[(string) $clientId] ?? 0)
+                )
             );
+
+            if ($row->lodgement_date !== null) {
+                VisaSheetLodgement::storeDateIfEmpty(
+                    (int) ($row->matter_internal_id ?? 0),
+                    $row->lodgement_date
+                );
+            }
         }
     }
 
@@ -1492,7 +1523,7 @@ class VisaTypeSheetController extends Controller
         return "{$refAlias}.refused_visa_type";
     }
 
-    protected function calculatePaymentsForMatter($clientId, $matterInternalId): array
+    protected function calculatePaymentsForMatter(int|string|null $clientId, int|string|null $matterInternalId): array
     {
         if (! $clientId || ! $matterInternalId) {
             return ['total' => '0.00', 'pending' => '0.00'];
@@ -2206,7 +2237,7 @@ class VisaTypeSheetController extends Controller
     /**
      * Attach a resolved client email to each checklist row (admins.email or first client_emails row).
      */
-    protected function attachClientEmails($rows): void
+    protected function attachClientEmails(Collection $rows): void
     {
         if ($rows->isEmpty()) {
             return;

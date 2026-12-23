@@ -50,6 +50,7 @@ use App\Support\ClientDetailChecklistsTab;
 use App\Support\ClientDetailTabs;
 use App\Support\ClientMatterSidebarStatus;
 use App\Support\ComposeEmailPayload;
+use App\Support\MatterListFilter;
 use App\Support\MatterOfficeAssignment;
 use App\Support\NoteDescriptionHtml;
 use App\Support\StaffClientVisibility;
@@ -3570,12 +3571,7 @@ trait ClientCrmFollowups
                 });
             StaffClientVisibility::applyExcludeSuperAdminOnlyLockedClientsOnAdminJoin($query, 'ad');
 
-            if ($request->has('sel_matter_id')) {
-                $sel_matter_id = $request->input('sel_matter_id');
-                if (trim($sel_matter_id) != '') {
-                    $query->where('cm.sel_matter_id', '=', $sel_matter_id);
-                }
-            }
+            MatterListFilter::applyToQuery($query, $request);
 
             if ($request->has('client_id')) {
                 $client_id = $request->input('client_id');
@@ -3701,12 +3697,7 @@ trait ClientCrmFollowups
                 });
             StaffClientVisibility::applyExcludeSuperAdminOnlyLockedClientsOnAdminJoin($query, 'ad');
 
-            if ($request->has('sel_matter_id')) {
-                $sel_matter_id = $request->input('sel_matter_id');
-                if (trim($sel_matter_id) != '') {
-                    $query->where('cm.sel_matter_id', '=', $sel_matter_id);
-                }
-            }
+            MatterListFilter::applyToQuery($query, $request);
 
             if ($request->has('client_id')) {
                 $client_id = $request->input('client_id');

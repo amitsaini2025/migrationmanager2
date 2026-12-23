@@ -68,6 +68,9 @@ class LeadController extends Controller
         $perPage = 20;
         if ($this->staffRoleCanOpenLeadList($module_access)) { // dd('yes');
             $query = $this->buildLeadListQuery($request);
+            if (Schema::hasTable('branches') && Schema::hasColumn($query->getModel()->getTable(), 'office_id')) {
+                $query->with('office');
+            }
             $totalData = (clone $query)->count();
 
             $allowedPerPage = [10, 20, 50, 100, 200];
@@ -185,6 +188,15 @@ class LeadController extends Controller
 
         $query->when($request->filled('lead_stage_filter'), function ($q) use ($request) {
             return $q->where('lead_status', $request->input('lead_stage_filter'));
+        });
+
+        $query->when($request->filled('office_id'), function ($q) use ($request) {
+            $officeId = (int) $request->input('office_id');
+            if ($officeId > 0 && Schema::hasColumn($q->getModel()->getTable(), 'office_id')) {
+                return $q->where('office_id', $officeId);
+            }
+
+            return $q;
         });
 
         if ($request->filled('quick_date_range') || $request->filled('from_date') || $request->filled('to_date')) {

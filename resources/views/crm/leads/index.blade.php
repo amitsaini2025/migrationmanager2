@@ -446,6 +446,7 @@
                             'email' => request('email'),
                             'phone' => request('phone'),
                             'lead_stage_filter' => request('lead_stage_filter'),
+                            'office_id' => request('office_id'),
                             'include_inactive' => request('include_inactive'),
                             'quick_date_range' => request('quick_date_range'),
                             'from_date' => request('from_date'),
@@ -536,6 +537,17 @@
                                         </select>
                                     </div>
                                 </div>
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label for="office_id">Office</label>
+                                        <select name="office_id" id="office_id" class="form-control">
+                                            <option value="">All Offices</option>
+                                            @foreach(\App\Support\BranchOffice::workingOffices() as $office)
+                                                <option value="{{ $office->id }}" {{ (string) request('office_id') === (string) $office->id ? 'selected' : '' }}>{{ $office->office_name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="date-filter-section mt-2">
@@ -599,6 +611,7 @@
                                     <th class="sortable-header">@sortablelink('created_at', 'Contact Date')</th>
                                     <th class="sortable-header">@sortablelink('lead_status', 'Stage')</th>
                                     <th class="sortable-header">@sortablelink('source', 'Source')</th>
+                                    <th>Office</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -682,6 +695,7 @@
                                                 </button>
                                             </div>
                                         </td>
+                                        <td>{{ $list->office?->office_name ?: config('constants.empty') }}</td>
                                         <td>
                                             <div class="action-buttons">
                                                 <a href="{{route('clients.edit', base64_encode(convert_uuencode(@$list->id)))}}" class="btn-edit-icon" title="Edit Lead">
@@ -737,7 +751,7 @@
 
                                 @else
                                     <tr>
-                                        <td colspan="7" style="text-align: center; padding: 20px;">
+                                        <td colspan="8" style="text-align: center; padding: 20px;">
                                             No Record Found
                                         </td>
                                     </tr>
@@ -1340,7 +1354,7 @@ function exportLeadList(filteredTotal) {
                         $(this).remove();
 
                         if ($('.listing-container .tdata tr').length === 0) {
-                            $('.listing-container .tdata').html('<tr><td colspan="7" style="text-align: center; padding: 20px;">No Record Found</td></tr>');
+                            $('.listing-container .tdata').html('<tr><td colspan="8" style="text-align: center; padding: 20px;">No Record Found</td></tr>');
                         }
                     });
 

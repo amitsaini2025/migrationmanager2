@@ -13,6 +13,7 @@
         width: 25%;
     }
     .listing-container .table th:first-child { width: 25%; }
+    .listing-container .filter_panel .ts-wrapper { width: 100%; }
     .listing-container .table td .closed-matter-reopen {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
         border: 1px solid #667eea !important;
@@ -116,8 +117,11 @@
                     </ul>
 
                     @php
+                        $selectedMatterIds = \App\Support\MatterListFilter::matterIds(request('sel_matter_id'));
+                        $selectedOfficeId = \App\Support\MatterListFilter::officeId(request('office_id'));
                         $matterFilters = collect([
-                            'sel_matter_id' => request('sel_matter_id'),
+                            'sel_matter_id' => $selectedMatterIds !== [] ? '1' : null,
+                            'office_id' => $selectedOfficeId,
                             'client_id' => request('client_id'),
                             'name' => request('name'),
                             'sel_migration_agent' => request('sel_migration_agent'),
@@ -146,11 +150,10 @@
                             <div class="row">
                                 <div class="col-md-4">
                                     <div class="form-group">
-                                        <label for="sel_matter_id" class="col-form-label" style="color:#4a5568 !important;">Matter</label>
-                                        <select class="form-control" name="sel_matter_id" id="sel_matter_id">
-                                            <option value="">Select Matter</option>
+                                        <label for="matter_list_matter_ids" class="col-form-label" style="color:#4a5568 !important;">Matter</label>
+                                        <select class="form-control mm-select" name="sel_matter_id[]" id="matter_list_matter_ids" multiple>
                                             @foreach(\App\Models\Matter::orderBy('title', 'asc')->get() as $matter)
-                                                <option value="{{ $matter->id }}" {{ request('sel_matter_id') == $matter->id ? 'selected' : '' }}>{{ $matter->title }}</option>
+                                                <option value="{{ $matter->id }}" {{ in_array((int) $matter->id, $selectedMatterIds, true) ? 'selected' : '' }}>{{ $matter->title }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -198,6 +201,19 @@
                                             <option value="">All</option>
                                             @foreach(($teamMembers ?? collect()) as $member)
                                                 <option value="{{ $member->id }}" {{ request('sel_person_assisting') == $member->id ? 'selected' : '' }}>{{ $member->first_name }} {{ $member->last_name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label for="matter_list_office_id" class="col-form-label" style="color:#4a5568 !important;">Office</label>
+                                        <select class="form-control" name="office_id" id="matter_list_office_id">
+                                            <option value="">All Offices</option>
+                                            @foreach(\App\Support\BranchOffice::workingOffices() as $office)
+                                                <option value="{{ $office->id }}" {{ (int) $selectedOfficeId === (int) $office->id ? 'selected' : '' }}>{{ $office->office_name }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -360,6 +376,14 @@ jQuery(document).ready(function($){
     $('.listing-container .filter_btn').on('click', function(){
         $('.listing-container .filter_panel').toggle();
     });
+    if (typeof $.fn.mmSelect !== 'undefined') {
+        $('#matter_list_matter_ids').mmSelect({
+            placeholder: 'Select Matter',
+            closeOnSelect: false,
+            width: '100%',
+            dropdownParent: 'body'
+        });
+    }
 
     $(document).on('click', '.closed-matter-reopen', function(e){
         e.preventDefault();

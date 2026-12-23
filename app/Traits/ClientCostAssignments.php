@@ -14,12 +14,12 @@ use App\Models\Matter;
 // clientServiceTaken model removed - table client_service_takens does not exist
 
 use App\Models\PersonalDocumentType;
+use App\Models\Staff;
 use App\Support\ArtAppealSubject;
+use App\Support\BranchOffice;
 use App\Support\StaffClientVisibility;
 use App\Support\WorkflowAssignment;
-use App\Support\WorkflowStageChecklistSync;
-use GuzzleHttp\Client;
-use Illuminate\Http\Request; // Import the ClientAddress model
+use App\Support\WorkflowStageChecklistSync; // Import the ClientAddress model
 // Import the ClientAddress model
 // Import the ClientAddress model
 // Import the ClientAddress model
@@ -28,7 +28,9 @@ use Illuminate\Http\Request; // Import the ClientAddress model
 // Import the ClientAddress model
 // Import the ClientAddress model
 // Import the ClientAddress model
-use Illuminate\Support\Facades\Auth; // Import the AppointmentConsultant model
+use GuzzleHttp\Client; // Import the AppointmentConsultant model
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
@@ -795,7 +797,11 @@ trait ClientCostAssignments
             $obj5 = new ClientMatter;
             $obj5->user_id = Auth::user()->id;
             $obj5->client_id = $requestData['client_id'];
-            $obj5->office_id = $requestData['office_id'] ?? optional(Auth::user())->office_id ?? null;
+            $obj5->office_id = BranchOffice::officeIdForConvertedLeadMatter(
+                $clientForMatter,
+                $requestData['office_id'] ?? null,
+                Auth::user() instanceof Staff ? Auth::user() : null
+            );
             $obj5->sel_migration_agent = $requestData['migration_agent'];
             $obj5->sel_person_responsible = $requestData['person_responsible'];
             $obj5->sel_person_assisting = $requestData['person_assisting'];

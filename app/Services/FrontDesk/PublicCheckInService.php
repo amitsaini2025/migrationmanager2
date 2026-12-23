@@ -11,6 +11,7 @@ use App\Models\FrontDeskCheckIn;
 use App\Models\Staff;
 use App\Services\ClientReferenceService;
 use App\Services\LeadEnquiryProfileService;
+use App\Support\BranchOffice;
 use App\Support\StaffClientVisibility;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -212,6 +213,10 @@ class PublicCheckInService
                 'manual_form_fill' => 1,
                 'visa_type' => null,
             ]);
+            if (Schema::hasColumn('admins', 'office_id')) {
+                $lead->office_id = $this->officeIdFor($recorderId) ?? BranchOffice::melbourneId();
+                $lead->save();
+            }
 
             $lead->forceFill($this->enquiryProfile->adminAttributesFromPayload($validated))->save();
             if ($recorderId !== null) {

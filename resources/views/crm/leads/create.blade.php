@@ -284,6 +284,10 @@
                                     'selectedValue' => old('source'),
                                     'wrapperClass' => 'lead-source-field',
                                 ])
+                                @include('crm.partials.lead_branch_select', [
+                                    'required' => true,
+                                    'selectedOfficeId' => old('office_id', \App\Support\BranchOffice::defaultOfficeIdForStaff(Auth::user())),
+                                ])
                             </div>
                         </section>
 

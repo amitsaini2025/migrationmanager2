@@ -187,15 +187,10 @@
 											<div class="row">
 												<div class="col-12 col-md-4 col-lg-4">
 													<div class="form-group"> 
-														<label for="choose_admin">Choose Admin</label>
-														<select class="form-control mm-select" name="choose_admin">
-															<option>-- Choose Admin --</option>
-														</select>
-														@if ($errors->has('choose_admin'))
-															<span class="custom-error" role="alert">
-																<strong>{{ @$errors->first('choose_admin') }}</strong>
-															</span> 
-														@endif
+														@include('AdminConsole.partials.principal_mara_select', [
+															'principalCandidates' => $principalCandidates ?? collect(),
+															'selectedPrincipalId' => old('principal_staff_id'),
+														])
 													</div>
 												</div>
 											</div>

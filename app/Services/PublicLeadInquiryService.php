@@ -4,12 +4,15 @@ namespace App\Services;
 
 use App\Models\Admin;
 use App\Models\ClientContact;
-use App\Models\Matter;
 use App\Models\ClientEmail;
+use App\Models\Lead;
+use App\Models\Matter;
 use App\Models\Staff;
+use App\Support\BranchOffice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,8 +30,7 @@ class PublicLeadInquiryService
 
     public function __construct(
         protected ClientReferenceService $clientReferenceService
-    ) {
-    }
+    ) {}
 
     /**
      * Normalise fields the same way as create/update.
@@ -74,7 +76,7 @@ class PublicLeadInquiryService
         }
 
         return [
-            'name' => trim(($admin->first_name ?? '') . ' ' . ($admin->last_name ?? '')) ?: '—',
+            'name' => trim(($admin->first_name ?? '').' '.($admin->last_name ?? '')) ?: '—',
             'email' => (string) ($admin->email ?? ''),
             'phone' => (string) ($admin->phone ?? ''),
             'visa_subclass' => $this->formatVisaTypeForDisplay($rawVisa),
@@ -167,6 +169,10 @@ class PublicLeadInquiryService
                 'updated_at' => now(),
             ];
 
+            if (Schema::hasColumn('admins', 'office_id')) {
+                $adminData['office_id'] = BranchOffice::melbourneId();
+            }
+
             $adminId = DB::table('admins')->insertGetId($adminData);
             $admin = Admin::query()->findOrFail($adminId);
 
@@ -194,7 +200,7 @@ class PublicLeadInquiryService
                 ]);
             }
 
-            $lead = \App\Models\Lead::query()->find($admin->id);
+            $lead = Lead::query()->find($admin->id);
             if ($lead) {
                 app(LeadFollowUpNoteService::class)->syncNotesForLead($lead, null);
             }

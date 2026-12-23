@@ -35,6 +35,7 @@
 											<th>Mobile</th>
 											<th>Phone</th>
 											<th>Contact Person</th>
+											<th>Principal MARA agent</th>
 											<th></th>
 										</tr> 
 									</thead>
@@ -47,7 +48,8 @@
 											<td>{{ @$list->country == "" ? config('constants.empty') : Str::limit(@$list->country, '50', '...') }}</td> 
 											<td>{{ @$list->mobile == "" ? config('constants.empty') : Str::limit(@$list->mobile, '50', '...') }}</td> 
 											<td>{{ @$list->phone == "" ? config('constants.empty') : Str::limit(@$list->phone, '50', '...') }}</td> 
-											<td>{{ @$list->contact_person == "" ? config('constants.empty') : Str::limit(@$list->contact_person, '50', '...') }}</td> 	
+											<td>{{ @$list->contact_person == "" ? config('constants.empty') : Str::limit(@$list->contact_person, '50', '...') }}</td>
+											<td>{{ $list->principal ? trim($list->principal->first_name.' '.$list->principal->last_name) : config('constants.empty') }}</td>
 											<td>
 												<div class="dropdown d-inline">
 													<button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Action</button>
@@ -63,7 +65,7 @@
 									@else
 									<tbody>
 										<tr>
-											<td style="text-align:center;" colspan="7">
+											<td style="text-align:center;" colspan="8">
 												No Record found
 											</td>
 										</tr>

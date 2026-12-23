@@ -157,6 +157,12 @@
                                     <span class="summary-label">Source:</span>
                                     <span class="summary-value">{{ \App\Support\LeadSources::displayValue($fetchedData->source) ?: 'Not set' }}</span>
                                 </div>
+                                @if(($fetchedData->type ?? '') === 'lead')
+                                <div class="summary-item">
+                                    <span class="summary-label">Branch:</span>
+                                    <span class="summary-value">{{ \App\Support\BranchOffice::officeName($fetchedData->office_id ? (int) $fetchedData->office_id : null) }}</span>
+                                </div>
+                                @endif
                                 @if(($latestFrontDeskCheckIn ?? null))
                                     <div class="summary-item">
                                         <span class="summary-label">Latest visit reason:</span>
@@ -252,6 +258,12 @@
                                 @include('crm.partials.lead_source_select', [
                                     'selectedValue' => old('source', $fetchedData->source),
                                 ])
+                                @if(($fetchedData->type ?? '') === 'lead')
+                                    @include('crm.partials.lead_branch_select', [
+                                        'required' => true,
+                                        'selectedOfficeId' => old('office_id', $fetchedData->office_id),
+                                    ])
+                                @endif
                                 @if(($latestFrontDeskCheckIn ?? null))
                                     <div class="form-group">
                                         <label>Latest visit reason</label>

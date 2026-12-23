@@ -2,18 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Notifications\Notifiable;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Kyslik\ColumnSortable\Sortable;
-use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\Staff;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Kyslik\ColumnSortable\Sortable;
 
 class Branch extends Authenticatable
 {
     use Notifiable;
-	use Sortable;
-	
+    use Sortable;
+
     /**
      * The attributes that are mass assignable.
      *
@@ -31,17 +30,18 @@ class Branch extends Authenticatable
         'mobile',
         'contact_person',
         'choose_admin',
+        'principal_staff_id',
     ];
 
-    /** 
+    /**
      * The attributes that should be hidden for arrays.
      *
      * @var array
-     */ 
+     */
     protected $hidden = [
         'password', 'remember_token',
     ];
-	
+
     // ============================================
     // RELATIONSHIPS
     // ============================================
@@ -60,7 +60,7 @@ class Branch extends Authenticatable
     public function activeMatters(): HasMany
     {
         return $this->hasMany(ClientMatter::class, 'office_id')
-                    ->where('matter_status', 1);
+            ->where('matter_status', 1);
     }
 
     /**
@@ -69,6 +69,11 @@ class Branch extends Authenticatable
     public function staff(): HasMany
     {
         return $this->hasMany(Staff::class, 'office_id');
+    }
+
+    public function principal(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'principal_staff_id');
     }
 
     /**

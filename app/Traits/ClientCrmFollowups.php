@@ -45,6 +45,7 @@ use App\Services\Sms\UnifiedSmsManager;
 use App\Services\StaffWorkloadService;
 use App\Support\ActionTaskGroup;
 use App\Support\ArtAppealSubject;
+use App\Support\BranchOffice;
 use App\Support\ClientDetailAccountTab;
 use App\Support\ClientDetailChecklistsTab;
 use App\Support\ClientDetailTabs;
@@ -1691,7 +1692,11 @@ trait ClientCrmFollowups
                     $matter = new ClientMatter;
                     $matter->user_id = $formUserId;
                     $matter->client_id = (int) $id;
-                    $matter->office_id = $formOfficeId ?? optional(Auth::user())->office_id ?? null;
+                    $matter->office_id = BranchOffice::officeIdForConvertedLeadMatter(
+                        $obj,
+                        $formOfficeId,
+                        Auth::user() instanceof Staff ? Auth::user() : null
+                    );
                     $matter->sel_migration_agent = $formMigrationAgent;
                     $matter->sel_person_responsible = $formPersonResponsible;
                     $matter->sel_person_assisting = $formPersonAssisting;

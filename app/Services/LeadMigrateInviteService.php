@@ -14,6 +14,7 @@ use App\Models\Lead;
 use App\Models\LeadMigrateInvite;
 use App\Models\Staff;
 use App\Services\Sms\UnifiedSmsManager;
+use App\Support\BranchOffice;
 use App\Support\LeadMigrateInviteChannels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -347,6 +348,12 @@ class LeadMigrateInviteService
             'created_at' => now(),
             'updated_at' => now(),
         ], $this->enquiryProfile->adminAttributesFromPayload($payload));
+
+        if (Schema::hasColumn('admins', 'office_id')) {
+            $adminData['office_id'] = BranchOffice::defaultOfficeIdForStaff(
+                Staff::query()->find($assigneeStaffId)
+            );
+        }
 
         $adminId = DB::table('admins')->insertGetId($adminData);
         $admin = Admin::query()->findOrFail($adminId);

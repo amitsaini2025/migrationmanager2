@@ -77,6 +77,10 @@
 											<td><b>Person to Contact:</b></td>
 											<td>{{$fetchedData->contact_person}}</td>
 										</tr>
+										<tr>
+											<td><b>Principal MARA agent:</b></td>
+											<td>{{ $fetchedData->principal ? trim($fetchedData->principal->first_name.' '.$fetchedData->principal->last_name) : 'Not set' }}</td>
+										</tr>
 									</table>
 								</div>
 								<div class="col-md-6">

@@ -7,7 +7,9 @@ use App\Models\Admin;
 use App\Models\ClientMatter;
 use App\Models\Lead;
 use App\Models\Matter;
+use App\Models\Staff;
 use App\Support\ArtAppealSubject;
+use App\Support\BranchOffice;
 use App\Support\StaffClientVisibility;
 use App\Support\WorkflowAssignment;
 use App\Support\WorkflowStageChecklistSync;
@@ -85,6 +87,11 @@ class LeadConversionController extends Controller
                 $matter->sel_person_responsible = $requestData['person_responsible'] ?? null;
                 $matter->sel_person_assisting = $requestData['person_assisting'] ?? null;
                 $matter->sel_matter_id = $requestData['matter_id'];
+                $matter->office_id = BranchOffice::officeIdForConvertedLeadMatter(
+                    $lead,
+                    $requestData['office_id'] ?? null,
+                    Auth::user() instanceof Staff ? Auth::user() : null
+                );
 
                 // Generate unique matter number
                 $client_matters_cnt_per_client = DB::table('client_matters')

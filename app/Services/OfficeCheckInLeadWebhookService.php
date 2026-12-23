@@ -6,6 +6,7 @@ use App\Helpers\PhoneHelper;
 use App\Models\Admin;
 use App\Models\ClientContact;
 use App\Models\ClientEmail;
+use App\Support\BranchOffice;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -101,6 +102,7 @@ class OfficeCheckInLeadWebhookService
                 'email_type' => 'Personal',
                 'email' => $email,
                 'source' => $this->nullableString($payload['source'] ?? null),
+                'office_id' => BranchOffice::melbourneId(),
                 'created_at' => $now,
                 'updated_at' => $now,
             ], $this->optionalColumns($payload));

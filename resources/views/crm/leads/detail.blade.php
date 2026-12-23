@@ -287,6 +287,20 @@
 													</tr>
 													@endif
 													<tr>
+														<th>Branch</th>
+														<td>
+															<form method="POST" action="{{ route('leads.branch.update', base64_encode(convert_uuencode($fetchedData->id))) }}" class="form-inline">
+																@csrf
+																@include('crm.partials.lead_branch_select', [
+																	'required' => true,
+																	'selectedOfficeId' => $fetchedData->office_id,
+																	'selectId' => 'lead_detail_office_id',
+																])
+																<button type="submit" class="btn btn-sm btn-primary">Save branch</button>
+															</form>
+														</td>
+													</tr>
+													<tr>
 														<th>Created Date</th>
 														<td>{{date('d/m/Y h:i:s a', strtotime($fetchedData->created_at))}}</td>
 													</tr>

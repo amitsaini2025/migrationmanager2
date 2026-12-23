@@ -9,9 +9,11 @@ use App\Http\Controllers\AdminConsole\DocumentChecklistController;
 use App\Http\Controllers\AdminConsole\EmailController;
 use App\Http\Controllers\AdminConsole\EmailLabelController;
 use App\Http\Controllers\AdminConsole\ESignatureController;
+use App\Http\Controllers\AdminConsole\IncompleteFilesController;
 use App\Http\Controllers\AdminConsole\MatterController;
 use App\Http\Controllers\AdminConsole\MatterEmailTemplateController;
 use App\Http\Controllers\AdminConsole\MatterOtherEmailTemplateController;
+use App\Http\Controllers\AdminConsole\MonthlyBranchReportController;
 use App\Http\Controllers\AdminConsole\OutgoingEmailController;
 use App\Http\Controllers\AdminConsole\PersonalDocumentTypeController;
 use App\Http\Controllers\AdminConsole\Sms\SmsController;
@@ -232,6 +234,12 @@ Route::prefix('adminconsole')->name('adminconsole.')->middleware(['auth:admin', 
         Route::get('/offices/view/{id}', [BranchesController::class, 'view'])->name('offices.view');
         Route::get('/offices/view/client/{id}', [BranchesController::class, 'viewclient'])->name('offices.viewclient');
         Route::put('/offices/{id}', [BranchesController::class, 'update'])->name('offices.update');
+
+        Route::get('/incomplete-files', [IncompleteFilesController::class, 'index'])->name('incomplete-files.index');
+        Route::post('/incomplete-files/assign', [IncompleteFilesController::class, 'assign'])->name('incomplete-files.assign');
+
+        Route::get('/monthly-report', [MonthlyBranchReportController::class, 'index'])->name('monthly-report.index');
+        Route::get('/monthly-report/{branch}', [MonthlyBranchReportController::class, 'show'])->name('monthly-report.show');
 
         // Client Email List route
         Route::get('/clientsemaillist', [ClientsController::class, 'clientsemaillist'])->name('clientsemaillist');

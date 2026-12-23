@@ -607,9 +607,15 @@
                                 <label for="office_id">Handling Office <span class="span_req">*</span></label>
                                 <select data-valid="required" class="form-control mm-select" name="office_id" id="sel_office_id_lead">
                                     <option value="">Select Office</option>
+                                    @php
+                                        $leadConvertOfficeId = \App\Support\BranchOffice::defaultOfficeIdForLead(
+                                            isset($fetchedData) ? $fetchedData : null,
+                                            Auth::user()
+                                        );
+                                    @endphp
                                     @foreach(\App\Models\Branch::orderBy('office_name')->get() as $office)
                                         <option value="{{$office->id}}" 
-                                            {{ Auth::user()->office_id == $office->id ? 'selected' : '' }}>
+                                            {{ (string) $leadConvertOfficeId === (string) $office->id ? 'selected' : '' }}>
                                             {{$office->office_name}}
                                         </option>
                                     @endforeach

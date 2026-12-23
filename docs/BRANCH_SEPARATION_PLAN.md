@@ -12,7 +12,8 @@ Working notes for making each branch an independent CRM. Issues are being locked
 Each branch works independently.
 
 - A branch cannot see another branch’s data.
-- Teams, staff, clients, leads, files, and accounts belong to one branch.
+- Teams, staff, leads, files, and accounts belong to one branch.
+- A client’s branch comes from each matter. A lead has its own branch, because a lead has no matter yet.
 - Nothing operational is shared: no shared teams, no offshore staff on another branch’s files, no shared accounting.
 - The platform owner receives a monthly earnings report for each branch and invoices that branch.
 
@@ -23,7 +24,7 @@ Valid working branches:
 | Melbourne | 6 |
 | Adelaide | 7 |
 
-India (ID 8) and Remote (ID 9) will be closed. Only valid branches will work.
+Sydney is planned for NSW and Canberra and is not live yet. India (ID 8) and Remote (ID 9) will be closed. Only valid branches will work.
 
 ---
 
@@ -73,18 +74,21 @@ Those records need a branch owner before isolation can be switched on.
 
 ### Current client ownership
 
-Most current clients already have a branch through their matters, and that branch can be changed. Isolation follows that assigned branch.
+A client does **not** have one branch. Branch lives on each matter, and that matter branch can be changed.
 
-- A client stays with the branch currently assigned to them.
-- The assigned branch can be changed.
-- If a client currently has matters in more than one branch, each branch keeps the matters assigned to it, so the client is split into one record per branch.
+- One client can currently have an Adelaide matter and a Sydney matter.
+- Until isolation, that person can stay as one file, with each matter tagged to its branch.
+- Before isolation, a dual-branch client is split into one client record per branch, so each branch keeps its own matters, documents, and money.
+- After isolation, the same person dealing with two branches is two client files, unless a transfer is approved.
 - Company clients and their matters follow the same rule as any other client.
 
 Clients with no matter, or with a matter that has no office, will be assigned manually before go-live.
 
 ### Lead ownership
 
-After branch separation is in place, a lead belongs to the branch that creates it.
+A lead has no matter yet, so a lead has its own branch.
+
+After branch separation is in place, a lead belongs to the branch that creates it. When the lead converts, that branch is copied onto the first matter. Later matters keep their own branch.
 
 Current leads have no office of their own. For now, all current leads stay with **Melbourne**.
 
@@ -136,7 +140,7 @@ Under the principal, the branch can have:
 
 There is exactly one principal MARA agent per branch. The principal is selected from existing staff, and only an existing MARA agent can be selected. If the principal leaves, another MARA agent in that branch can be selected as the replacement.
 
-The principal MARA agent is set on the staff page. Branch admins and normal staff are also created there, inside that branch only.
+The principal MARA agent is selected on the branch create/edit page, from existing MARA agents who belong to that branch. Branch admins and normal staff are created on the staff page, inside that branch only.
 
 ### Teams
 
@@ -280,8 +284,8 @@ A client file moves only after the owner branch has closed the work.
 
 1. The other branch requests the client.
 2. The owner branch matches the request.
-3. Transfer stays blocked while any matter is still open.
-4. The owner branch completes the transfer checklist and closes the matter.
+3. Transfer stays blocked while any matter belonging to the owner branch is still open.
+4. The owner branch completes the transfer checklist and closes those matters.
 5. After close, the owner branch can approve the transfer.
 6. The receiving branch gets a frozen copy of the closed file and can start new work from that history.
 7. The owner branch keeps the closed file, marked **Transferred**.
@@ -296,9 +300,11 @@ In this CRM, a matter is already treated as closed when it is discontinued (`mat
 
 For client transfer, the gate is:
 
-- every matter at the owner branch is closed
+- every matter belonging to the owner branch is closed
 - the transfer checklist is complete
-- then the whole client record can transfer
+- then that branch’s client record can transfer
+
+A matter in another branch is a separate client file after the dual-branch split. It is not closed or transferred as part of the first branch’s transfer.
 
 Matter-by-matter transfer is a separate rule, if it is needed later.
 
@@ -370,7 +376,7 @@ Only that branch’s authorised staff should approve. At first, only the **princ
 
 ## 5. What must be separated in the product
 
-Every operational record needs a branch owner: leads, clients, matters, documents, receipts, appointments, staff, teams, branch-edited templates, and portal users.
+Every operational record needs a branch owner: leads, matters, documents, receipts, appointments, staff, teams, branch-edited templates, and portal users. A client is visible to a branch through that branch’s matters.
 
 Lists, search, dashboards, exports, and APIs must filter by the logged-in staff member’s branch. Search returns only that branch’s people.
 
@@ -398,7 +404,9 @@ Shared catalogues can still exist at platform level so a new branch can start wi
 | Valid branches | Only Melbourne and Adelaide remain working branches. India and Remote will be closed. |
 | India and Remote close-out | Their records first move to Melbourne. Later they can be updated one by one. |
 | Transfer start | A date will be set first. Transfers begin from that date. Account settlement on client transfer is confirmed then. |
-| Current clients | Follow the assigned branch. The branch can be changed. Dual-branch clients are split so each branch keeps its own matters. |
+| Current clients | Branch lives on each matter. A client can have matters in different branches until isolation. Dual-branch clients are split so each branch keeps its own matters. |
+| Lead branch | Leads have their own `office_id`, because a lead has no matter yet. On conversion, that branch is copied onto the first matter. |
+| Client branch | Branch lives on each matter. A client does not get one branch on the person record. |
 | Companies | Same branch rule as any other client. |
 | Public intake | Assign from address. If out of range, ask the person to choose a branch. |
 | Client portal | Follows the CRM branch pattern. Each branch has its own portal. |
@@ -413,7 +421,7 @@ Shared catalogues can still exist at platform level so a new branch can start wi
 | Legal CRM | Totally separate from this CRM. |
 | Go-live date | Start as soon as possible, without disrupting live work. Transfer start is a later date. |
 | Principal MARA | One per branch. Selected from existing MARA agents only. A replacement can be selected if the principal leaves. |
-| Clients with no branch | Assigned manually. |
+| Clients with no matter branch | Matters with no office, and clients with no matter, are assigned manually. Dual-branch clients are split before isolation. |
 | Public intake range | VIC → Melbourne, SA → Adelaide, NSW and Canberra → Sydney. Not strict yet. More likely based on who the client called. |
 | Transfer matching | More than one match: principal chooses the file. No match: requesting branch is told only not found. |
 | Sydney | Planned branch for NSW and Canberra. Not live until opened. |
@@ -445,7 +453,9 @@ Leave live lists, search, portal, invoices, and staff access unchanged.
 - [ ] Produce a cleanup list of staff with no office
 - [ ] Produce a cleanup list of India and Remote staff, matters, leads, documents, and accounts
 - [ ] Produce a cleanup list of invoices and fee transfers sitting on matters with no office
-- [ ] Assign missing client branches manually
+- [ ] Assign missing matter branches manually
+- [ ] Assign a branch to clients with no matter, or split them onto a matter branch
+- [ ] List dual-branch clients, including any future Adelaide and Sydney mix, ready for split before isolation
 - [ ] Choose the Melbourne principal from existing Melbourne MARA agents
 - [ ] Choose the Adelaide principal from existing Adelaide MARA agents
 - [ ] Generate monthly earnings reports by current matter office, for review only
@@ -456,8 +466,8 @@ Leave live lists, search, portal, invoices, and staff access unchanged.
 
 ### Then, at cutover
 
-6. Give every staff member, client, matter, invoice, and receipt a branch owner. Put all current leads with Melbourne. After go-live, new leads belong to the branch that creates them.
-7. Keep current clients on their assigned branch. Split dual-branch clients so each branch keeps its own matters.
+6. Give every staff member, lead, matter, invoice, and receipt a branch owner. Put all current leads with Melbourne. After go-live, new leads belong to the branch that creates them.
+7. Leave client branch on the matters. Split dual-branch clients so each branch keeps its own matters.
 8. Move India and Remote records to Melbourne, then close India and Remote. Leave only Melbourne and Adelaide as working branches. Later, update those moved records one by one.
 9. Create the per-branch setup listed in section 9: principal, staff, teams, portal, sending identity, intake, and numbering.
 10. Enforce branch isolation on lists, search, files, accounts, and portal.
@@ -482,9 +492,10 @@ Each working branch needs its own copy of the following. Melbourne already has m
 
 ### CRM records
 
-- Clients and company clients assigned to that branch
 - Leads created by that branch after go-live
-- Matters, notes, documents, checklists, and appointments
+- Matters belonging to that branch, including company matters
+- Clients visible through that branch’s matters
+- Notes, documents, checklists, and appointments for those matters
 - Related files and family links that stay inside the branch
 
 ### Portal and public intake
@@ -523,3 +534,138 @@ Each working branch needs its own copy of the following. Melbourne already has m
 - Matter types used by that branch
 
 Shared platform catalogues can still seed a new branch. Once the branch edits a template, that copy belongs to the branch.
+
+---
+
+## 10. Implementation plan: incomplete files, lead branch, principal MARA, monthly report
+
+**Status:** plan only. Do not apply until approved.
+
+This phase adds the admin tools needed to finish branch data, without switching on branch isolation. Live lists, search, portal, and staff access stay as they are.
+
+**Phase summary**
+
+1. **Lead branch:** add `office_id` on `admins` for leads only. A client does not get one branch. Client branch comes from each matter.
+2. **Incomplete files:** Admin Console list for leads with no branch, matters with no branch, dual-branch clients, clients with no matter, staff with no branch, and money on matters with no branch.
+3. **Principal MARA:** `principal_staff_id` on the branch, chosen from active MARA agents in that branch.
+4. **Monthly report:** Admin Console review report by matter office, including a No office row.
+5. **Sydney:** create with the existing Create Branch screen. Isolation stays off.
+6. **Not in this phase:** branch walls, transfer inbox, closing India and Remote, per-branch invoice numbers, per-branch portals, Super Admin access changes.
+
+### Current facts
+
+- Matters already have `client_matters.office_id`, and staff can change it from the client file.
+- Leads and clients share the `admins` table. That table has no `office_id`.
+- Branches are managed in Admin Console → Offices.
+- Branch create/edit already has an empty **Choose Admin** dropdown. It is not wired to staff.
+- There is no monthly branch earnings report in Admin Console.
+- Sydney is not a branch yet. Offices can already be created from Admin Console.
+
+### 10.1 Lead branch field, client branch from matters
+
+A lead has no matter yet, so a lead needs its own branch. Add nullable `office_id` on `admins` and use it for leads.
+
+A client can have one matter in Adelaide and another in Sydney. A client therefore does **not** get one branch on the person record. Client branch comes from each matter’s `client_matters.office_id`.
+
+- New lead: default to the logged-in staff member’s `office_id`. Require a branch.
+- Lead create, edit, and detail: show a branch dropdown.
+- Lead conversion: the first matter takes the lead’s branch.
+- New matter: staff choose the matter branch. Default to the logged-in staff member’s branch.
+- Current leads: backfill to Melbourne, as already locked.
+- Current clients: leave branch on the matters. Do not force one client-level branch.
+
+If one client currently has an Adelaide matter and a Sydney matter, that is a dual-branch client. Before isolation, split that person into one client record per branch, so Adelaide keeps the Adelaide matter and Sydney keeps the Sydney matter.
+
+After isolation, the same person dealing with two branches is two client files, unless a transfer is approved.
+
+Do not hide records by branch in this phase.
+
+### 10.2 Incomplete files list in Admin Console
+
+Add **Incomplete files** under Admin Console settings, next to Offices.
+
+Show records that still need branch information:
+
+| Type | Incomplete when |
+|------|-----------------|
+| Lead | `admins.office_id` is empty |
+| Matter | `client_matters.office_id` is empty, or points at a closed/invalid office such as `4`, `8`, or `9` |
+| Dual-branch client | matters exist in more than one office, for example Adelaide and Sydney |
+| Client with no matter | no matter exists, so there is no matter branch to follow |
+| Staff | `staff.office_id` is empty |
+| Money | invoice or fee-transfer row whose matter has no office |
+
+Columns: type, name, file number, current branch, missing item, link to open the record.
+
+Actions:
+
+- Assign branch on the row for leads, matters, and staff
+- Dual-branch clients stay listed until they are split into one client per branch
+- Filter by type
+- Count of remaining incomplete rows
+
+This list is the working queue for the manual cleanup.
+
+### 10.3 Principal MARA agent on the branch
+
+Add `principal_staff_id` on `branches`.
+
+On branch create and edit, replace the empty Choose Admin dropdown with **Principal MARA agent**.
+
+Rules:
+
+- One principal per branch
+- Dropdown shows only active staff with `is_migration_agent = 1` and `staff.office_id` equal to that branch
+- A replacement can be selected later from the same list
+- Saving the principal does not change live access in this phase
+
+Show the principal name on the Offices list and branch view.
+
+Sydney can be created with the existing Create Branch screen, then given a principal once a Sydney MARA agent exists.
+
+### 10.4 Monthly report
+
+Place it in Admin Console, next to Offices and Incomplete files. This report is for the platform owner to review branch earnings, not for daily CRM accounts work.
+
+- Timezone: Australia/Melbourne
+- Default period: previous calendar month
+- One row per branch, including Sydney once it exists
+- Columns: amount invoiced, fees collected, refunds, client deposits, disbursements, GST
+- Attribute money by matter office
+- Show a separate **No office** row for money that cannot yet be billed to a branch
+- Drill-down to the invoice/receipt listing for that branch and month
+- Review only. Do not freeze the month or invoice the branch in this phase
+
+### 10.5 Sydney readiness
+
+Use the existing Create Branch screen.
+
+After Sydney exists:
+
+- It appears in branch dropdowns
+- Incomplete files can assign records to Sydney
+- Monthly report includes Sydney
+- Principal can be selected once a Sydney MARA agent is on staff
+
+Do not switch on isolation when Sydney is created.
+
+### 10.6 Out of scope for this phase
+
+- Branch walls on lists, search, portal, and accounts
+- Transfer inbox
+- Closing India and Remote
+- Per-branch invoice numbering
+- Per-branch portal
+- Changing Super Admin access
+
+### 10.7 Build order when approved
+
+1. Migration: `admins.office_id` for leads, `branches.principal_staff_id`
+2. Lead branch field on create/edit/detail. Conversion copies the lead branch onto the first matter. New matters keep their own branch.
+3. Backfill current leads to Melbourne. Leave client branch on matters.
+4. Incomplete files list with assign-branch actions
+5. Principal MARA dropdown on branch create/edit
+6. Monthly report in Admin Console
+7. Tests for incomplete-file queries, lead branch save, principal MARA validation, and monthly totals by office
+
+Tests must use PHPUnit with sqlite `:memory:`. Do not use `RefreshDatabase`.

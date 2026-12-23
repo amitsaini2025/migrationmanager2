@@ -2637,6 +2637,15 @@ window.saveBasicInfo = function() {
         formData.append('source', sourceEl.value);
     }
 
+    const officeEl = document.getElementById('lead_office_id');
+    if (officeEl) {
+        if (!officeEl.value) {
+            showNotification('Branch is required', 'error');
+            return;
+        }
+        formData.append('office_id', officeEl.value);
+    }
+
     const leadStageEl = document.getElementById('lead_pipeline_status_edit');
     if (leadStageEl) {
         formData.append('lead_status', leadStageEl.value);
@@ -2686,6 +2695,10 @@ window.saveBasicInfo = function() {
                 <span class="summary-label">Source:</span>
                 <span class="summary-value">${sourceEl ? (sourceEl.value || 'Not set') : 'Not set'}</span>
             </div>
+            ${officeEl ? `<div class="summary-item">
+                <span class="summary-label">Branch:</span>
+                <span class="summary-value">${officeEl.options[officeEl.selectedIndex]?.text || 'Not set'}</span>
+            </div>` : ''}
         `;
 
         if (leadStageEl) {

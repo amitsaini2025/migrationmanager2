@@ -54,6 +54,8 @@
 			if(array_key_exists('1',  $module_access)) {
 			?>
 			<li class="{{(Route::currentRouteName() == 'adminconsole.system.offices.index' || Route::currentRouteName() == 'adminconsole.system.offices.create' || Route::currentRouteName() == 'adminconsole.system.offices.edit' || Route::currentRouteName() == 'adminconsole.system.offices.view' || Route::currentRouteName() == 'adminconsole.system.offices.viewclient') ? 'active' : ''}}"><a class="nav-link" href="{{route('adminconsole.system.offices.index')}}">Offices</a></li>
+			<li class="{{ str_starts_with(Route::currentRouteName() ?? '', 'adminconsole.system.incomplete-files.') ? 'active' : '' }}"><a class="nav-link" href="{{ route('adminconsole.system.incomplete-files.index') }}">Incomplete files</a></li>
+			<li class="{{ str_starts_with(Route::currentRouteName() ?? '', 'adminconsole.system.monthly-report.') ? 'active' : '' }}"><a class="nav-link" href="{{ route('adminconsole.system.monthly-report.index') }}">Monthly report</a></li>
 			<?php } ?>
 			<?php
 			if(array_key_exists('4',  $module_access)) {

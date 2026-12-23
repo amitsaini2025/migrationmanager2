@@ -49,7 +49,7 @@ class Admin extends Authenticatable
         // Profile (profile_img removed - use avatar.png)
         'status', 'verified',
         // Lead pipeline (admins.type = lead); clients may ignore
-        'lead_status', 'followup_date', 'user_id',
+        'lead_status', 'followup_date', 'user_id', 'office_id',
         // Company Lead/Client Flag (company data stored in companies table)
         'is_company',
         // API/Service Tokens
@@ -327,6 +327,14 @@ class Admin extends Authenticatable
     public function clientMatters(): HasMany
     {
         return $this->hasMany(ClientMatter::class, 'client_id');
+    }
+
+    /**
+     * Lead branch. Clients keep branch on each matter.
+     */
+    public function office(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'office_id');
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Admin;
 use App\Models\Branch;
 use App\Models\ClientMatter;
 use App\Models\CostAssignmentForm;
@@ -71,7 +72,12 @@ final class ClientDetailChecklistsTab
             'checklistPersonsResponsible' => Staff::assignmentDropdownPersonResponsibleQuery()->get(),
             'checklistPersonsAssisting' => Staff::assignmentDropdownPersonAssistingQuery()->get(),
             'checklistOffices' => Branch::query()->orderBy('office_name')->get(),
-            'checklistAuthOfficeId' => Auth::user()?->office_id ?? null,
+            'checklistAuthOfficeId' => (($client->type ?? '') === 'lead')
+                ? (BranchOffice::defaultOfficeIdForLead(
+                    $client instanceof Admin ? $client : null,
+                    Auth::user() instanceof Staff ? Auth::user() : null
+                ) ?? Auth::user()?->office_id)
+                : (Auth::user()?->office_id ?? null),
             'checklistMatterList' => Matter::query()
                 ->select('id', 'title')
                 ->where('status', 1)

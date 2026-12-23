@@ -2564,6 +2564,7 @@ class ClientPersonalDetailsController extends Controller
                     'lead_status' => 'sometimes|in:new,follow_up,not_qualified,hostile',
                     'followup_date' => 'nullable|date',
                     'assigned_staff_id' => 'nullable|exists:staff,id',
+                    'office_id' => 'required|exists:branches,id',
                 ]);
 
                 if ($request->has('lead_status')) {
@@ -2590,6 +2591,8 @@ class ClientPersonalDetailsController extends Controller
                 if ($request->filled('assigned_staff_id')) {
                     $client->user_id = (int) $request->input('assigned_staff_id');
                 }
+
+                $client->office_id = (int) $request->input('office_id');
             }
 
             // Track changed fields for activity log with old and new values

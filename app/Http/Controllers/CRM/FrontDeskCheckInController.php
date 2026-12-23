@@ -15,6 +15,7 @@ use App\Services\FrontDesk\CheckInAppointmentService;
 use App\Services\FrontDesk\CheckInLookupService;
 use App\Services\FrontDesk\CheckInNotificationService;
 use App\Services\LeadEnquiryProfileService;
+use App\Support\BranchOffice;
 use App\Support\StaffClientVisibility;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -390,6 +392,10 @@ class FrontDeskCheckInController extends Controller
                 'manual_form_fill' => 1,
                 'visa_type' => null,
             ]);
+            if (Schema::hasColumn('admins', 'office_id')) {
+                $lead->office_id = BranchOffice::defaultOfficeIdForStaff($staff);
+                $lead->save();
+            }
 
             // forceFill: Admin::$fillable omits dob; keep city/marital/etc aligned with migrate enquiry.
             $lead->forceFill($this->enquiryProfile->adminAttributesFromPayload($validated))->save();

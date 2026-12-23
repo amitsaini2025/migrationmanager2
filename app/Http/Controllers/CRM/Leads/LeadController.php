@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -541,6 +542,7 @@ class LeadController extends Controller
                         'lead_status' => 'nullable|in:new,follow_up,not_qualified,hostile',
                         'followup_date' => 'nullable|date',
                         'assigned_staff_id' => 'nullable|exists:staff,id',
+                        'office_id' => 'required|exists:branches,id',
                     ];
 
                     $validationMessages = [
@@ -566,6 +568,7 @@ class LeadController extends Controller
                         'lead_status' => 'nullable|in:new,follow_up,not_qualified,hostile',
                         'followup_date' => 'nullable|date',
                         'assigned_staff_id' => 'nullable|exists:staff,id',
+                        'office_id' => 'required|exists:branches,id',
                     ];
 
                     $validationMessages = [
@@ -747,6 +750,10 @@ class LeadController extends Controller
                     'created_at' => now(),
                     'updated_at' => now(),
                 ];
+
+                if (Schema::hasColumn('admins', 'office_id')) {
+                    $adminData['office_id'] = (int) $requestData['office_id'];
+                }
 
                 Log::info('Attempting to insert lead into database');
                 Log::info('Admin data to insert: '.json_encode($adminData));
@@ -1009,6 +1016,7 @@ class LeadController extends Controller
             'lead_status' => 'sometimes|in:new,follow_up,not_qualified,hostile',
             'followup_date' => 'nullable|date',
             'assigned_staff_id' => 'nullable|exists:staff,id',
+            'office_id' => 'required|exists:branches,id',
         ]);
 
         // Custom validation for phone array
@@ -1217,6 +1225,8 @@ class LeadController extends Controller
                 $asid = $requestData['assigned_staff_id'];
                 $lead->user_id = ($asid === '' || $asid === null) ? Auth::user()->id : (int) $asid;
             }
+
+            $lead->office_id = (int) $requestData['office_id'];
 
             // Additional fields with null coalescing
             $lead->country_passport = $requestData['country_passport'] ?? null;
@@ -1482,6 +1492,32 @@ class LeadController extends Controller
         }
 
         return false;
+    }
+
+    public function updateBranch(Request $request, $id): RedirectResponse
+    {
+        $decodedId = $this->decodeString($id);
+        if (! $decodedId) {
+            return Redirect::to('/leads')->with('error', config('constants.decode_string'));
+        }
+
+        if (! StaffClientVisibility::canAccessClientOrLead((int) $decodedId, Auth::user())) {
+            return Redirect::to('/leads')->with('error', config('constants.unauthorized'));
+        }
+
+        $lead = Lead::withArchived()->find($decodedId);
+        if (! $lead) {
+            return Redirect::to('/leads')->with('error', 'Lead not found');
+        }
+
+        $validated = $request->validate([
+            'office_id' => 'required|exists:branches,id',
+        ]);
+
+        $lead->office_id = (int) $validated['office_id'];
+        $lead->save();
+
+        return redirect()->back()->with('success', 'Lead branch updated.');
     }
 
     /**

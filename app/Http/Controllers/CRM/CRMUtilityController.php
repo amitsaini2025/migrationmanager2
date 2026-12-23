@@ -30,6 +30,7 @@ use App\Services\CrmSentEmailS3Service;
 use App\Services\EmailService;
 use App\Services\MatterEmailBodyCleanupService;
 use App\Services\VisaSheetService;
+use App\Support\BranchOffice;
 use App\Support\CachedHeaderCounts;
 use App\Support\ComposeEmailPayload;
 use App\Support\CurrentVisaExpiry;
@@ -725,6 +726,19 @@ class CRMUtilityController extends Controller
                                 if ($response) {
                                     $status = 1;
                                     $message = 'Record has been deleted successfully.';
+                                } else {
+                                    $message = config('constants.server_error');
+                                }
+                            }
+                        } elseif ($requestData['table'] == 'branches') {
+                            $blockReason = BranchOffice::deleteBlockReason((int) $requestData['id']);
+                            if ($blockReason !== null) {
+                                $message = $blockReason;
+                            } else {
+                                $response = DB::table('branches')->where('id', $requestData['id'])->delete();
+                                if ($response) {
+                                    $status = 1;
+                                    $message = 'Branch has been deleted successfully.';
                                 } else {
                                     $message = config('constants.server_error');
                                 }

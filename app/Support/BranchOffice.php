@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Admin;
 use App\Models\Branch;
 use App\Models\ClientMatter;
+use App\Models\Document;
 use App\Models\Staff;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
@@ -273,5 +274,34 @@ class BranchOffice
             ? $officeId
             : self::melbourneId();
         $lead->save();
+    }
+
+    public static function deleteBlockReason(int $branchId): ?string
+    {
+        if ($branchId <= 0 || ! Schema::hasTable('branches') || ! Branch::query()->whereKey($branchId)->exists()) {
+            return 'Branch not found.';
+        }
+
+        if (Schema::hasTable('staff') && Schema::hasColumn('staff', 'office_id')
+            && Staff::query()->where('office_id', $branchId)->exists()) {
+            return 'This branch still has staff assigned. Move those staff first.';
+        }
+
+        if (Schema::hasTable('admins') && Schema::hasColumn('admins', 'office_id')
+            && Admin::query()->where('office_id', $branchId)->exists()) {
+            return 'This branch still has leads or clients assigned. Move those records first.';
+        }
+
+        if (Schema::hasTable('client_matters') && Schema::hasColumn('client_matters', 'office_id')
+            && ClientMatter::query()->where('office_id', $branchId)->exists()) {
+            return 'This branch still has matters assigned. Move those matters first.';
+        }
+
+        if (Schema::hasTable('documents') && Schema::hasColumn('documents', 'office_id')
+            && Document::query()->where('office_id', $branchId)->exists()) {
+            return 'This branch still has documents assigned. Move those documents first.';
+        }
+
+        return null;
     }
 }

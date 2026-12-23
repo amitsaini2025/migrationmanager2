@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AdminConsole;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Support\BranchOffice;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Redirect;
@@ -214,5 +215,22 @@ class BranchesController extends Controller
             return redirect()->route('adminconsole.system.offices.index')->with('error', config('constants.unauthorized'));
         }
 
+    }
+
+    public function destroy($id): RedirectResponse
+    {
+        $branch = Branch::query()->find($id);
+        if (! $branch) {
+            return redirect()->route('adminconsole.system.offices.index')->with('error', 'Branch Not Found');
+        }
+
+        $blockReason = BranchOffice::deleteBlockReason((int) $branch->id);
+        if ($blockReason !== null) {
+            return redirect()->route('adminconsole.system.offices.index')->with('error', $blockReason);
+        }
+
+        $branch->delete();
+
+        return redirect()->route('adminconsole.system.offices.index')->with('success', 'Branch Deleted Successfully');
     }
 }

@@ -1,6 +1,26 @@
 @extends('layouts.crm_client_detail')
 @section('title', 'Branches')
 
+@section('styles')
+<style>
+    .offices-list-page .card-body,
+    .offices-list-page .table-responsive,
+    .offices-list-page .table-responsive table,
+    .offices-list-page .table-responsive td {
+        overflow: visible !important;
+    }
+    .offices-list-page .table-responsive .dropdown-menu {
+        z-index: 1050;
+    }
+    .offices-list-page .dropdown-menu form {
+        margin: 0;
+    }
+    .offices-list-page .dropdown-menu button.dropdown-item {
+        width: 100%;
+    }
+</style>
+@endsection
+
 @section('content')
 
 <!-- Main Content -->
@@ -16,7 +36,7 @@
 				<div class="col-3 col-md-3 col-lg-3">
 					@include('../Elements/CRM/setting')
 				</div>
-				<div class="col-9 col-md-9 col-lg-9">
+				<div class="col-9 col-md-9 col-lg-9 offices-list-page">
 					<div class="card">
 						<div class="card-header">
 							<h4>All Branches</h4>
@@ -36,7 +56,7 @@
 											<th>Phone</th>
 											<th>Contact Person</th>
 											<th>Principal MARA agent</th>
-											<th></th>
+											<th>Action</th>
 										</tr> 
 									</thead>
 									@if(@$totalData !== 0)
@@ -56,11 +76,15 @@
 												@endif
 											</td>
 											<td>
-												<div class="dropdown d-inline">
-													<button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Action</button>
-													<div class="dropdown-menu">
+												<div class="dropdown d-inline" data-bs-display="static">
+													<button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-haspopup="true" aria-expanded="false">Action</button>
+													<div class="dropdown-menu dropdown-menu-end">
 														<a class="dropdown-item has-icon" href="{{route('adminconsole.system.offices.edit', base64_encode(convert_uuencode(@$list->id)))}}">@icon('fa-edit') Edit</a>
-														<a class="dropdown-item has-icon" href="javascript:;" onClick="deleteAction({{@$list->id}}, 'branches')">@icon('fa-trash') Delete</a>
+														<form method="post" action="{{ route('adminconsole.system.offices.destroy', $list->id) }}" onsubmit="return confirm('Are you sure you want to delete this branch?');">
+															@csrf
+															@method('DELETE')
+															<button type="submit" class="dropdown-item has-icon">@icon('fa-trash') Delete</button>
+														</form>
 													</div>
 												</div>								  
 											</td>

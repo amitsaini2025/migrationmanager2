@@ -234,6 +234,7 @@ Route::prefix('adminconsole')->name('adminconsole.')->middleware(['auth:admin', 
         Route::get('/offices/view/{id}', [BranchesController::class, 'view'])->name('offices.view');
         Route::get('/offices/view/client/{id}', [BranchesController::class, 'viewclient'])->name('offices.viewclient');
         Route::put('/offices/{id}', [BranchesController::class, 'update'])->name('offices.update');
+        Route::delete('/offices/{id}', [BranchesController::class, 'destroy'])->name('offices.destroy');
 
         Route::get('/incomplete-files', [IncompleteFilesController::class, 'index'])->name('incomplete-files.index');
         Route::post('/incomplete-files/assign', [IncompleteFilesController::class, 'assign'])->name('incomplete-files.assign');

@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\CompanyDirector;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Builds PhpWord merge keys for company nomination / sponsorship service agreement templates.
@@ -66,6 +67,10 @@ class CompanyVisaAgreementMacroBuilder
      */
     private function resolveCurrentAddress(int $clientId): array
     {
+        if ($clientId <= 0 || ! Schema::hasTable('client_addresses')) {
+            return ['street' => '', 'suburbLine' => ''];
+        }
+
         $row = DB::table('client_addresses')
             ->where('client_id', $clientId)
             ->where('is_current', 1)

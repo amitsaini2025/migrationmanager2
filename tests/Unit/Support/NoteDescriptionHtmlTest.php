@@ -119,6 +119,7 @@ class NoteDescriptionHtmlTest extends TestCase
         $trait = (string) file_get_contents(app_path('Traits/ClientCrmFollowups.php'));
         $routes = (string) file_get_contents(base_path('routes/clients.php'));
         $feedJs = (string) file_get_contents(public_path('js/crm/clients/tabs/activity-feed.js'));
+        $feedLoaderJs = (string) file_get_contents(public_path('js/crm/clients/detail-feed-loader.js'));
         $clientDetail = (string) file_get_contents(resource_path('views/crm/clients/detail.blade.php'));
         $companyDetail = (string) file_get_contents(resource_path('views/crm/companies/detail.blade.php'));
 
@@ -128,7 +129,7 @@ class NoteDescriptionHtmlTest extends TestCase
         Assert::assertStringContainsString('feed-item-show-more', $feedJs);
         Assert::assertStringContainsString('getActivityMessage', $clientDetail);
         Assert::assertStringContainsString('getActivityMessage', $companyDetail);
-        Assert::assertStringContainsString('v.message_truncated', $clientDetail);
+        Assert::assertStringContainsString('v.message_truncated', $feedLoaderJs);
         Assert::assertStringContainsString('v.message_truncated', $companyDetail);
     }
 }

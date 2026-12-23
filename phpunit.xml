@@ -24,6 +24,9 @@
     <env name="SESSION_DRIVER" value="array" force="true"/>
     <env name="QUEUE_CONNECTION" value="sync" force="true"/>
     <env name="MAIL_MAILER" value="array" force="true"/>
+    <env name="MAIL_FROM_NAME" value="Bansal Immigration" force="true"/>
+    <env name="BROADCAST_DRIVER" value="null" force="true"/>
+    <env name="BROADCAST_CONNECTION" value="null" force="true"/>
     <!-- Force isolated sqlite — never reuse .env Postgres. RefreshDatabase is banned in TestCase. -->
     <env name="DB_CONNECTION" value="sqlite" force="true"/>
     <env name="DB_DATABASE" value=":memory:" force="true"/>

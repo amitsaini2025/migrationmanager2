@@ -11,7 +11,7 @@ class OfficeVisitNotificationCreatedAtFormatTest extends TestCase
     public function test_office_visit_notification_payloads_use_iso8601_created_at(): void
     {
         $sources = [
-            base_path('app/Http/Controllers/CRM/OfficeVisitController.php'),
+            base_path('app/Services/OfficeVisitNotificationService.php'),
             base_path('app/Http/Controllers/CRM/CRMUtilityController.php'),
             base_path('app/Services/DashboardService.php'),
             base_path('app/Services/FrontDesk/CheckInNotificationService.php'),

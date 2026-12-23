@@ -154,6 +154,8 @@ class DibpReceiptHubdocTest extends TestCase
             Schema::create('admins', function (Blueprint $table) {
                 $table->id();
                 $table->string('client_id')->nullable();
+                $table->string('type')->nullable();
+                $table->unsignedBigInteger('user_id')->nullable();
                 $table->string('first_name')->nullable();
                 $table->unsignedTinyInteger('is_company')->nullable();
                 $table->timestamps();
@@ -164,6 +166,7 @@ class DibpReceiptHubdocTest extends TestCase
             ['id' => $id],
             [
                 'client_id' => 'C'.$id,
+                'type' => 'client',
                 'first_name' => 'Test',
                 'is_company' => 0,
                 'created_at' => now(),
@@ -249,6 +252,30 @@ class DibpReceiptHubdocTest extends TestCase
             Schema::create('signers', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('document_id')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasTable('client_matters')) {
+            Schema::create('client_matters', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('client_id')->nullable();
+                $table->string('client_unique_matter_no')->nullable();
+                $table->unsignedTinyInteger('matter_status')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasTable('activities_logs')) {
+            Schema::create('activities_logs', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('client_id')->nullable();
+                $table->unsignedBigInteger('created_by')->nullable();
+                $table->string('subject')->nullable();
+                $table->text('description')->nullable();
+                $table->string('activity_type')->nullable();
+                $table->unsignedTinyInteger('task_status')->nullable();
+                $table->unsignedTinyInteger('pin')->nullable();
                 $table->timestamps();
             });
         }

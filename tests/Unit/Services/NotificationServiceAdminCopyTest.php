@@ -72,6 +72,7 @@ class NotificationServiceAdminCopyTest extends TestCase
     {
         config([
             'mail.from.address' => 'info@bansalimmigration.com.au',
+            'mail.from.name' => 'Bansal Immigration',
             'mail.noreply.address' => 'noreply@bansalimmigration.com.au',
             'mail.info.address' => 'info@bansalimmigration.com.au',
         ]);

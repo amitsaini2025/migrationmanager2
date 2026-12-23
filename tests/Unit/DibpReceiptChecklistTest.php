@@ -31,6 +31,7 @@ class DibpReceiptChecklistTest extends TestCase
         ]);
 
         $this->createChecklistSchema();
+        $this->seedClient(20);
     }
 
     #[Test]
@@ -151,22 +152,15 @@ class DibpReceiptChecklistTest extends TestCase
             Schema::create('admins', function (Blueprint $table) {
                 $table->id();
                 $table->string('client_id')->nullable();
+                $table->string('type')->nullable();
+                $table->unsignedBigInteger('user_id')->nullable();
                 $table->string('first_name')->nullable();
                 $table->unsignedTinyInteger('is_company')->nullable();
                 $table->timestamps();
             });
         }
 
-        DB::table('admins')->updateOrInsert(
-            ['id' => 20],
-            [
-                'client_id' => 'C20',
-                'first_name' => 'Test',
-                'is_company' => 0,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
-        );
+        $this->seedClient(20);
 
         $staff = Staff::query()->create([
             'first_name' => 'Dibp',
@@ -259,16 +253,7 @@ class DibpReceiptChecklistTest extends TestCase
         Storage::fake('s3');
         $this->ensureAdminsTable();
 
-        DB::table('admins')->updateOrInsert(
-            ['id' => 20],
-            [
-                'client_id' => 'C20',
-                'first_name' => 'Test',
-                'is_company' => 0,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]
-        );
+        $this->seedClient(20);
 
         $staff = Staff::query()->create([
             'first_name' => 'Dibp',

@@ -68,7 +68,11 @@ class OriginalDocumentPathResolver
             return null;
         }
 
-        if (! Storage::disk('s3')->exists($normalized)) {
+        try {
+            if (! Storage::disk('s3')->exists($normalized)) {
+                return null;
+            }
+        } catch (\Throwable) {
             return null;
         }
 
@@ -118,8 +122,12 @@ class OriginalDocumentPathResolver
             }
 
             $key = $prefix.'/'.$docType.'/'.$myfileKey;
-            if ($disk->exists($key)) {
-                return ['disk' => 's3', 'key' => $key];
+            try {
+                if ($disk->exists($key)) {
+                    return ['disk' => 's3', 'key' => $key];
+                }
+            } catch (\Throwable) {
+                return null;
             }
         }
 

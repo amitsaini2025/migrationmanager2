@@ -80,9 +80,9 @@ class CompanyNominationForm956Test extends TestCase
 
         $detailMain = file_get_contents($this->projectPath('public/js/crm/clients/detail-main.js'));
         Assert::assertNotFalse($detailMain);
-        Assert::assertStringContainsString("$('#form956_doc_type').val(", $detailMain);
-        Assert::assertStringContainsString("$('#nominationdocuments-tab')", $detailMain);
-        Assert::assertStringContainsString("doc.doc_type === 'nomination'", $detailMain);
+        Assert::assertStringContainsString('$modal.find(\'#form956_doc_type\').val(', $detailMain);
+        Assert::assertStringContainsString('$(\'#nominationdocuments-tab\')', $detailMain);
+        Assert::assertStringContainsString('doc.doc_type === \'nomination\'', $detailMain);
         Assert::assertStringContainsString('window.initNominationDocDragDrop', $detailMain);
         Assert::assertStringContainsString('nomination-doc-drag-zone', $detailMain);
     }

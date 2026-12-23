@@ -8,6 +8,7 @@ use App\Models\ClientMatter;
 use App\Models\Note;
 use App\Models\Notification;
 use App\Models\Staff;
+use App\Support\ActionTaskGroup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -26,19 +27,19 @@ class EoiClientConfirmationNotificationService
 
             $client = $eoi->relationLoaded('client') ? $eoi->client : $eoi->client()->first();
             $clientName = $client
-                ? trim(($client->first_name ?? '') . ' ' . ($client->last_name ?? ''))
+                ? trim(($client->first_name ?? '').' '.($client->last_name ?? ''))
                 : 'Client';
             if ($clientName === '') {
                 $clientName = 'Client';
             }
 
-            $eoiNumber = $eoi->EOI_number ?? ('#' . $eoi->id);
+            $eoiNumber = $eoi->EOI_number ?? ('#'.$eoi->id);
 
             if ($eventType === 'amendment') {
                 $message = self::buildAmendmentMessage($eoi, $clientNotes);
                 $notificationType = 'eoi_amendment';
             } elseif ($eventType === 'confirmation') {
-                $message = $clientName . ' confirmed EOI details for EOI #' . $eoiNumber;
+                $message = $clientName.' confirmed EOI details for EOI #'.$eoiNumber;
                 $notificationType = 'eoi_confirmation';
             } else {
                 return;
@@ -51,12 +52,12 @@ class EoiClientConfirmationNotificationService
 
             // Bell notification: verifier (staff who verified/sent the EOI email) only.
             $notificationRecipientIds = collect();
-            if (!empty($eoi->checked_by)) {
+            if (! empty($eoi->checked_by)) {
                 $notificationRecipientIds->push((int) $eoi->checked_by);
             }
 
             foreach ($notificationRecipientIds as $receiverStaffId) {
-                if (!Staff::where('id', $receiverStaffId)->exists()) {
+                if (! Staff::where('id', $receiverStaffId)->exists()) {
                     continue;
                 }
                 try {
@@ -70,11 +71,19 @@ class EoiClientConfirmationNotificationService
                         'receiver_status' => 0,
                         'seen' => 0,
                     ]);
-                    $unreadCount = (int) DB::table('notifications')
-                        ->where('receiver_id', $receiverStaffId)
-                        ->where('receiver_status', 0)
-                        ->count();
-                    broadcast(new NotificationCountUpdated($receiverStaffId, $unreadCount, $message, $notificationUrl));
+                    try {
+                        $unreadCount = (int) DB::table('notifications')
+                            ->where('receiver_id', $receiverStaffId)
+                            ->where('receiver_status', 0)
+                            ->count();
+                        broadcast(new NotificationCountUpdated($receiverStaffId, $unreadCount, $message, $notificationUrl));
+                    } catch (\Exception $e) {
+                        Log::warning('EOI client response: failed to broadcast notification count', [
+                            'eoi_id' => $eoi->id,
+                            'receiver_id' => $receiverStaffId,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
                 } catch (\Exception $e) {
                     Log::warning('EOI client response: failed to notify staff member', [
                         'eoi_id' => $eoi->id,
@@ -88,8 +97,8 @@ class EoiClientConfirmationNotificationService
             // Assigned action: Person Assisting on the matter only.
             // Both land under the Action page EOI/ROI filter; Type shows Amendment vs Confirmation.
             $taskGroup = $eventType === 'amendment'
-                ? \App\Support\ActionTaskGroup::EOI_AMENDMENT
-                : \App\Support\ActionTaskGroup::EOI_CONFIRMATION;
+                ? ActionTaskGroup::EOI_AMENDMENT
+                : ActionTaskGroup::EOI_CONFIRMATION;
             try {
                 self::createPersonAssistingAction(
                     $clientId,
@@ -155,7 +164,7 @@ class EoiClientConfirmationNotificationService
             $personAssistingId = (int) ($matter->sel_person_assisting ?? 0);
             if ($personAssistingId <= 0) {
                 $result['action'] = 'skipped';
-                $result['reason'] = ($result['reason'] ? $result['reason'] . '; ' : '') . 'No Person Assisting on matter';
+                $result['reason'] = ($result['reason'] ? $result['reason'].'; ' : '').'No Person Assisting on matter';
             } elseif (self::hasOpenAmendmentAction($clientId, $personAssistingId, $eoiNumber)) {
                 $result['action'] = 'skipped';
             } elseif ($dryRun) {
@@ -166,27 +175,27 @@ class EoiClientConfirmationNotificationService
                     (int) $matter->id,
                     $message,
                     $matter,
-                    \App\Support\ActionTaskGroup::EOI_AMENDMENT
+                    ActionTaskGroup::EOI_AMENDMENT
                 );
                 $result['action'] = $created ? 'created' : 'skipped';
             }
         }
 
-        if (!$withNotifications) {
+        if (! $withNotifications) {
             return $result;
         }
 
         $verifierId = (int) ($eoi->checked_by ?? 0);
         if ($verifierId <= 0) {
             $result['notification'] = 'skipped';
-            $result['reason'] = ($result['reason'] ? $result['reason'] . '; ' : '') . 'No verifier (checked_by)';
+            $result['reason'] = ($result['reason'] ? $result['reason'].'; ' : '').'No verifier (checked_by)';
 
             return $result;
         }
 
-        if (!Staff::where('id', $verifierId)->exists()) {
+        if (! Staff::where('id', $verifierId)->exists()) {
             $result['notification'] = 'skipped';
-            $result['reason'] = ($result['reason'] ? $result['reason'] . '; ' : '') . 'Verifier staff record not found';
+            $result['reason'] = ($result['reason'] ? $result['reason'].'; ' : '').'Verifier staff record not found';
 
             return $result;
         }
@@ -214,11 +223,19 @@ class EoiClientConfirmationNotificationService
                 'receiver_status' => 0,
                 'seen' => 0,
             ]);
-            $unreadCount = (int) DB::table('notifications')
-                ->where('receiver_id', $verifierId)
-                ->where('receiver_status', 0)
-                ->count();
-            broadcast(new NotificationCountUpdated($verifierId, $unreadCount, $message, $notificationUrl));
+            try {
+                $unreadCount = (int) DB::table('notifications')
+                    ->where('receiver_id', $verifierId)
+                    ->where('receiver_status', 0)
+                    ->count();
+                broadcast(new NotificationCountUpdated($verifierId, $unreadCount, $message, $notificationUrl));
+            } catch (\Exception $e) {
+                Log::warning('EOI amendment backfill: failed to broadcast notification count', [
+                    'eoi_id' => $eoi->id,
+                    'receiver_id' => $verifierId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
             $result['notification'] = 'created';
         } catch (\Exception $e) {
             Log::warning('EOI amendment backfill: failed to create verifier notification', [
@@ -227,7 +244,7 @@ class EoiClientConfirmationNotificationService
                 'error' => $e->getMessage(),
             ]);
             $result['notification'] = 'failed';
-            $result['reason'] = ($result['reason'] ? $result['reason'] . '; ' : '') . 'Notification error: ' . $e->getMessage();
+            $result['reason'] = ($result['reason'] ? $result['reason'].'; ' : '').'Notification error: '.$e->getMessage();
         }
 
         return $result;
@@ -237,17 +254,17 @@ class EoiClientConfirmationNotificationService
     {
         $client = $eoi->relationLoaded('client') ? $eoi->client : $eoi->client()->first();
         $clientName = $client
-            ? trim(($client->first_name ?? '') . ' ' . ($client->last_name ?? ''))
+            ? trim(($client->first_name ?? '').' '.($client->last_name ?? ''))
             : 'Client';
         if ($clientName === '') {
             $clientName = 'Client';
         }
 
-        $eoiNumber = $eoi->EOI_number ?? ('#' . $eoi->id);
-        $message = $clientName . ' requested amendments for EOI #' . $eoiNumber;
+        $eoiNumber = $eoi->EOI_number ?? ('#'.$eoi->id);
+        $message = $clientName.' requested amendments for EOI #'.$eoiNumber;
         $notes = $clientNotes ?? $eoi->client_confirmation_notes;
         if ($notes !== null && trim((string) $notes) !== '') {
-            $message .= '. Notes: ' . trim((string) $notes);
+            $message .= '. Notes: '.trim((string) $notes);
         }
 
         return $message;
@@ -265,8 +282,8 @@ class EoiClientConfirmationNotificationService
             ->where('is_action', 1)
             ->where('type', 'client')
             ->where('status', '<>', '1')
-            ->where('task_group', \App\Support\ActionTaskGroup::EOI_AMENDMENT)
-            ->where('description', 'like', '%EOI #' . $eoiNumber . '%')
+            ->where('task_group', ActionTaskGroup::EOI_AMENDMENT)
+            ->where('description', 'like', '%EOI #'.$eoiNumber.'%')
             ->exists();
     }
 
@@ -280,18 +297,18 @@ class EoiClientConfirmationNotificationService
             ->where('sender_id', $clientId)
             ->where('receiver_id', $receiverId)
             ->where('notification_type', 'eoi_amendment')
-            ->where('message', 'like', '%' . $eoiNumber . '%')
+            ->where('message', 'like', '%'.$eoiNumber.'%')
             ->exists();
     }
 
     protected static function buildEoiNotificationUrl(int $clientId, ?ClientMatter $matter): string
     {
-        $notificationUrl = url('/clients/detail/' . base64_encode(convert_uuencode((string) $clientId)));
-        if ($matter && !empty($matter->client_unique_matter_no)) {
-            $notificationUrl .= '/' . $matter->client_unique_matter_no;
+        $notificationUrl = url('/clients/detail/'.base64_encode(convert_uuencode((string) $clientId)));
+        if ($matter && ! empty($matter->client_unique_matter_no)) {
+            $notificationUrl .= '/'.$matter->client_unique_matter_no;
         }
 
-        return $notificationUrl . '/eoiroi';
+        return $notificationUrl.'/eoiroi';
     }
 
     protected static function createPersonAssistingAction(
@@ -306,11 +323,11 @@ class EoiClientConfirmationNotificationService
         }
 
         $personAssistingId = (int) ($matter->sel_person_assisting ?? 0);
-        if ($personAssistingId <= 0 || !Staff::where('id', $personAssistingId)->exists()) {
+        if ($personAssistingId <= 0 || ! Staff::where('id', $personAssistingId)->exists()) {
             return false;
         }
 
-        $actionNote = new Note();
+        $actionNote = new Note;
         $actionNote->user_id = $clientId;
         $actionNote->client_id = $clientId;
         $actionNote->matter_id = $matterId;
@@ -322,7 +339,7 @@ class EoiClientConfirmationNotificationService
         $actionNote->is_action = 1;
         $actionNote->status = '0';
         $actionNote->pin = 0;
-        $actionNote->unique_group_id = 'group_' . uniqid('', true);
+        $actionNote->unique_group_id = 'group_'.uniqid('', true);
         $actionNote->save();
 
         return true;

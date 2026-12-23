@@ -7,6 +7,7 @@ use App\Http\Middleware\VerifyCsrfToken;
 use App\Models\PersonalDocumentType;
 use App\Models\Staff;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Assert;
@@ -25,6 +26,9 @@ class CompanyDocumentCategoryTest extends TestCase
         ]);
 
         $this->createPersonalDocumentTypeSchema();
+        $this->seedClient(42);
+        $this->seedClient(7);
+        $this->seedClient(99);
     }
 
     #[Test]
@@ -180,5 +184,30 @@ class CompanyDocumentCategoryTest extends TestCase
                 $table->timestamps();
             });
         }
+
+        if (! Schema::hasTable('admins')) {
+            Schema::create('admins', function (Blueprint $table) {
+                $table->id();
+                $table->string('client_id')->nullable();
+                $table->string('type')->nullable();
+                $table->unsignedBigInteger('user_id')->nullable();
+                $table->string('first_name')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    private function seedClient(int $id): void
+    {
+        DB::table('admins')->updateOrInsert(
+            ['id' => $id],
+            [
+                'client_id' => 'C'.$id,
+                'type' => 'client',
+                'first_name' => 'Test',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
     }
 }

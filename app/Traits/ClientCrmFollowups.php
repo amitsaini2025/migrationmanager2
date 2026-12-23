@@ -477,26 +477,25 @@ trait ClientCrmFollowups
 
         $excludeId = (int) $validated['exclude_id'];
         $term = '%'.$validated['q'].'%';
-        $likeOperator = 'ILIKE';
 
         if (! StaffClientVisibility::canAccessClientOrLead($excludeId, Auth::user())) {
             return response()->json(StaffClientVisibility::unauthorizedPayload(), 403);
         }
 
-        $applySearch = function ($builder) use ($likeOperator, $term, $excludeId) {
+        $applySearch = function ($builder) use ($term, $excludeId) {
             return $builder
                 ->whereNull('is_deleted')
                 ->where(function ($q) {
                     $q->where('is_archived', 0)->orWhereNull('is_archived');
                 })
                 ->where('id', '!=', $excludeId)
-                ->where(function ($q) use ($likeOperator, $term) {
-                    $q->where('phone', $likeOperator, $term)
-                        ->orWhere('email', $likeOperator, $term)
-                        ->orWhere('first_name', $likeOperator, $term)
-                        ->orWhere('last_name', $likeOperator, $term)
-                        ->orWhere('client_id', $likeOperator, $term)
-                        ->orWhereRaw("CONCAT(first_name, ' ', last_name) ILIKE ?", [$term]);
+                ->where(function ($q) use ($term) {
+                    $q->whereLike('phone', $term)
+                        ->orWhereLike('email', $term)
+                        ->orWhereLike('first_name', $term)
+                        ->orWhereLike('last_name', $term)
+                        ->orWhereLike('client_id', $term)
+                        ->orWhereRaw("LOWER(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))) LIKE ?", [strtolower($term)]);
                 })
                 ->select('id', 'first_name', 'last_name', 'email', 'phone', 'client_id', 'type')
                 ->orderByDesc('id')

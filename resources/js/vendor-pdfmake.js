@@ -5,5 +5,5 @@
 import pdfMake from 'pdfmake/build/pdfmake.js';
 import vfs from 'pdfmake/build/vfs_fonts.js';
 
-pdfMake.vfs = vfs;
+pdfMake.addVirtualFileSystem(vfs);
 window.pdfMake = pdfMake;

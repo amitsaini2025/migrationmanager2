@@ -72,6 +72,7 @@ class Kernel extends ConsoleKernel
         // CRM: align admins.type with active matters
         '\App\Console\Commands\PromoteLeadsWithActiveMatters',
         '\App\Console\Commands\BackfillCompanyContacts',
+        '\App\Console\Commands\MoveIndiaMattersToMelbourne',
 
         // Visa Sheet Diagnostics
         '\App\Console\Commands\DiagnoseVisaSheet',

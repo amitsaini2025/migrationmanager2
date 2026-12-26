@@ -2,11 +2,11 @@
 
 namespace App\Services\BansalAppointmentSync;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
+use Exception;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
-use Exception;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class BansalApiClient
 {
@@ -47,15 +47,15 @@ class BansalApiClient
             // Laravel 12: Cleaner HTTP client with throw()
             $response = $this->client()
                 ->get("{$this->baseUrl}/appointments/recent", [
-                    'minutes' => $minutes
+                    'minutes' => $minutes,
                 ]);
 
             $data = $response->json();
 
             // Laravel 12: Use throw_if for cleaner validation
             throw_if(
-                !isset($data['success']) || $data['success'] !== true,
-                new Exception("API returned unsuccessful response: " . json_encode($data))
+                ! isset($data['success']) || $data['success'] !== true,
+                new Exception('API returned unsuccessful response: '.json_encode($data))
             );
 
             return $data['data'] ?? [];
@@ -63,7 +63,7 @@ class BansalApiClient
             Log::error('Bansal API Client Error', [
                 'method' => 'getRecentAppointments',
                 'error' => $e->getMessage(),
-                'minutes' => $minutes
+                'minutes' => $minutes,
             ]);
             throw $e;
         }
@@ -88,14 +88,51 @@ class BansalApiClient
             }
 
             $data = $response->json();
+
             return $data['data'] ?? null;
         } catch (Exception $e) {
             Log::error('Bansal API Client Error', [
                 'method' => 'getAppointmentById',
                 'id' => $id,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return null;
+        }
+    }
+
+    /**
+     * Check whether a Bansal appointment ID currently exists.
+     * Throws when the API fails for any reason other than 404, so callers
+     * do not treat an outage as a missing appointment.
+     */
+    public function appointmentExists(int $id): bool
+    {
+        try {
+            $response = Http::timeout($this->timeout)
+                ->withToken($this->apiToken)
+                ->acceptJson()
+                ->get("{$this->baseUrl}/appointments/{$id}");
+
+            if ($response->status() === 404) {
+                return false;
+            }
+
+            if ($response->failed()) {
+                throw new Exception("API request failed: {$response->status()}");
+            }
+
+            $data = $response->json();
+
+            return isset($data['data']['id']) || isset($data['data']['appointment_id']);
+        } catch (Exception $e) {
+            Log::error('Bansal API Client Error', [
+                'method' => 'appointmentExists',
+                'id' => $id,
+                'error' => $e->getMessage(),
+            ]);
+
+            throw $e;
         }
     }
 
@@ -111,7 +148,7 @@ class BansalApiClient
                     'start_date' => $startDate,
                     'end_date' => $endDate,
                     'page' => $page,
-                    'per_page' => 100
+                    'per_page' => 100,
                 ]);
 
             if ($response->failed()) {
@@ -124,7 +161,7 @@ class BansalApiClient
                 'method' => 'getAppointmentsByDateRange',
                 'error' => $e->getMessage(),
                 'start_date' => $startDate,
-                'end_date' => $endDate
+                'end_date' => $endDate,
             ]);
             throw $e;
         }
@@ -139,7 +176,7 @@ class BansalApiClient
             $response = $this->client()->post("{$this->baseUrl}/appointments/add-appointment", $payload);
             $data = $response->json();
 
-            if (!($data['success'] ?? false)) {
+            if (! ($data['success'] ?? false)) {
                 $message = $data['message'] ?? 'Unable to create appointment via booking portal. Please try again.';
 
                 Log::warning('Bansal API create appointment returned unsuccessful response', [
@@ -198,8 +235,9 @@ class BansalApiClient
             return $response->successful();
         } catch (Exception $e) {
             Log::error('Bansal API Connection Test Failed', [
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }
@@ -212,7 +250,7 @@ class BansalApiClient
         try {
             $payload = ['type' => $type];
 
-            if (!empty($reason) && $type === 'cancel') {
+            if (! empty($reason) && $type === 'cancel') {
                 $payload['cancel_reason'] = $reason;
             }
 
@@ -225,7 +263,7 @@ class BansalApiClient
                 'appointment_id' => $appointmentId,
                 'type' => $type,
                 'reason' => $reason,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             throw $e;
@@ -242,8 +280,7 @@ class BansalApiClient
         ?string $meetingType = null,
         ?string $preferredLanguage = null,
         bool $includeCrmExtraSlots = false
-    ): array
-    {
+    ): array {
         try {
             $payload = [
                 'appointment_id' => $appointmentId,
@@ -303,14 +340,14 @@ class BansalApiClient
 
     /**
      * Get date/time backend configuration from Bansal API.
-     * 
-     * @param string $specificService Service type: 'consultation', 'paid-consultation', 'overseas-enquiry'
-     * @param string $serviceType Enquiry type: 'permanent-residency', 'temporary-residency', etc.
-     * @param string $location Location: 'adelaide' or 'melbourne'
-     * @param int $slotOverwrite If 1, disabledatesarray will be blank (allows booking on blocked dates)
-     * @param ?bool $isPaid Melbourne routing (omit when null, e.g. Adelaide)
-     * @param ?string $preferredLanguage Melbourne routing (omit when null)
-     * @param bool $includeCrmExtraSlots If true, extra CRM-only slots after end time are included
+     *
+     * @param  string  $specificService  Service type: 'consultation', 'paid-consultation', 'overseas-enquiry'
+     * @param  string  $serviceType  Enquiry type: 'permanent-residency', 'temporary-residency', etc.
+     * @param  string  $location  Location: 'adelaide' or 'melbourne'
+     * @param  int  $slotOverwrite  If 1, disabledatesarray will be blank (allows booking on blocked dates)
+     * @param  ?bool  $isPaid  Melbourne routing (omit when null, e.g. Adelaide)
+     * @param  ?string  $preferredLanguage  Melbourne routing (omit when null)
+     * @param  bool  $includeCrmExtraSlots  If true, extra CRM-only slots after end time are included
      * @return array API response with duration, weeks, start_time, end_time, disabledatesarray
      */
     public function getDateTimeBackend(
@@ -342,7 +379,7 @@ class BansalApiClient
             $response = $this->client()->post("{$this->baseUrl}/appointments/get-datetime-backend", $payload);
             $data = $response->json();
 
-            if (!($data['success'] ?? false)) {
+            if (! ($data['success'] ?? false)) {
                 $message = $data['message'] ?? 'Unable to fetch date/time backend configuration. Please try again.';
 
                 Log::warning('Bansal API getDateTimeBackend returned unsuccessful response', [
@@ -393,15 +430,15 @@ class BansalApiClient
 
     /**
      * Get disabled date/time slots from Bansal API.
-     * 
-     * @param string $specificService Service type: 'consultation', 'paid-consultation', 'overseas-enquiry'
-     * @param string $serviceType Enquiry type: 'permanent-residency', 'temporary-residency', etc.
-     * @param string $location Location: 'adelaide' or 'melbourne'
-     * @param string $selectedDate Selected date in dd/mm/yyyy format
-     * @param int $slotOverwrite If 1, disabledtimeslotes will be blank (allows booking on blocked slots)
-     * @param ?bool $isPaid Melbourne routing (omit when null)
-     * @param ?string $preferredLanguage Melbourne routing (omit when null)
-     * @param bool $includeCrmExtraSlots Leave false for CRM slot listing. The Bansal API puts extra slot times in disabledtimeslotes, which the UI hides.
+     *
+     * @param  string  $specificService  Service type: 'consultation', 'paid-consultation', 'overseas-enquiry'
+     * @param  string  $serviceType  Enquiry type: 'permanent-residency', 'temporary-residency', etc.
+     * @param  string  $location  Location: 'adelaide' or 'melbourne'
+     * @param  string  $selectedDate  Selected date in dd/mm/yyyy format
+     * @param  int  $slotOverwrite  If 1, disabledtimeslotes will be blank (allows booking on blocked slots)
+     * @param  ?bool  $isPaid  Melbourne routing (omit when null)
+     * @param  ?string  $preferredLanguage  Melbourne routing (omit when null)
+     * @param  bool  $includeCrmExtraSlots  Leave false for CRM slot listing. The Bansal API puts extra slot times in disabledtimeslotes, which the UI hides.
      * @return array API response with disabledtimeslotes array
      */
     public function getDisabledDateTime(
@@ -435,7 +472,7 @@ class BansalApiClient
             $response = $this->client()->post("{$this->baseUrl}/appointments/get-disabled-datetime", $payload);
             $data = $response->json();
 
-            if (!($data['success'] ?? false)) {
+            if (! ($data['success'] ?? false)) {
                 $message = $data['message'] ?? 'Unable to fetch disabled date/time slots. Please try again.';
 
                 Log::warning('Bansal API getDisabledDateTime returned unsuccessful response', [
@@ -485,4 +522,3 @@ class BansalApiClient
         }
     }
 }
-

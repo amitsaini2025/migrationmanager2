@@ -35,6 +35,7 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\BackfillBansalAppointments',
         '\App\Console\Commands\RetryInvalidEnquiryTypeSync',
         '\App\Console\Commands\RetryAppointmentNotFoundSync',
+        '\App\Console\Commands\RestoreMissingBansalAppointments',
         '\App\Console\Commands\MigrateKunalCalendarAppointments',
 
         // Signature Management System Commands

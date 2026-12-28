@@ -7,7 +7,7 @@
 	<section class="section">
 		<div class="section-body">
 			<div class="server-error">
-				@include('../Elements/flash-message')
+				@include('Elements.flash-message')
 			</div>
 			<div class="custom-error-msg">
 			</div>
@@ -132,6 +132,12 @@
 									}
 									?>
 								</div>
+							</div>
+							<div class="form-group">
+								<label for="eoi_dashboard_enabled"><strong>EOI Dashboard</strong></label>
+								<p class="form-control-plaintext">
+									@if($fetchedData->canAccessEoiDashboard()) <span class="badge badge-info">On</span> @else <span class="badge badge-secondary">Off</span> @endif
+								</p>
 							</div>
 							<div class="form-group">
 								<label for="sheet_access"><strong>CRM sheets</strong></label>

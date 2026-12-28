@@ -150,6 +150,12 @@
                     <span>Admin Console</span>
                 </a>
                 @endif
+                @if(Auth::user() instanceof \App\Models\Staff && Auth::user()->canAccessEoiDashboard())
+                <a href="{{ route('eoi-dashboard') }}">
+                    @icon('fa-tachometer-alt')
+                    <span>EOI Dashboard</span>
+                </a>
+                @endif
                 <div class="dropdown-divider"></div>
                 <a href="javascript:void(0)" class="text-danger dropdown-item" data-logout="all">
                     @icon('fa-sign-out-alt')

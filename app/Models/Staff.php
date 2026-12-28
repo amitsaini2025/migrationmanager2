@@ -61,6 +61,7 @@ class Staff extends Authenticatable
         'profile_access_enabled',
         'grant_super_admin_access',
         'bulk_download_enabled',
+        'eoi_dashboard_enabled',
     ];
 
     /**
@@ -82,6 +83,7 @@ class Staff extends Authenticatable
         'profile_access_enabled' => 'boolean',
         'grant_super_admin_access' => 'boolean',
         'bulk_download_enabled' => 'boolean',
+        'eoi_dashboard_enabled' => 'boolean',
         'token_generated_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
@@ -209,7 +211,7 @@ class Staff extends Authenticatable
     /**
      * Scope for active staff (status = 1).
      */
-    public function scopeActive($query)
+    public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', 1);
     }
@@ -217,9 +219,9 @@ class Staff extends Authenticatable
     /**
      * Exclude staff explicitly marked inactive (status = 0); include active (1) and legacy NULL rows.
      */
-    public function scopeAssignableForMatterDropdowns($query)
+    public function scopeAssignableForMatterDropdowns(Builder $query): Builder
     {
-        return $query->where(function ($q) {
+        return $query->where(function (Builder $q) {
             $q->whereNull('status')->orWhere('status', '<>', 0);
         });
     }
@@ -278,6 +280,19 @@ class Staff extends Authenticatable
             ->whereIn('role', $roleIds)
             ->orderBy('first_name')
             ->orderBy('last_name');
+    }
+
+    /**
+     * Super Admin (role 1) always has EOI Dashboard access.
+     * Other staff need the per-staff switch, which defaults to off.
+     */
+    public function canAccessEoiDashboard(): bool
+    {
+        if ((int) ($this->role ?? 0) === 1) {
+            return true;
+        }
+
+        return (bool) ($this->eoi_dashboard_enabled ?? false);
     }
 
     /**

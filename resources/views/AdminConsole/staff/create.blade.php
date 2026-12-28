@@ -16,7 +16,7 @@
 	<section class="section">
 		<div class="section-body">
 		<div class="server-error">
-				@include('../Elements/flash-message')
+				@include('Elements.flash-message')
 			</div>
 			<div class="custom-error-msg">
 			</div>
@@ -222,6 +222,8 @@
                                         <small class="text-muted d-block">Off for new staff. When on, they can select documents and download them as a ZIP. Their role must also allow bulk download.</small>
                                     </div>
                                 </div>
+
+                                @include('AdminConsole.staff.partials.eoi-dashboard-access', ['eoiDashboardEnabled' => (int) old('role') === 1])
 
                                 @include('AdminConsole.staff.partials.sheet-access', ['sheetDefinitions' => $sheetDefinitions, 'selectedSheetKeys' => $selectedSheetKeys])
 

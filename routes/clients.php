@@ -18,6 +18,7 @@ use App\Http\Controllers\CRM\EmailLabelController;
 use App\Http\Controllers\CRM\EmailLogAttachmentController;
 use App\Http\Controllers\CRM\EmailUploadController;
 use App\Http\Controllers\CRM\EmailVerificationController;
+use App\Http\Controllers\CRM\EoiDashboardController;
 use App\Http\Controllers\CRM\EoiRoiSheetController;
 use App\Http\Controllers\CRM\Form956Controller;
 use App\Http\Controllers\CRM\LmtSheetController;
@@ -63,6 +64,7 @@ Route::post('/edit-test-scores', [ClientsController::class, 'editTestScores'])->
 Route::get('/clients/partner-eoi-data/{partnerId}', [ClientPersonalDetailsController::class, 'getPartnerEoiData'])->name('clients.partnerEoiData');
 
 /* ---------- Sheets ---------- */
+Route::get('/eoi-dashboard', [EoiDashboardController::class, 'index'])->name('eoi-dashboard');
 Route::get('/clients/sheets/eoi-roi', [EoiRoiSheetController::class, 'index'])->name('clients.sheets.eoi-roi');
 Route::get('/clients/sheets/eoi-roi/insights', [EoiRoiSheetController::class, 'insights'])->name('clients.sheets.eoi-roi.insights');
 Route::post('/clients/sheets/eoi-roi/{eoiId}/toggle-pin', [EoiRoiSheetController::class, 'togglePin'])->name('clients.sheets.eoi-roi.toggle-pin');

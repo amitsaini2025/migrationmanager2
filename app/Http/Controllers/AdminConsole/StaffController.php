@@ -150,6 +150,7 @@ class StaffController extends Controller
             $obj->team = @$requestData['team'];
             $obj->show_dashboard_per = isset($requestData['show_dashboard_per']) ? 1 : 0;
             $obj->bulk_download_enabled = $request->boolean('bulk_download_enabled');
+            $obj->eoi_dashboard_enabled = $this->eoiDashboardEnabledForRole((int) $obj->role, $request);
             $obj->permission = (isset($requestData['permission']) && is_array($requestData['permission']))
                 ? implode(',', $requestData['permission'])
                 : '';
@@ -183,7 +184,7 @@ class StaffController extends Controller
     /**
      * Show edit staff form.
      */
-    public function edit($id)
+    public function edit(int|string $id)
     {
         $check = $this->checkAuthorizationAction('user_management', 'edit', Auth::user()->role);
         if ($check) {
@@ -225,7 +226,7 @@ class StaffController extends Controller
     /**
      * Update staff.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         try {
             $check = $this->checkAuthorizationAction('user_management', 'update', Auth::user()->role);
@@ -283,6 +284,7 @@ class StaffController extends Controller
             $obj->sheet_access = $this->normalizeStaffSheetAccess($requestData['sheet_access'] ?? null);
             $obj->show_dashboard_per = isset($requestData['show_dashboard_per']) ? 1 : 0;
             $obj->bulk_download_enabled = $request->boolean('bulk_download_enabled');
+            $obj->eoi_dashboard_enabled = $this->eoiDashboardEnabledForRole((int) $obj->role, $request);
             $obj->is_migration_agent = isset($requestData['is_migration_agent']) ? 1 : 0;
 
             if (isset($requestData['is_migration_agent'])) {
@@ -369,7 +371,7 @@ class StaffController extends Controller
     /**
      * View staff details.
      */
-    public function view(Request $request, $id)
+    public function view(Request $request, int|string $id)
     {
         if (! isset($id) || $id === '' || ! is_numeric($id) || (int) $id <= 0) {
             return redirect()->route('adminconsole.staff.active')->with('error', 'Invalid staff ID.');
@@ -385,6 +387,18 @@ class StaffController extends Controller
         $fetchedData->country_code = $this->normalizeCountryCode($fetchedData->country_code ?? null);
 
         return view('AdminConsole.staff.view', compact(['fetchedData']));
+    }
+
+    /**
+     * Super Admin always keeps EOI Dashboard on. Other roles follow the checkbox.
+     */
+    private function eoiDashboardEnabledForRole(int $role, Request $request): bool
+    {
+        if ($role === 1) {
+            return true;
+        }
+
+        return $request->boolean('eoi_dashboard_enabled');
     }
 
     /**
@@ -410,7 +424,7 @@ class StaffController extends Controller
     /**
      * Normalize staff country code. Falls back to AU when invalid/empty.
      */
-    private function normalizeCountryCode($input): string
+    private function normalizeCountryCode(mixed $input): string
     {
         $countryCode = trim((string) $input);
         if ($countryCode === '') {

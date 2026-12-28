@@ -228,17 +228,17 @@
                         @icon('fa-trash') Delete
                     </button>
                 </div>
-
-                {{-- Workflow Section - Compact Version inside form --}}
-                <div id="workflow-section-compact" style="display:none; margin-top: 20px; padding-top: 20px; border-top: 2px solid #e0e0e0;">
-                    <h4 style="font-size: 16px; margin-bottom: 15px; color: #333;">
-                        @icon('fa-tasks') Workflow & Client Confirmation
-                    </h4>
-                    <div id="workflow-content-compact">
-                        <!-- Workflow content will be loaded dynamically -->
-                    </div>
-                </div>
             </form>
+        </div>
+
+        {{-- Workflow & Client Confirmation --}}
+        <div class="eoi-roi-section" id="workflow-section-compact" style="display:none;">
+            <h3>
+                @icon('fa-tasks') Workflow & Client Confirmation
+            </h3>
+            <div id="workflow-content-compact">
+                <!-- Workflow content will be loaded dynamically -->
+            </div>
         </div>
 
         {{-- Points Summary Section --}}

@@ -15,7 +15,13 @@ class EoiRoiTabViewTest extends TestCase
 
         $this->assertStringContainsString('id="eoi-roi-alerts-section"', $blade);
         $this->assertStringContainsString('Workflow & Client Confirmation', $blade);
+        $this->assertStringContainsString('id="workflow-section-compact"', $blade);
         $this->assertStringContainsString('Points Summary', $blade);
+        $this->assertTrue(
+            strpos($blade, 'id="workflow-section-compact"') < strpos($blade, 'id="points-summary-section"'),
+            'Workflow section should appear above Points Summary.'
+        );
+        $this->assertStringNotContainsString('Workflow Section - Compact Version inside form', $blade);
         $this->assertStringContainsString('btn-add-eoi', $blade);
         $this->assertStringContainsString('eoi-compose-modal', $blade);
         $this->assertStringContainsString('eoi-password', $blade);
@@ -32,5 +38,8 @@ class EoiRoiTabViewTest extends TestCase
         $this->assertStringContainsString('btn-open-workflow-tab', $js);
         $this->assertStringContainsString('Send to Client', $js);
         $this->assertStringContainsString('Verify EOI Details', $js);
+        $this->assertStringContainsString('syncStandaloneWorkflow', $js);
+        $this->assertStringContainsString('btn-resend-email', $js);
+        $this->assertStringContainsString('btn-resolve-amendment', $js);
     }
 }

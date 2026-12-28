@@ -10,6 +10,8 @@
     const state = {
         clientId: null,
         selectedEoiId: null,
+        workflowEoiId: null,
+        lastWorkflowEoi: null,
         eoiRecords: [],
         currentPoints: null,
         workflowContext: null
@@ -67,6 +69,7 @@
             state.eoiRecords = window.tempEoiData;
             renderEoiTable();
             loadAlerts();
+            syncStandaloneWorkflow();
             delete window.tempEoiData;
         }
         
@@ -191,6 +194,7 @@
                     state.eoiRecords = response.data;
                     renderEoiTable();
                     loadAlerts();
+                    syncStandaloneWorkflow();
                     
                     // Always show points section and load points calculation
                     $('#points-summary-section').show();
@@ -250,7 +254,6 @@
     // Hide form
     function hideForm() {
         $('#eoi-roi-form-section').slideUp();
-        $('#workflow-section-compact').slideUp();
         resetForm();
     }
 
@@ -290,6 +293,7 @@
                     $('#btn-delete-eoi').show();
                     $('#eoi-roi-form-section').slideDown();
                     state.selectedEoiId = eoiId;
+                    state.workflowEoiId = eoiId;
                     
                     // Load workflow section
                     loadWorkflowSection(eoiId);
@@ -392,6 +396,9 @@
             success: function(response) {
                 if (response.success) {
                     showNotification(response.message, 'success');
+                    if (response.data && response.data.id) {
+                        state.workflowEoiId = response.data.id;
+                    }
                     hideForm();
                     loadEoiRecords();
                     loadPoints(); // Refresh points
@@ -441,6 +448,10 @@
             success: function(response) {
                 if (response.success) {
                     showNotification(response.message, 'success');
+                    if (state.workflowEoiId == state.selectedEoiId) {
+                        state.workflowEoiId = null;
+                        state.lastWorkflowEoi = null;
+                    }
                     hideForm();
                     loadEoiRecords();
                     loadPoints();
@@ -622,6 +633,10 @@
 
                 state.workflowContext = response.workflow || null;
                 renderAlerts(response.data || []);
+                if (state.lastWorkflowEoi) {
+                    renderWorkflowSection(state.lastWorkflowEoi);
+                    $('#workflow-section-compact').show();
+                }
             },
             error: function() {
                 $('#eoi-roi-alerts-section').hide();
@@ -905,15 +920,42 @@
         init: initEoiRoi
     };
 
+    function resolveWorkflowEoiId() {
+        if (state.workflowEoiId && state.eoiRecords.some(function(eoi) { return eoi.id == state.workflowEoiId; })) {
+            return state.workflowEoiId;
+        }
+
+        if (state.selectedEoiId && state.eoiRecords.some(function(eoi) { return eoi.id == state.selectedEoiId; })) {
+            return state.selectedEoiId;
+        }
+
+        return state.eoiRecords.length ? state.eoiRecords[0].id : null;
+    }
+
+    function syncStandaloneWorkflow() {
+        const eoiId = resolveWorkflowEoiId();
+        if (!eoiId) {
+            state.workflowEoiId = null;
+            state.lastWorkflowEoi = null;
+            $('#workflow-section-compact').hide();
+            $('#workflow-content-compact').empty();
+            return;
+        }
+
+        state.workflowEoiId = eoiId;
+        loadWorkflowSection(eoiId);
+    }
+
     // Load workflow status and actions
     function loadWorkflowSection(eoiId) {
         console.log('[EOI-ROI] Loading workflow for EOI:', eoiId);
-        
-        const eoi = state.eoiRecords.find(e => e.id == eoiId);
-        if (!eoi) {
-            console.warn('[EOI-ROI] EOI not found in state');
+
+        if (!eoiId) {
+            syncStandaloneWorkflow();
             return;
         }
+
+        state.workflowEoiId = eoiId;
 
         $.ajax({
             url: `/clients/${state.clientId}/eoi-roi/${eoiId}`,
@@ -936,8 +978,13 @@
     // Render workflow section (compact version)
     function renderWorkflowSection(eoi) {
         const workflowContent = $('#workflow-content-compact');
+        state.lastWorkflowEoi = eoi;
         
         let html = '';
+
+        if (eoi.eoi_number) {
+            html += `<p class="text-muted" style="margin-bottom: 12px;">EOI: ${escapeHtml(eoi.eoi_number)}</p>`;
+        }
 
         // Staff Verification Box
         if (!eoi.staff_verified || eoi.needs_reverification) {
@@ -1439,12 +1486,9 @@
                 $('#eoi-compose-modal').modal('hide');
                 
                 // Refresh EOI list to show updated status
+                state.workflowEoiId = currentCompose.eoiId;
                 loadEoiRecords();
-                
-                // Refresh workflow section if EOI is currently loaded
-                if (state.selectedEoiId === currentCompose.eoiId) {
-                    loadWorkflowSection(currentCompose.eoiId);
-                }
+                loadWorkflowSection(currentCompose.eoiId);
             },
             error: function(xhr) {
                 const msg = xhr.responseJSON?.message || 'Failed to send email. Please try again.';

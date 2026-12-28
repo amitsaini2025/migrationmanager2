@@ -135,6 +135,7 @@
                             </label>
                             <label class="f" for="sort_by">Sort by
                                 <select id="sort_by" name="sort_by">
+                                    <option value="submission" {{ $sortBy === 'submission' ? 'selected' : '' }}>Submission date</option>
                                     <option value="urgent" {{ $sortBy === 'urgent' ? 'selected' : '' }}>Most urgent</option>
                                     <option value="name" {{ $sortBy === 'name' ? 'selected' : '' }}>Client name</option>
                                     <option value="stage" {{ $sortBy === 'stage' ? 'selected' : '' }}>Stage</option>

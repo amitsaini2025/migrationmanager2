@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -78,6 +79,11 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString('name="officer"', $blade);
         $this->assertStringContainsString('name="state"', $blade);
         $this->assertStringContainsString('name="sort_by"', $blade);
+        $this->assertStringContainsString('value="submission"', $blade);
+        $this->assertStringContainsString('>Submission date</option>', $blade);
+        $this->assertStringContainsString('value="urgent"', $blade);
+        $this->assertStringContainsString('>Most urgent</option>', $blade);
+        $this->assertTrue(strpos($blade, 'value="submission"') < strpos($blade, 'value="urgent"'));
         $this->assertStringContainsString('id="chips"', $blade);
         $this->assertStringNotContainsString('name="office[]"', $blade);
         $this->assertStringNotContainsString('name="eoi_status"', $blade);
@@ -92,6 +98,9 @@ class EoiRoiSheetViewTest extends TestCase
         $controller = (string) file_get_contents(base_path('app/Http/Controllers/CRM/EoiRoiSheetController.php'));
         $this->assertStringContainsString("\$request->get('per_page', 10)", $controller);
         $this->assertStringContainsString('[10, 20, 25, 50, 100, 200]', $controller);
+        $this->assertStringContainsString("\$request->input('sort_by', 'submission')", $controller);
+        $this->assertStringContainsString("'urgent' => \$query->orderByRaw(\$followUpSql.' ASC NULLS LAST')", $controller);
+        $this->assertStringContainsString('EOI_submission_date{$eoiQuote} DESC', $controller);
         $this->assertStringContainsString('id="csv"', $blade);
         $this->assertStringContainsString('listingCount', $blade);
         $this->assertStringContainsString('Officer, follow-up and next action can be edited in the sheet.', $blade);
@@ -111,6 +120,6 @@ class EoiRoiSheetViewTest extends TestCase
 
         $this->assertStringContainsString("route('clients.sheets.eoi-roi'", $insights);
         $this->assertStringContainsString("route('clients.sheets.eoi-roi.insights'", $insights);
-        $this->assertTrue(\Illuminate\Support\Facades\Route::has('clients.sheets.eoi-roi.insights'));
+        $this->assertTrue(Route::has('clients.sheets.eoi-roi.insights'));
     }
 }

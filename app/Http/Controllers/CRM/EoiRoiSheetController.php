@@ -148,10 +148,7 @@ class EoiRoiSheetController extends Controller
         if (! array_key_exists($activeChip, $chips)) {
             $activeChip = 'active';
         }
-        $sortBy = (string) $request->input('sort_by', 'urgent');
-        if (! in_array($sortBy, ['urgent', 'name', 'stage', 'follow', 'points'], true)) {
-            $sortBy = 'urgent';
-        }
+        $sortBy = $this->resolvedSheetSort($request);
 
         return view('crm.clients.sheets.eoi-roi', compact(
             'rows',
@@ -415,10 +412,7 @@ class EoiRoiSheetController extends Controller
         // Secondary: nearest deadline first, nulls last
         $query->orderByRaw('latest_eoi_matter.deadline ASC NULLS LAST');
 
-        $sortBy = (string) $request->get('sort_by', 'urgent');
-        if (! in_array($sortBy, ['urgent', 'name', 'stage', 'follow', 'points'], true)) {
-            $sortBy = 'urgent';
-        }
+        $sortBy = $this->resolvedSheetSort($request);
         if (! $request->filled('sort')) {
             $this->applySheetSort($query, $sortBy);
 
@@ -466,9 +460,28 @@ class EoiRoiSheetController extends Controller
                 ->orderBy('eoi.client_confirmation_status'),
             'follow' => $query->orderByRaw($followUpSql.' ASC NULLS LAST'),
             'points' => $query->orderByRaw("eoi.{$eoiQuote}EOI_point{$eoiQuote} DESC NULLS LAST"),
-            default => $query->orderByRaw($followUpSql.' ASC NULLS LAST')
+            'urgent' => $query->orderByRaw($followUpSql.' ASC NULLS LAST')
                 ->orderByRaw('latest_eoi_matter.deadline ASC NULLS LAST'),
+            default => $query->orderByRaw("eoi.{$eoiQuote}EOI_submission_date{$eoiQuote} DESC"),
         };
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function sheetSortOptions(): array
+    {
+        return ['submission', 'urgent', 'name', 'stage', 'follow', 'points'];
+    }
+
+    protected function resolvedSheetSort(Request $request): string
+    {
+        $sortBy = (string) $request->input('sort_by', 'submission');
+        if (! in_array($sortBy, $this->sheetSortOptions(), true)) {
+            return 'submission';
+        }
+
+        return $sortBy;
     }
 
     protected function applyStageFilter(Builder $query, string $stage): void
@@ -656,7 +669,7 @@ class EoiRoiSheetController extends Controller
     {
         $filters = ['state', 'search', 'stage', 'officer'];
         $count = ($request->filled('chip') && $request->input('chip') !== 'active') ? 1 : 0;
-        if ($request->filled('sort_by') && $request->input('sort_by') !== 'urgent') {
+        if ($request->filled('sort_by') && $request->input('sort_by') !== 'submission') {
             $count++;
         }
 

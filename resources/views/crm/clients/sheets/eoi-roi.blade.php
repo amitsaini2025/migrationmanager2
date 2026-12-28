@@ -5,433 +5,163 @@
 <link rel="stylesheet" href="{{ asset('css/listing-container.css') }}">
 <link rel="stylesheet" href="{{ asset('css/listing-pagination.css') }}">
 <style>
-    /* Sheet tabs styling */
-    .sheet-tabs {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 0;
-        margin: 0 -20px 20px -20px;
-        display: flex;
-        gap: 0;
-        border-radius: 8px 8px 0 0;
-    }
-    
-    .sheet-tab {
-        flex: 1;
-        padding: 15px 20px;
-        text-align: center;
-        color: rgba(255, 255, 255, 0.7);
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 15px;
-        transition: all 0.3s ease;
-        border-bottom: 3px solid transparent;
-        position: relative;
-    }
-    
-    .sheet-tab:hover {
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.1);
-        text-decoration: none;
-    }
-    
-    .sheet-tab.active {
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.15);
-        border-bottom-color: #ffffff;
-    }
-    
-    .sheet-tab i {
-        margin-right: 8px;
-    }
+.gsm{background:linear-gradient(135deg,#f5f7fa 0%,#c3cfe2 100%);border-radius:10px;padding:28px 32px 40px;min-height:78vh;font-size:14.5px;line-height:1.5;color:#343a40;min-width:0}
+.gsm *,.gsm-dialog *{box-sizing:border-box}.gsm h1,.gsm h2,.gsm h3,.gsm p{margin:0}
+.gsm-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-bottom:2px solid #d5d9e0;padding-bottom:16px;margin-bottom:22px}.gsm h1{font-size:25px;font-weight:700;display:flex;gap:10px;align-items:center}
+.gsm h2{font-size:18px;font-weight:700;margin-bottom:14px;display:flex;gap:8px;align-items:center}.gsm h3{font-size:15px;font-weight:700}
+.gsm-card{background:#fff;border:1px solid #e3e6eb;border-radius:8px;box-shadow:0 2px 8px #0000000f;padding:20px;margin-bottom:20px;min-width:0}
+.gsm-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.gsm-right{margin-left:auto}.gsm-mut{color:#626b74}.gsm-sm{font-size:13px}
+.gsm button,.gsm .btn,.gsm-dialog button{font:600 14px "Segoe UI",system-ui,sans-serif;border:1px solid #ced4da;border-radius:6px;background:#fff;color:#495057;padding:8px 15px;min-height:38px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.gsm button:hover:not(:disabled),.gsm .btn:hover{filter:brightness(.96)}.gsm button:disabled{opacity:.5;cursor:not-allowed}
+.gsm .b-main{background:linear-gradient(135deg,#667eea,#764ba2);border-color:transparent;color:#fff}.gsm .b-save{background:#2f8038;border-color:#2f8038;color:#fff}.gsm .b-grey{background:#6c757d;border-color:#6c757d;color:#fff}.gsm .b-del,.gsm-dialog .b-del{background:#c04433;border-color:#c04433;color:#fff}.gsm .b-blue{background:#4169e1;border-color:#4169e1;color:#fff}
+.gsm .b-link{border:0;background:none;padding:0;min-height:0;color:#2f62d9;text-align:left;display:inline}.gsm a.lnk{color:#2f62d9;font-weight:600;text-decoration:none}.gsm a.lnk:hover,.gsm .b-link:hover{text-decoration:underline}
+.gsm :focus-visible{outline:3px solid #667eea;outline-offset:2px}
+.gsm label.f{display:block;font-size:13px;font-weight:600;color:#495057}.gsm label.f input,.gsm label.f select,.gsm label.f textarea,.gsm .inp{display:block;width:100%;min-height:40px;border:1px solid #dde1ea;border-radius:5px;background:#fdfdff;padding:8px 11px;font:400 14.5px "Segoe UI",system-ui,sans-serif;color:#343a40;margin-top:5px}
+.gsm textarea{min-height:76px;resize:vertical}.gsm input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#4169e1;flex:none}
+.gsm-g2{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}.gsm-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px;margin-top:18px}.gsm-ga{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.gsm-scroll{overflow-x:auto}.gsm table{width:100%;border-collapse:collapse}.gsm th{background:linear-gradient(135deg,#f8f9fa,#e9ecef);text-align:left;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:13px 11px;border-bottom:2px solid #dee2e6;white-space:nowrap}.gsm td{padding:12px 11px;border-bottom:1px solid #edf0f3;vertical-align:top}.gsm .n{text-align:right}
+.gsm-pill{display:inline-block;border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:700;background:#e9ecef;color:#495057;white-space:nowrap}.gsm-pill.solid{background:#3f73e6;color:#fff}.gsm-pill.g{background:#d9f0de;color:#1d6a2c}.gsm-pill.a{background:#fdf0cd;color:#7d5700}.gsm-pill.r{background:#f9dcd7;color:#a32f1e}.gsm-pill.b{background:#dfe8fd;color:#2750b8}
+.gsm-info{background:#d6eaf0;border-radius:5px;padding:12px 14px;color:#0c5460}.gsm-warn{background:#fdf1cf;border:1px solid #f0c75e;border-radius:6px;padding:13px 15px;color:#5c4300}.gsm-ok{background:#def2e2;border:1px solid #a3d5ad;border-radius:6px;padding:13px 15px;color:#1d5a2a}.gsm-note{background:#f4f6f9;border-radius:6px;padding:12px 14px;margin-bottom:14px}
+.gsm-chips-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0 0}.gsm-chips{display:flex;flex-wrap:wrap;gap:7px;margin:0}.gsm-chips-row #resetFilters{margin-left:auto;flex:none;white-space:nowrap}.gsm .gsm-chips [aria-pressed=true]{background:linear-gradient(135deg,#667eea,#764ba2);border-color:transparent;color:#fff}.gsm-sheet .inp{min-height:36px;margin:0;padding:5px 8px;font-size:14px}.gsm-sheet select.inp{min-width:118px}.gsm-sheet input[type=date].inp{min-width:138px}.gsm-sheet input.na{min-width:170px}.gsm-sheet tbody tr:hover{background:#f8faff}
+@media(max-width:760px){.gsm{padding:18px 14px}.gsm-g2,.gsm-g3{grid-template-columns:minmax(0,1fr)}.gsm-card{padding:15px}}
 
-    /* Table styling */
-    .eoi-roi-table {
-        font-size: 13px;
-    }
-    
-    .eoi-roi-table th {
-        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-        font-weight: 600;
-        white-space: nowrap;
-        padding: 12px 8px;
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: #495057;
-        border-bottom: 2px solid #667eea;
-    }
+.active-filters-badge{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:4px 12px;border-radius:12px;font-size:12px;font-weight:600;margin-left:10px}
+.gsm .per-page-control{flex-wrap:nowrap;align-items:center;white-space:nowrap}
+.gsm .per-page-select{width:auto;display:inline-block;margin:0 0 0 8px;min-height:38px}
+.gsm-filter-bar{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-end}
+.gsm-filter-bar label.f{flex:1 1 0;min-width:0}
+@media(max-width:1100px){.gsm-filter-bar{flex-wrap:wrap}.gsm-filter-bar label.f{flex:1 1 180px}}
 
-    /* Pin col (col 1) and EOI ID col (col 2) width overrides */
-    .listing-container table.eoi-roi-table th:first-child,
-    .listing-container table.eoi-roi-table td:first-child {
-        width: 40px !important;
-        min-width: 40px !important;
-        max-width: 40px !important;
-    }
-    #eoi-roi-sheet-table .frozen-col-2,
-    #eoi-roi-sheet-table thead th.frozen-col-2 {
-        min-width: 140px;
-        max-width: none !important;
-        white-space: nowrap;
-        overflow: visible !important;
-        text-overflow: clip !important;
-    }
-    #eoi-roi-sheet-table .frozen-col-3,
-    #eoi-roi-sheet-table thead th.frozen-col-3 {
-        min-width: 130px;
-        max-width: none !important;
-        white-space: nowrap;
-        overflow: visible !important;
-    }
-    
-    .eoi-roi-table td {
-        padding: 10px 8px;
-        vertical-align: middle;
-    }
-    
-    .eoi-roi-table tbody tr:hover {
-        background-color: #f8f9ff;
-    }
-    
-    .eoi-link {
-        color: #667eea;
-        font-weight: 600;
-        text-decoration: none;
-    }
-    
-.eoi-link:hover {
-    color: #764ba2;
-    text-decoration: underline;
-}
+.sortable{cursor:pointer;user-select:none;position:relative;padding-right:20px !important}
+.sortable:hover{background:rgba(102,126,234,.1)}
+.sortable::after{content:'⇅';font-family:inherit;font-weight:600;position:absolute;right:8px;opacity:.35;font-size:11px;line-height:1}
+.sortable.asc::after{content:'↑';opacity:1;color:#667eea}
+.sortable.desc::after{content:'↓';opacity:1;color:#667eea}
 
-/* Comments cell – warnings text */
-.eoi-comments-cell {
-    min-width: 300px;
-    max-width: 400px;
-    font-size: 12px;
-    line-height: 1.4;
-    word-wrap: break-word;
-    white-space: normal;
-}
+.eoi-comments-cell{margin-top:4px;min-height:16px;font-size:12px;line-height:1.4;word-wrap:break-word;white-space:normal}
+.eoi-comments-cell .warning-text{color:#dc3545;font-weight:500;display:block;margin-bottom:4px}
+.eoi-comments-cell.comment-cell-editable{cursor:text;vertical-align:top}
+.eoi-comments-cell.comment-cell-editable:hover .sheet-comment-text:not(.is-editing){background:#f8fafc;box-shadow:inset 0 0 0 1px #cbd5e1;border-radius:4px}
+.eoi-comments-cell .sheet-comment-text{display:block;max-height:3.6em;overflow:hidden;text-overflow:ellipsis;white-space:pre-wrap;word-break:break-word}
+.eoi-comments-cell .sheet-comment-text.is-placeholder{color:#94a3b8;font-style:italic}
+.eoi-comments-cell .sheet-comment-edit{width:100%;min-width:180px;min-height:72px;font-size:12px;line-height:1.4;padding:6px 8px;border:1px solid #3b82f6;border-radius:4px;resize:vertical;box-shadow:0 0 0 2px rgba(59,130,246,.15)}
+.eoi-comments-cell .sheet-comment-edit:disabled{opacity:.7;cursor:wait}
+.eoi-comments-cell .sheet-comment-hint{display:none}
 
-.eoi-comments-cell .warning-text {
-    color: #dc3545;
-    font-weight: 500;
-    display: block;
-    margin-bottom: 4px;
-}
+.listing-container .card-body{overflow:visible}
+#table-scroll-container{overflow:auto !important;position:relative;-webkit-overflow-scrolling:touch}
+#table-scroll-container::-webkit-scrollbar{height:10px;width:10px}
+#table-scroll-container::-webkit-scrollbar-thumb{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);border-radius:8px}
 
-.eoi-comments-cell.comment-cell-editable {
-    cursor: text;
-    vertical-align: top;
-}
+#eoi-roi-sheet-table{width:max-content;min-width:100%;border-collapse:collapse}
+#eoi-roi-sheet-table th{white-space:nowrap}
+#eoi-roi-sheet-table td{white-space:normal;max-width:none;overflow:visible;text-overflow:clip;vertical-align:top}
+#eoi-roi-sheet-table thead th{position:sticky;top:0;z-index:11}
+#eoi-roi-sheet-table .client-cell{min-width:128px;max-width:148px}
+#eoi-roi-sheet-table .client-cell-main{display:flex;align-items:flex-start;gap:6px}
+#eoi-roi-sheet-table .client-cell .pin-star{margin-top:2px;flex:none}
+#eoi-roi-sheet-table .client-cell .lnk,#eoi-roi-sheet-table .client-cell .gsm-sm{white-space:normal;word-break:break-word}
+#eoi-roi-sheet-table .client-cell .sheet-comment-edit{min-width:0;width:100%}
+#eoi-roi-sheet-table .alert-cell{min-width:96px;max-width:118px}
+#eoi-roi-sheet-table .alert-cell .gsm-sm{min-width:0;max-width:110px;white-space:normal;word-break:break-word}
+#eoi-roi-sheet-table .occ-cell{min-width:108px;max-width:128px;white-space:normal;word-break:break-word}
+#eoi-roi-sheet-table .roi-cell{min-width:64px;max-width:84px;white-space:normal;word-break:break-word}
+#eoi-roi-sheet-table .workflow-cell{min-width:108px;max-width:128px}
+#eoi-roi-sheet-table .workflow-cell .lnk{white-space:normal;word-break:break-word}
+#eoi-roi-sheet-table th.col-compact{white-space:normal}
+#eoi-roi-sheet-table select.inp{max-width:150px}
+#eoi-roi-sheet-table input[type=date].inp{max-width:150px}
+#eoi-roi-sheet-table input.na{max-width:180px}
 
-.eoi-comments-cell.comment-cell-editable:hover .sheet-comment-text:not(.is-editing) {
-    background: #f8fafc;
-    box-shadow: inset 0 0 0 1px #cbd5e1;
-    border-radius: 4px;
-}
+.listing-container .pin-star{width:18px;height:18px;cursor:pointer;color:#cbd5e0;transition:color .2s ease,transform .2s ease;vertical-align:middle}
+.listing-container .pin-star:hover{color:#f59e0b;transform:scale(1.2)}
+.listing-container .pin-star.pinned{color:#f59e0b;filter:drop-shadow(0 0 4px rgba(245,158,11,.35))}
+.listing-container .pin-star.pinned:hover{color:#cbd5e0}
 
-.eoi-comments-cell .sheet-comment-text {
-    display: block;
-    max-height: 3.6em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-.eoi-comments-cell .sheet-comment-text.is-placeholder {
-    color: #94a3b8;
-    font-style: italic;
-}
-
-.eoi-comments-cell .sheet-comment-edit {
-    width: 100%;
-    min-width: 180px;
-    min-height: 72px;
-    font-size: 12px;
-    line-height: 1.4;
-    padding: 6px 8px;
-    border: 1px solid #3b82f6;
-    border-radius: 4px;
-    resize: vertical;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
-}
-
-.eoi-comments-cell .sheet-comment-edit:disabled {
-    opacity: 0.7;
-    cursor: wait;
-}
-
-.eoi-comments-cell .sheet-comment-hint {
-    display: block;
-    font-size: 10px;
-    color: #64748b;
-    margin-top: 2px;
-}
-
-/* Highlight rows with warnings */
-.eoi-roi-table tbody tr.has-warning {
-    background-color: #fff5f5 !important;
-    border-left: 3px solid #dc3545;
-}
-
-.eoi-roi-table tbody tr.has-warning:hover {
-    background-color: #ffe5e5 !important;
-}
-
-/* Filters panel */
-    .filter_panel {
-        display: none;
-        background: #f8f9fa;
-        padding: 20px;
-        border-radius: 8px;
-        margin-bottom: 20px;
-    }
-    
-    .filter_panel.show {
-        display: block;
-    }
-    
-    .active-filters-badge {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 4px 12px;
-        border-radius: 12px;
-        font-size: 12px;
-        font-weight: 600;
-        margin-left: 10px;
-    }
-    
-    .clear-filter-btn {
-        background: #6c757d;
-        color: white;
-        border: none;
-        padding: 8px 16px;
-        border-radius: 6px;
-        font-size: 14px;
-        cursor: pointer;
-        transition: all 0.3s ease;
-    }
-    
-    .clear-filter-btn:hover {
-        background: #5a6268;
-    }
-
-    /* Per page select */
-    .per-page-select {
-        width: auto;
-        display: inline-block;
-        margin-left: 10px;
-    }
-    
-    /* Sort icons */
-    .sortable {
-        cursor: pointer;
-        user-select: none;
-        position: relative;
-        padding-right: 20px !important;
-    }
-    
-    .sortable:hover {
-        background: rgba(102, 126, 234, 0.1);
-    }
-    
-    .sortable::after {
-        content: '⇅';
-        font-family: inherit;
-        font-weight: 600;
-        position: absolute;
-        right: 8px;
-        opacity: 0.35;
-        font-size: 11px;
-        line-height: 1;
-    }
-    
-    .sortable.asc::after {
-        content: '↑';
-        opacity: 1;
-        color: #667eea;
-    }
-    
-    .sortable.desc::after {
-        content: '↓';
-        opacity: 1;
-        color: #667eea;
-    }
-
-    /* Action buttons */
-    .btn-group-vertical .btn {
-        margin-bottom: 5px;
-    }
-
-    .verify-btn, .send-email-btn, .view-notes-btn {
-        white-space: nowrap;
-    }
-
-    /* Vertical + horizontal scroll container */
-    .listing-container .card-body { overflow: visible; }
-    #table-scroll-container {
-        max-height: calc(100vh - 280px);
-        min-height: 320px;
-        overflow: auto !important;
-        position: relative;
-        -webkit-overflow-scrolling: touch;
-    }
-    #table-scroll-container::-webkit-scrollbar { height: 10px; width: 10px; }
-    #table-scroll-container::-webkit-scrollbar-thumb {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        border-radius: 8px;
-    }
-
-    /* Sticky thead */
-    #eoi-roi-sheet-table {
-        border-collapse: separate;
-        border-spacing: 0;
-    }
-    #eoi-roi-sheet-table thead th {
-        position: sticky;
-        top: 0;
-        z-index: 11;
-        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%) !important;
-        border-bottom: none;
-        box-shadow: inset 0 -2px 0 #667eea;
-    }
-
-    /* Frozen columns */
-    #eoi-roi-sheet-table .frozen-col {
-        position: sticky;
-        z-index: 10;
-        background: #fff;
-        overflow: visible;
-    }
-    #eoi-roi-sheet-table thead th.frozen-col {
-        z-index: 13;
-        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%) !important;
-        overflow: visible;
-    }
-    #eoi-roi-sheet-table .frozen-col-1 { left: var(--eoi-frozen-left-1, 0); }
-    #eoi-roi-sheet-table .frozen-col-2 { left: var(--eoi-frozen-left-2, 40px); }
-    #eoi-roi-sheet-table .frozen-col-3 { left: var(--eoi-frozen-left-3, 180px); }
-    #eoi-roi-sheet-table .frozen-col-3.frozen-col-last::after {
-        content: '';
-        position: absolute;
-        top: 0; right: -6px; bottom: 0; width: 6px;
-        pointer-events: none;
-        background: linear-gradient(to right, rgba(15, 23, 42, 0.08), transparent);
-    }
-    #eoi-roi-sheet-table tbody tr:hover .frozen-col { background: #f8f9ff; }
-    #eoi-roi-sheet-table tbody tr.has-warning .frozen-col { background: #fff5f5; }
-    #eoi-roi-sheet-table tbody tr.has-warning:hover .frozen-col { background: #ffe5e5; }
-
-    /* Scroll shadows */
-    .table-container { position: relative; }
-    .scroll-indicator {
-        position: absolute; top: 0; bottom: 20px; width: 40px;
-        pointer-events: none; z-index: 14; transition: opacity 0.3s ease;
-    }
-    .scroll-indicator-left {
-        left: 0;
-        background: linear-gradient(to right, rgba(255,255,255,0.95), transparent);
-        opacity: 0;
-    }
-    .scroll-indicator-right {
-        right: 0;
-        background: linear-gradient(to left, rgba(255,255,255,0.95), transparent);
-    }
-    .scroll-indicator-left.visible, .scroll-indicator-right.visible { opacity: 1; }
-
-    /* Pin star styles */
-    .listing-container .pin-cell { width: 40px; text-align: center; }
-    .listing-container .pin-star {
-        width: 18px;
-        height: 18px;
-        cursor: pointer;
-        color: #cbd5e0;
-        transition: color 0.2s ease, transform 0.2s ease;
-        vertical-align: middle;
-    }
-    .listing-container .pin-star:hover {
-        color: #f59e0b;
-        transform: scale(1.2);
-    }
-    .listing-container .pin-star.pinned {
-        color: #f59e0b;
-        filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.35));
-    }
-    .listing-container .pin-star.pinned:hover {
-        color: #cbd5e0;
-    }
-
-    /* Scroll hint */
-    .scroll-hint {
-        text-align: center;
-        padding: 10px;
-        background: #e7f3ff;
-        border-radius: 5px;
-        margin-bottom: 10px;
-        font-size: 13px;
-        color: #0c5460;
-    }
-
-    .scroll-hint i {
-        animation: slideHint 1.5s ease-in-out infinite;
-    }
-
-    @keyframes slideHint {
-        0%, 100% { transform: translateX(-5px); }
-        50% { transform: translateX(5px); }
-    }
+.gsm-check-row{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:8px}
+.gsm-pager{margin-top:16px}
+.gsm-pager .pagination{display:flex;list-style:none;padding:0;margin:0;justify-content:center;flex-wrap:wrap;gap:3px}
+.gsm-pager .pagination li{margin:0;list-style:none}
 </style>
 @endsection
 
 @section('content')
 <div class="listing-container">
-    <section class="listing-section" style="padding-top: 40px;">
+    <section class="listing-section" style="padding-top: 16px;">
         <div class="listing-section-body">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center flex-wrap">
-                    <h4>@icon('fa-passport') EOI/ROI Sheet</h4>
-                    <div class="card-header-actions">
-                        <a href="{{ route('clients.index') }}" class="btn btn-theme btn-theme-sm" title="Back to Clients">
-                            @icon('fa-arrow-left') Back to Clients
-                        </a>
+            <main class="gsm">
+                <div class="gsm-head">
+                    <h1>
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 9h18M3 15h18M12 3v18"/></svg>
+                        EOI/ROI Sheet
+                    </h1>
+                    <div class="gsm-row gsm-right">
+                        <button type="button" class="b-main" id="csv">Export CSV</button>
                     </div>
                 </div>
 
-                {{-- Tabs --}}
-                <div class="sheet-tabs">
-                    <a href="{{ route('clients.sheets.eoi-roi', request()->query()) }}" class="sheet-tab active">
-                        @icon('fa-list') List
-                    </a>
-                    @if(Auth::user() && in_array(Auth::user()->role, [1, 12]))
-                    <a href="{{ route('clients.sheets.eoi-roi.insights', request()->query()) }}" class="sheet-tab">
-                        @icon('fa-chart-bar') Insights
-                    </a>
-                    @endif
-                </div>
-
-                <div class="card-body">
-                    {{-- Filter section --}}
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <div>
-                            <button type="button" class="btn btn-theme btn-theme-sm filter_btn">
-                                @icon('fa-filter') Filters
-                                @if($activeFilterCount > 0)
-                                    <span class="active-filters-badge">{{ $activeFilterCount }}</span>
-                                @endif
-                            </button>
-                            @if($activeFilterCount > 0)
-                                <a href="{{ route('clients.sheets.eoi-roi') }}" class="clear-filter-btn">
-                                    @icon('fa-undo') Clear Filters
-                                </a>
-                            @endif
+                <section class="gsm-card">
+                    <form action="{{ route('clients.sheets.eoi-roi') }}" method="get" id="filterForm">
+                        <input type="hidden" name="per_page" value="{{ $perPage }}">
+                        <input type="hidden" name="chip" id="chip" value="{{ $activeChip }}">
+                        <div class="gsm-filter-bar">
+                            <label class="f" for="search">Search
+                                <input id="search" name="search" type="search" value="{{ request('search') }}" placeholder="Name, ID, EOI, occupation">
+                            </label>
+                            <label class="f" for="stage">Stage
+                                <select id="stage" name="stage">
+                                    <option value="">All stages</option>
+                                    @foreach($stages as $stageKey => $stageLabel)
+                                        <option value="{{ $stageKey }}" {{ request('stage') === $stageKey ? 'selected' : '' }}>{{ $stageLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="f" for="officer">Officer
+                                <select id="officer" name="officer">
+                                    <option value="">All officers</option>
+                                    <option value="unassigned" {{ request('officer') === 'unassigned' ? 'selected' : '' }}>Unassigned</option>
+                                    @foreach($officers as $officer)
+                                        <option value="{{ $officer->id }}" {{ (string) request('officer') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="f" for="state">State
+                                <select id="state" name="state">
+                                    <option value="">All states</option>
+                                    @foreach(['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA', 'FED'] as $state)
+                                        <option value="{{ $state }}" {{ request('state') === $state || (is_array(request('state')) && in_array($state, request('state'))) ? 'selected' : '' }}>{{ $state }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="f" for="sort_by">Sort by
+                                <select id="sort_by" name="sort_by">
+                                    <option value="urgent" {{ $sortBy === 'urgent' ? 'selected' : '' }}>Most urgent</option>
+                                    <option value="name" {{ $sortBy === 'name' ? 'selected' : '' }}>Client name</option>
+                                    <option value="stage" {{ $sortBy === 'stage' ? 'selected' : '' }}>Stage</option>
+                                    <option value="follow" {{ $sortBy === 'follow' ? 'selected' : '' }}>Follow-up date</option>
+                                    <option value="points" {{ $sortBy === 'points' ? 'selected' : '' }}>Highest points</option>
+                                </select>
+                            </label>
                         </div>
-                        <div>
-                            <label for="per_page" style="display: inline; margin-right: 5px;">Show:</label>
-                            <select name="per_page" id="per_page" class="form-control per-page-select">
-                                @foreach([10, 25, 50, 100, 200] as $option)
+                        <div class="gsm-chips-row">
+                            <div class="gsm-chips" id="chips">
+                                @foreach($chips as $chipKey => $chipLabel)
+                                    <button type="button" data-chip="{{ $chipKey }}" aria-pressed="{{ $activeChip === $chipKey ? 'true' : 'false' }}">{{ $chipLabel }}</button>
+                                @endforeach
+                            </div>
+                            <a href="{{ route('clients.sheets.eoi-roi', ['per_page' => $perPage]) }}" class="btn" id="resetFilters">Reset</a>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="gsm-card">
+                    <div class="gsm-row" style="margin-bottom:12px">
+                        <b>{{ \App\Support\EoiRoiSheetPresenter::listingCount((int) $clientFileCount, (int) $rows->total()) }}</b>
+                        <span class="gsm-mut gsm-sm">Officer, follow-up and next action can be edited in the sheet.</span>
+                        <div class="gsm-right gsm-row per-page-control">
+                            <label for="per_page" class="gsm-sm gsm-mut">Show:</label>
+                            <select name="per_page" id="per_page" class="inp per-page-select">
+                                @foreach([10, 20, 25, 50, 100, 200] as $option)
                                     <option value="{{ $option }}" {{ $perPage == $option ? 'selected' : '' }}>
                                         {{ $option }} / page
                                     </option>
@@ -439,340 +169,121 @@
                             </select>
                         </div>
                     </div>
-
-                    {{-- Office Filter (Always Visible) --}}
-                    <div class="office-filter-section mb-3 p-3" style="background: #f8f9fa; border-radius: 5px; border: 1px solid #e3e6f0;">
-                        <form action="{{ route('clients.sheets.eoi-roi') }}" method="get" id="officeFilterForm">
-                            <input type="hidden" name="per_page" value="{{ $perPage }}">
-                            @foreach(request()->except(['office', 'page', 'per_page']) as $key => $value)
-                                @if(is_array($value))
-                                    @foreach($value as $item)
-                                        <input type="hidden" name="{{ $key }}[]" value="{{ $item }}">
-                                    @endforeach
-                                @else
-                                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-                                @endif
-                            @endforeach
-                            
-                            <div class="d-flex align-items-center flex-wrap">
-                                <label class="mb-0 mr-3" style="font-weight: 600; color: #6c757d;">
-                                    @icon('fa-building') Filter by Office:
-                                </label>
-                                @foreach(\App\Models\Branch::orderBy('office_name')->get() as $office)
-                                    <div class="form-check form-check-inline mr-3">
-                                        <input class="form-check-input office-filter-checkbox" 
-                                               type="checkbox" 
-                                               name="office[]" 
-                                               value="{{ $office->id }}" 
-                                               id="office_{{ $office->id }}"
-                                               {{ is_array(request('office')) && in_array($office->id, request('office')) ? 'checked' : '' }}>
-                                        <label class="form-check-label" for="office_{{ $office->id }}" style="cursor: pointer;">
-                                            {{ $office->office_name }}
-                                        </label>
-                                    </div>
-                                @endforeach
-                                @if(request('office'))
-                                    <a href="{{ route('clients.sheets.eoi-roi', array_merge(request()->except(['office', 'page']), ['per_page' => $perPage])) }}" 
-                                       class="btn btn-sm btn-secondary ml-2">
-                                        @icon('fa-times') Clear Office Filter
-                                    </a>
-                                @endif
-                            </div>
-                        </form>
-                    </div>
-
-                    {{-- Filters panel --}}
-                    <div class="filter_panel {{ $activeFilterCount > 0 ? 'show' : '' }}">
-                        <form action="{{ route('clients.sheets.eoi-roi') }}" method="get" id="filterForm">
-                            <div class="row">
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label for="search">Search</label>
-                                        <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Client name or EOI number" id="search">
-                                    </div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label for="occupation">Occupation</label>
-                                        <input type="text" name="occupation" value="{{ request('occupation') }}" class="form-control" placeholder="Nominated occupation" id="occupation">
-                                    </div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label for="eoi_status">EOI Status</label>
-                                        <select name="eoi_status" id="eoi_status" class="form-control">
-                                            <option value="">All Statuses</option>
-                                            <option value="draft" {{ request('eoi_status') == 'draft' ? 'selected' : '' }}>Draft</option>
-                                            <option value="submitted" {{ request('eoi_status') == 'submitted' ? 'selected' : '' }}>Submitted</option>
-                                            <option value="invited" {{ request('eoi_status') == 'invited' ? 'selected' : '' }}>Invited</option>
-                                            <option value="nominated" {{ request('eoi_status') == 'nominated' ? 'selected' : '' }}>Nominated</option>
-                                            <option value="rejected" {{ request('eoi_status') == 'rejected' ? 'selected' : '' }}>Rejected</option>
-                                            <option value="withdrawn" {{ request('eoi_status') == 'withdrawn' ? 'selected' : '' }}>Withdrawn</option>
-                                            <option value="expired" {{ request('eoi_status') == 'expired' ? 'selected' : '' }}>Expired</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label for="from_date">From Date</label>
-                                        <input type="text" name="from_date" value="{{ request('from_date') }}" class="form-control datepicker" placeholder="dd/mm/yyyy" id="from_date" autocomplete="off">
-                                    </div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label for="to_date">To Date</label>
-                                        <input type="text" name="to_date" value="{{ request('to_date') }}" class="form-control datepicker" placeholder="dd/mm/yyyy" id="to_date" autocomplete="off">
-                                    </div>
-                                </div>
-                                <div class="col-md-2">
-                                    <div class="form-group">
-                                        <label>Subclass</label>
-                                        <div class="d-flex gap-3">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="subclass[]" value="189" id="subclass_189" {{ is_array(request('subclass')) && in_array('189', request('subclass')) ? 'checked' : '' }}>
-                                                <label class="form-check-label" for="subclass_189">189</label>
-                                            </div>
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="subclass[]" value="190" id="subclass_190" {{ is_array(request('subclass')) && in_array('190', request('subclass')) ? 'checked' : '' }}>
-                                                <label class="form-check-label" for="subclass_190">190</label>
-                                            </div>
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="subclass[]" value="491" id="subclass_491" {{ is_array(request('subclass')) && in_array('491', request('subclass')) ? 'checked' : '' }}>
-                                                <label class="form-check-label" for="subclass_491">491</label>
-                                            </div>
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="subclass[]" value="491-Family" id="subclass_491_family" {{ is_array(request('subclass')) && in_array('491-Family', request('subclass')) ? 'checked' : '' }}>
-                                                <label class="form-check-label" for="subclass_491_family">491-Family</label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <div class="form-group">
-                                        <label>State</label>
-                                        <div class="d-flex gap-3 flex-wrap">
-                                            @foreach(['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA', 'FED'] as $state)
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" name="state[]" value="{{ $state }}" id="state_{{ $state }}" {{ is_array(request('state')) && in_array($state, request('state')) ? 'checked' : '' }}>
-                                                    <label class="form-check-label" for="state_{{ $state }}">{{ $state }}</label>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <button type="submit" class="btn btn-primary mr-2">Apply Filters</button>
-                                    <a href="{{ route('clients.sheets.eoi-roi') }}" class="btn btn-secondary">Reset</a>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-
-                    {{-- Scroll hint --}}
-                    <div class="scroll-hint">
-                        @icon('fa-arrows-alt-h') Scroll inside the table to browse rows and columns. Hold <kbd>Shift</kbd> while scrolling to move horizontally.
-                    </div>
-
-                    {{-- Table --}}
-                    <div class="table-container">
-                        <div class="scroll-indicator scroll-indicator-left"></div>
-                        <div class="scroll-indicator scroll-indicator-right visible"></div>
-                        <div class="table-responsive" id="table-scroll-container">
-                            <table class="table table-bordered table-hover eoi-roi-table" id="eoi-roi-sheet-table">
-                            <thead>
-                                <tr>
-                                    <th class="pin-cell frozen-col frozen-col-1" title="Click star to pin row to top">@icon('fa-star')</th>
-                                    <th class="sortable frozen-col frozen-col-2 {{ request('sort') == 'eoi_number' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_number">EOI ID</th>
-                                    <th class="sortable frozen-col frozen-col-3 frozen-col-last {{ request('sort') == 'client_name' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="client_name">Client Name</th>
-                                    <th class="sortable {{ request('sort') == 'occupation' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="occupation">Nominated Occupation</th>
-                                    <th>Current Job</th>
-                                    <th class="sortable {{ request('sort') == 'individual_points' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="individual_points">Individual Points</th>
-                                    <th class="sortable {{ request('sort') == 'marital_status' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="marital_status">Marital Status</th>
-                                    <th>Partner Points</th>
-                                    <th>State</th>
-                                    <th>EOI Status</th>
-                                    <th class="sortable {{ request('sort') == 'deadline' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="deadline">Deadline</th>
-                                    <th>Comments</th>
-                                    <th class="sortable {{ request('sort') == 'submission_date' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="submission_date">Last EOI/ROI Sent</th>
-                                    <th>Verification Date</th>
-                                    <th>Verified By</th>
-                                    <th>Workflow Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if($rows->isEmpty())
+                    <div class="gsm-scroll gsm-sheet" id="table-scroll-container">
+                            <table class="eoi-roi-table" id="eoi-roi-sheet-table">
+                                <thead>
                                     <tr>
-                                        <td colspan="15" class="text-center text-muted py-4">
-                                            @icon('fa-info-circle') No EOI/ROI records found matching your criteria.
-                                        </td>
+                                        <th class="sortable col-compact {{ request('sort') == 'client_name' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="client_name">Client</th>
+                                        <th class="col-compact">Alert</th>
+                                        <th class="sortable {{ request('sort') == 'eoi_number' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_number">EOI ref</th>
+                                        <th>Subclass(es)</th>
+                                        <th>State(s)</th>
+                                        <th class="sortable col-compact {{ request('sort') == 'occupation' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="occupation">Occupation</th>
+                                        <th class="sortable {{ request('sort') == 'individual_points' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="individual_points">Points</th>
+                                        <th class="sortable {{ request('sort') == 'submission_date' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="submission_date">Submission</th>
+                                        <th class="col-compact">ROI</th>
+                                        <th class="sortable {{ request('sort') == 'eoi_status' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_status">Status</th>
+                                        <th class="col-compact">Workflow stage</th>
+                                        <th>Officer</th>
+                                        <th>Follow-up</th>
+                                        <th>Next action</th>
                                     </tr>
-                                @else
-                                    @foreach($rows as $row)
-                                        @php
-                                            $encodedClientId = base64_encode(convert_uuencode($row->client_id));
-                                            $eoiPageUrl = route('clients.detail', [
-                                                'client_id' => $encodedClientId,
-                                                'client_unique_matter_ref_no' => $row->matter_id,
-                                                'tab' => 'eoiroi'
-                                            ]);
-                                            $subclasses = json_decode($row->eoi_subclasses, true) ?? [];
-                                            // eoi_states: may be JSON string (from query) or already array; fallback to legacy EOI_state
-                                            $states = is_array($row->eoi_states ?? null) ? $row->eoi_states : (json_decode($row->eoi_states ?? '[]', true) ?: []);
-                                            if (empty($states) && !empty($row->EOI_state ?? null)) {
-                                                $states = [ $row->EOI_state ];
-                                            }
-                                            // Fetch full EOI record for confirmation workflow data
-                                            $eoiRecord = \App\Models\ClientEoiReference::find($row->eoi_id);
-                                        @endphp
-                                        <tr class="{{ !empty($row->warnings_text) ? 'has-warning' : '' }}">
-                                            <td class="pin-cell frozen-col frozen-col-1">
-                                                {!! \App\Helpers\IconHelper::fromLegacy('fas fa-star', [
-                                                    'class' => 'pin-star ' . (($row->is_pinned ?? false) ? 'pinned' : ''),
-                                                    'data-eoi-id' => $row->eoi_id,
-                                                    'title' => ($row->is_pinned ?? false) ? 'Unpin from top' : 'Pin to top',
-                                                ]) !!}
-                                            </td>
-                                            <td class="frozen-col frozen-col-2"><a href="{{ $eoiPageUrl }}" class="eoi-link">{{ $row->EOI_number ?? '—' }}</a></td>
-                                            <td class="frozen-col frozen-col-3 frozen-col-last"><a href="{{ $eoiPageUrl }}" class="eoi-link">{{ $row->first_name }} {{ $row->last_name }}</a></td>
-                                            <td>{{ $row->EOI_occupation ?? '—' }}</td>
-                                            <td class="text-muted">—</td>
-                                            <td>{{ $row->individual_points ?? '—' }}</td>
-                                            <td>{{ $row->marital_status ?? '—' }}</td>
-                                            <td>{{ $row->partner_points ?? '—' }}</td>
-                                            <td>{{ !empty($states) ? implode(', ', $states) : '—' }}</td>
-                                            <td>
-                                                @php
-                                                    $roi = data_get($row, 'EOI_ROI') ?? data_get($row, 'eoi_roi');
-                                                    $status = data_get($row, 'eoi_status');
-                                                    $statusBadge = match ($status) {
-                                                        'invited' => 'success',
-                                                        'submitted' => 'primary',
-                                                        'expired' => 'danger',
-                                                        default => 'secondary',
-                                                    };
-                                                @endphp
-                                                @if($roi)
-                                                    {{ $roi }}
-                                                @endif
-                                                @if($status)
-                                                    <span class="badge badge-{{ $statusBadge }}">
-                                                        {{ ucfirst($status) }}
-                                                    </span>
-                                                @endif
-                                                @if(!$roi && !$status)
-                                                    —
-                                                @endif
-                                            </td>
-                                            <td>{{ $row->deadline ? \Carbon\Carbon::parse($row->deadline)->format('d/m/Y') : '—' }}</td>
-                                            @php
-                                                $sheetComment = trim((string) ($row->sheet_comments ?? ''));
-                                            @endphp
-                                            <td class="eoi-comments-cell comment-cell-editable"
-                                                data-eoi-id="{{ $row->eoi_id }}"
-                                                title="Click to add or edit comment">
-                                                @if(!empty($row->warnings_text))
-                                                    <span class="warning-text">{{ $row->warnings_text }}</span>
-                                                @endif
-                                                <span class="sheet-comment-text {{ $sheetComment === '' ? 'is-placeholder' : '' }}"
-                                                      data-full-comment="{{ e($sheetComment) }}">{{ $sheetComment !== '' ? Str::limit($sheetComment, 80) : '—' }}</span>
-                                                <span class="sheet-comment-hint">Click to edit</span>
-                                            </td>
-                                            <td>
-                                                @if($eoiRecord && $eoiRecord->confirmation_email_sent_at)
-                                                    {{ $eoiRecord->confirmation_email_sent_at->format('d/m/Y H:i') }}
-                                                    <br><small class="text-muted">Email sent</small>
-                                                @elseif($row->EOI_submission_date)
-                                                    {{ \Carbon\Carbon::parse($row->EOI_submission_date)->format('d/m/Y') }}
-                                                    <br><small class="text-muted">EOI submitted</small>
-                                                @else
-                                                    <span class="text-muted">—</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if($eoiRecord && $eoiRecord->confirmation_date)
-                                                    <div style="line-height: 1.6;">
-                                                        <strong>{{ $eoiRecord->confirmation_date->format('d/m/Y H:i') }}</strong>
-                                                        <br><small class="text-muted">@icon('fa-user-shield') Staff</small>
-                                                    </div>
-                                                    @if($eoiRecord->client_last_confirmation)
-                                                        <div style="line-height: 1.6; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e0e0e0;">
-                                                            <strong>{{ $eoiRecord->client_last_confirmation->format('d/m/Y H:i') }}</strong>
-                                                            <br><small class="text-success">@icon('fa-user-check') Client</small>
-                                                        </div>
-                                                    @endif
-                                                @else
-                                                    <span class="text-muted">—</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @if($eoiRecord && $eoiRecord->verifier)
-                                                    <div style="line-height: 1.6;">
-                                                        <strong>{{ $eoiRecord->verifier->first_name }} {{ $eoiRecord->verifier->last_name }}</strong>
-                                                        <br><small class="text-muted">@icon('fa-user-shield') Staff</small>
-                                                    </div>
-                                                    @if($eoiRecord->client_confirmation_status === 'confirmed')
-                                                        <div style="line-height: 1.6; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e0e0e0;">
-                                                            <strong class="text-success">Client Confirmed</strong>
-                                                            <br><small class="text-success">@icon('fa-user-check') Client</small>
-                                                        </div>
-                                                    @elseif($eoiRecord->client_confirmation_status === 'amendment_requested')
-                                                        <div style="line-height: 1.6; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e0e0e0;">
-                                                            <strong class="text-warning">Amendment Requested</strong>
-                                                            <br><small class="text-warning">@icon('fa-exclamation-triangle') Client</small>
-                                                        </div>
-                                                    @endif
-                                                @else
-                                                    <span class="text-muted">—</span>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                @php
-                                                    // Determine workflow status
-                                                    if (!$eoiRecord) {
-                                                        $workflowStatus = 'draft';
-                                                        $statusBadge = '<span class="badge badge-secondary">' . \App\Helpers\IconHelper::fromLegacy('fas fa-file') . ' Draft</span>';
-                                                    } elseif (!$eoiRecord->staff_verified) {
-                                                        $workflowStatus = 'pending_verification';
-                                                        $statusBadge = '<span class="badge badge-warning">' . \App\Helpers\IconHelper::fromLegacy('fas fa-hourglass-half') . ' Pending Verification</span>';
-                                                    } elseif ($eoiRecord->staff_verified && !$eoiRecord->confirmation_email_sent_at) {
-                                                        $workflowStatus = 'verified';
-                                                        $statusBadge = '<span class="badge badge-info">' . \App\Helpers\IconHelper::fromLegacy('fas fa-check-circle') . ' Verified - Ready to Send</span>';
-                                                    } elseif ($eoiRecord->client_confirmation_status === 'confirmed') {
-                                                        $workflowStatus = 'completed';
-                                                        $statusBadge = '<span class="badge badge-success">' . \App\Helpers\IconHelper::fromLegacy('fas fa-check-double') . ' Client Confirmed</span>';
-                                                    } elseif ($eoiRecord->client_confirmation_status === 'amendment_requested') {
-                                                        $workflowStatus = 'amendment';
-                                                        $statusBadge = '<span class="badge badge-danger">' . \App\Helpers\IconHelper::fromLegacy('fas fa-exclamation-triangle') . ' Amendment Requested</span>';
-                                                    } elseif ($eoiRecord->client_confirmation_status === 'pending') {
-                                                        $workflowStatus = 'awaiting_client';
-                                                        $statusBadge = '<span class="badge badge-primary">' . \App\Helpers\IconHelper::fromLegacy('fas fa-clock') . ' Awaiting Client Response</span>';
-                                                    } else {
-                                                        $workflowStatus = 'unknown';
-                                                        $statusBadge = '<span class="badge badge-secondary">—</span>';
-                                                    }
-                                                @endphp
-                                                {!! $statusBadge !!}
-                                            </td>
+                                </thead>
+                                <tbody>
+                                    @if($rows->isEmpty())
+                                        <tr>
+                                            <td colspan="14" class="text-center text-muted py-4">No EOI/ROI records found matching your criteria.</td>
                                         </tr>
-                                    @endforeach
-                                @endif
-                            </tbody>
-                        </table>
-                        </div>
+                                    @else
+                                        @foreach($rows as $row)
+                                            @php
+                                                $encodedClientId = base64_encode(convert_uuencode($row->client_id));
+                                                $eoiPageUrl = route('clients.detail', [
+                                                    'client_id' => $encodedClientId,
+                                                    'client_unique_matter_ref_no' => $row->matter_id,
+                                                    'tab' => 'eoiroi'
+                                                ]);
+                                                $subclasses = json_decode($row->eoi_subclasses ?? '[]', true) ?? [];
+                                                $states = is_array($row->eoi_states ?? null) ? $row->eoi_states : (json_decode($row->eoi_states ?? '[]', true) ?: []);
+                                                if (empty($states) && !empty($row->EOI_state ?? null)) {
+                                                    $states = [ $row->EOI_state ];
+                                                }
+                                                $roi = data_get($row, 'EOI_ROI') ?? data_get($row, 'eoi_roi');
+                                                $status = data_get($row, 'eoi_status');
+                                                $alert = $row->alert ?? ['label' => '', 'pill' => '', 'text' => ''];
+                                                $workflow = $row->workflow ?? ['label' => '—', 'pill' => ''];
+                                                $sheetComment = trim((string) ($row->sheet_comments ?? ''));
+                                                $clientName = trim(($row->first_name ?? '').' '.($row->last_name ?? ''));
+                                            @endphp
+                                            <tr>
+                                                <td class="client-cell">
+                                                    <div class="client-cell-main">
+                                                        {!! \App\Helpers\IconHelper::fromLegacy('fas fa-star', [
+                                                            'class' => 'pin-star ' . (($row->is_pinned ?? false) ? 'pinned' : ''),
+                                                            'data-eoi-id' => $row->eoi_id,
+                                                            'title' => ($row->is_pinned ?? false) ? 'Unpin from top' : 'Pin to top',
+                                                        ]) !!}
+                                                        <div>
+                                                            <a href="{{ $eoiPageUrl }}" class="lnk">{{ $clientName !== '' ? $clientName : '—' }}</a>
+                                                            <div class="gsm-sm gsm-mut">{{ $row->crm_client_ref ?: $row->client_id }}</div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="eoi-comments-cell comment-cell-editable"
+                                                        data-eoi-id="{{ $row->eoi_id }}"
+                                                        title="Click to add or edit comment">
+                                                        <span class="sheet-comment-text {{ $sheetComment === '' ? 'is-placeholder' : '' }}"
+                                                              data-full-comment="{{ e($sheetComment) }}">{{ $sheetComment !== '' ? Str::limit($sheetComment, 80) : '' }}</span>
+                                                        <span class="sheet-comment-hint">Click to edit</span>
+                                                    </div>
+                                                </td>
+                                                <td class="alert-cell">
+                                                    @if(!empty($alert['text']))
+                                                        <span class="gsm-pill {{ $alert['pill'] }}">{{ $alert['label'] }}</span>
+                                                        <div class="gsm-sm">{{ $alert['text'] }}</div>
+                                                    @endif
+                                                </td>
+                                                <td>{{ \App\Support\EoiRoiSheetPresenter::eoiRefDisplay($row->EOI_number ?? null) }}</td>
+                                                <td>{{ !empty($subclasses) ? implode(', ', $subclasses) : '—' }}</td>
+                                                <td>{{ !empty($states) ? implode(', ', $states) : '—' }}</td>
+                                                <td class="occ-cell">{{ $row->EOI_occupation ?: '—' }}</td>
+                                                <td><b>{{ \App\Support\EoiRoiSheetPresenter::pointsDisplay($row->individual_points ?? null) }}</b></td>
+                                                <td>{{ $row->EOI_submission_date ? \Carbon\Carbon::parse($row->EOI_submission_date)->format('d/m/Y') : '—' }}</td>
+                                                <td class="roi-cell">{{ \App\Support\EoiRoiSheetPresenter::roiDisplay($roi) }}</td>
+                                                <td>
+                                                    @if($status)
+                                                        <span class="gsm-pill {{ \App\Support\EoiRoiSheetPresenter::statusPill($status) }}">{{ ucfirst($status) }}</span>
+                                                    @else
+                                                        —
+                                                    @endif
+                                                </td>
+                                                <td class="workflow-cell"><a href="{{ $eoiPageUrl }}" class="lnk">{{ $workflow['label'] }}</a></td>
+                                                <td>
+                                                    <select class="inp sheet-field" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="officer" aria-label="Officer for {{ $clientName !== '' ? $clientName : 'client' }}">
+                                                        <option value="">Unassigned</option>
+                                                        @foreach($officers as $officer)
+                                                            <option value="{{ $officer->id }}" {{ (string) ($row->officer_id ?? '') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    <input class="inp sheet-field" type="date" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="follow_up" value="{{ $row->follow_up_input }}" aria-label="Follow-up for {{ $clientName !== '' ? $clientName : 'client' }}">
+                                                </td>
+                                                <td>
+                                                    <input class="inp na sheet-field" type="text" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="next_action" value="{{ $row->next_action_display }}" aria-label="Next action for {{ $clientName !== '' ? $clientName : 'client' }}">
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    @endif
+                                </tbody>
+                            </table>
                     </div>
-
-                    {{-- Pagination --}}
                     @if($rows->hasPages())
-                        <div class="card-footer">
+                        <div class="gsm-pager card-footer">
                             {!! $rows->appends(\Request::except('page'))->render() !!}
                         </div>
                     @endif
-                </div>
-            </div>
+                </section>
+            </main>
         </div>
     </section>
 </div>
@@ -782,36 +293,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 jQuery(document).ready(function($) {
-    // Horizontal scroll indicators
     var $scrollContainer = $('#table-scroll-container');
-    var $leftIndicator = $('.scroll-indicator-left');
-    var $rightIndicator = $('.scroll-indicator-right');
-
-    function updateScrollIndicators() {
-        var scrollLeft = $scrollContainer.scrollLeft();
-        var scrollWidth = $scrollContainer[0].scrollWidth;
-        var clientWidth = $scrollContainer[0].clientWidth;
-        var maxScroll = scrollWidth - clientWidth;
-        $leftIndicator.toggleClass('visible', scrollLeft > 10);
-        $rightIndicator.toggleClass('visible', scrollLeft < maxScroll - 10);
-    }
-
-    function updateFrozenColumnOffsets() {
-        var table = document.getElementById('eoi-roi-sheet-table');
-        if (!table) return;
-        var left = 0;
-        [1, 2, 3].forEach(function(index) {
-            var header = table.querySelector('thead th.frozen-col-' + index);
-            if (!header) return;
-            table.style.setProperty('--eoi-frozen-left-' + index, left + 'px');
-            left += header.getBoundingClientRect().width;
-        });
-    }
-
-    $scrollContainer.on('scroll', updateScrollIndicators);
-    $(window).on('resize', function() { updateScrollIndicators(); updateFrozenColumnOffsets(); });
-    setTimeout(function() { updateScrollIndicators(); updateFrozenColumnOffsets(); }, 100);
-    setTimeout(updateFrozenColumnOffsets, 600);
 
     $scrollContainer.on('wheel', function(e) {
         if (e.shiftKey && e.originalEvent.deltaY && this.scrollWidth > this.clientWidth) {
@@ -820,7 +302,6 @@ jQuery(document).ready(function($) {
         }
     });
 
-    // Per page change
     $('#per_page').on('change', function() {
         var currentUrl = new URL(window.location.href);
         currentUrl.searchParams.set('per_page', $(this).val());
@@ -828,42 +309,35 @@ jQuery(document).ready(function($) {
         window.location.href = currentUrl.toString();
     });
 
-    // Filter panel toggle
-    $('.filter_btn').on('click', function() {
-        $('.filter_panel').toggleClass('show');
-        setTimeout(updateFrozenColumnOffsets, 50);
+    $('#chips').on('click', 'button', function() {
+        $('#chip').val($(this).data('chip'));
+        $('#stage').val('');
+        $('#filterForm').submit();
     });
 
-    // Datepicker - Flatpickr (loaded in layout)
-    if (typeof flatpickr !== 'undefined') {
-        $('.datepicker').each(function() {
-            var $this = $(this);
-            if (!$this.data('flatpickr')) {
-                flatpickr(this, {
-                    dateFormat: 'd/m/Y',
-                    allowInput: true,
-                    clickOpens: true,
-                    locale: { firstDayOfWeek: 1 },
-                    onChange: function(selectedDates, dateStr) {
-                        $this.val(dateStr);
-                        $this.trigger('change');
-                    }
-                });
-            }
-        });
-    }
+    $('#filterForm select').on('change', function() {
+        $('#filterForm').submit();
+    });
 
-    // Sortable columns
+    $('#search').on('change', function() {
+        $('#filterForm').submit();
+    });
+
+    $('#search').on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            $('#filterForm').submit();
+        }
+    });
+
     $('.sortable').on('click', function() {
         var sortField = $(this).data('sort');
         var currentSort = '{{ request("sort") }}';
         var currentDirection = '{{ request("direction", "desc") }}';
-        
         var newDirection = 'desc';
         if (currentSort === sortField && currentDirection === 'desc') {
             newDirection = 'asc';
         }
-        
         var currentUrl = new URL(window.location.href);
         currentUrl.searchParams.set('sort', sortField);
         currentUrl.searchParams.set('direction', newDirection);
@@ -871,12 +345,81 @@ jQuery(document).ready(function($) {
         window.location.href = currentUrl.toString();
     });
 
-    // Office filter auto-submit
-    $('.office-filter-checkbox').on('change', function() {
-        $('#officeFilterForm').submit();
+    $('#csv').on('click', function() {
+        var table = document.getElementById('eoi-roi-sheet-table');
+        if (!table) return;
+        var cell = function(v) {
+            var s = String(v ?? '').replace(/\s+/g, ' ').trim();
+            if (/^[=+@\-\t]/.test(s) && isNaN(s)) s = "'" + s;
+            return '"' + s.replace(/"/g, '""') + '"';
+        };
+        var rows = [];
+        table.querySelectorAll('tr').forEach(function(tr) {
+            var cols = [];
+            tr.querySelectorAll('th,td').forEach(function(td) {
+                var field = td.querySelector('select, input');
+                var value = td.innerText;
+                if (field) {
+                    value = field.tagName === 'SELECT' ? (field.options[field.selectedIndex] ? field.options[field.selectedIndex].text : '') : field.value;
+                }
+                cols.push(cell(value));
+            });
+            if (cols.length) rows.push(cols.join(','));
+        });
+        var blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'EOI-ROI-Sheet.csv';
+        a.click();
     });
 
-    // Handle star/pin clicks and inline comment editing (capture phase)
+    function syncClientSheetFields(clientId, field, value) {
+        $('.sheet-field[data-client-id="' + clientId + '"][data-field="' + field + '"]').val(value);
+    }
+
+    function saveSheetField($field) {
+        var eoiId = $field.data('eoi-id');
+        var clientId = $field.data('client-id');
+        var field = $field.data('field');
+        var value = $field.val();
+        if (!eoiId || !field) return;
+        $field.prop('disabled', true);
+        $.ajax({
+            url: '{{ url('/clients/sheets/eoi-roi') }}/' + encodeURIComponent(String(eoiId)) + '/sheet-field',
+            method: 'POST',
+            data: { field: field, value: value, _token: '{{ csrf_token() }}' },
+            success: function(response) {
+                $field.prop('disabled', false);
+                if (response.success) {
+                    syncClientSheetFields(clientId, field, response.value ?? value);
+                    if (typeof iziToast !== 'undefined') {
+                        iziToast.success({ title: 'Saved', message: response.message || 'Saved', position: 'topRight', timeout: 2000 });
+                    }
+                } else if (typeof iziToast !== 'undefined') {
+                    iziToast.error({ title: 'Error', message: response.message || 'Could not save', position: 'topRight' });
+                }
+            },
+            error: function(xhr) {
+                $field.prop('disabled', false);
+                var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Could not save.';
+                if (typeof iziToast !== 'undefined') {
+                    iziToast.error({ title: 'Error', message: msg, position: 'topRight' });
+                }
+            }
+        });
+    }
+
+    $(document).on('change', '.sheet-field', function() {
+        saveSheetField($(this));
+    });
+
+    $(document).on('keydown', '.sheet-field[data-field="next_action"]', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            $(this).trigger('change');
+        }
+    });
+
     var eoiTable = document.getElementById('eoi-roi-sheet-table');
     var activeCommentEditor = null;
 
@@ -891,7 +434,7 @@ jQuery(document).ready(function($) {
         comment = comment || '';
         $text.show().removeClass('is-editing').attr('data-full-comment', comment);
         if (comment === '') {
-            $text.addClass('is-placeholder').text('—');
+            $text.addClass('is-placeholder').text('');
         } else {
             $text.removeClass('is-placeholder').text(truncateCommentText(comment, 80));
         }

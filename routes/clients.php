@@ -67,6 +67,7 @@ Route::get('/clients/sheets/eoi-roi', [EoiRoiSheetController::class, 'index'])->
 Route::get('/clients/sheets/eoi-roi/insights', [EoiRoiSheetController::class, 'insights'])->name('clients.sheets.eoi-roi.insights');
 Route::post('/clients/sheets/eoi-roi/{eoiId}/toggle-pin', [EoiRoiSheetController::class, 'togglePin'])->name('clients.sheets.eoi-roi.toggle-pin');
 Route::post('/clients/sheets/eoi-roi/{eoiId}/comment', [EoiRoiSheetController::class, 'updateComment'])->name('clients.sheets.eoi-roi.comment');
+Route::post('/clients/sheets/eoi-roi/{eoiId}/sheet-field', [EoiRoiSheetController::class, 'updateSheetField'])->name('clients.sheets.eoi-roi.sheet-field');
 
 Route::get('/clients/sheets/art', [ArtSheetController::class, 'index'])->name('clients.sheets.art');
 Route::get('/clients/sheets/art/insights', [ArtSheetController::class, 'insights'])->name('clients.sheets.art.insights');

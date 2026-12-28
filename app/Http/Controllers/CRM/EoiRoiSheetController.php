@@ -8,13 +8,16 @@ use App\Models\ActivitiesLog;
 use App\Models\Admin;
 use App\Models\ClientEoiReference;
 use App\Models\Document;
+use App\Models\Staff;
 use App\Models\VisaDocumentType;
 use App\Services\EmailConfigService;
 use App\Services\EoiClientConfirmationNotificationService;
+use App\Services\EoiRoiSheetFieldService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
 use App\Support\EoiConfirmationSubject;
+use App\Support\EoiRoiSheetPresenter;
 use App\Support\StaffClientVisibility;
 use App\Traits\ClientAuthorization;
 use Carbon\Carbon;
@@ -42,6 +45,7 @@ class EoiRoiSheetController extends Controller
         PointsService $pointsService,
         EmailConfigService $emailConfigService,
         protected ExpireSubmittedEoisService $expireSubmittedEois,
+        protected EoiRoiSheetFieldService $sheetFields,
     ) {
         $this->pointsService = $pointsService;
         $this->emailConfigService = $emailConfigService;
@@ -64,10 +68,10 @@ class EoiRoiSheetController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $perPage = (int) $request->get('per_page', 50);
-        $allowedPerPage = [10, 25, 50, 100, 200];
+        $perPage = (int) $request->get('per_page', 10);
+        $allowedPerPage = [10, 20, 25, 50, 100, 200];
         if (! in_array($perPage, $allowedPerPage, true)) {
-            $perPage = 50;
+            $perPage = 10;
         }
 
         // Keep sheet status current even before the daily scheduler runs.
@@ -79,15 +83,23 @@ class EoiRoiSheetController extends Controller
         // Apply filters
         $query = $this->applyFilters($query, $request);
 
+        $clientFileCount = (int) (clone $query)->distinct()->count('admins.id');
+
         // Apply sorting
         $query = $this->applySorting($query, $request);
 
         // Paginate
         $rows = $query->paginate($perPage)->appends($request->except('page'));
 
+        $eoiRecords = ClientEoiReference::query()
+            ->with(['verifier:id,first_name,last_name'])
+            ->whereIn('id', $rows->getCollection()->pluck('eoi_id')->filter()->all())
+            ->get()
+            ->keyBy('id');
+
         // Calculate partner points and warnings (for Comments column) for each row
         $warningsCache = [];
-        $rows->getCollection()->transform(function ($row) use (&$warningsCache) {
+        $rows->getCollection()->transform(function ($row) use (&$warningsCache, $eoiRecords) {
             $subclass = $this->getFirstSubclassFromRow($row);
             $row->partner_points = $this->calculatePartnerPoints($row->client_id, $subclass);
             $row->eoi_status = $this->expireSubmittedEois->effectiveStatus(
@@ -101,14 +113,57 @@ class EoiRoiSheetController extends Controller
                 $warningsCache[$cacheKey] = $this->getWarningsTextForClient($row->client_id, $subclass);
             }
             $row->warnings_text = $warningsCache[$cacheKey];
+            $row->eoi_record = $eoiRecords->get($row->eoi_id);
+            $row->alert = EoiRoiSheetPresenter::alert($row->warnings_text);
+            $row->workflow = EoiRoiSheetPresenter::workflow($row->eoi_record);
+            $row->officer_name = EoiRoiSheetPresenter::officerName(
+                data_get($row, 'officer_agent_name'),
+                data_get($row, 'officer_responsible_name')
+            );
+            $row->follow_up_display = EoiRoiSheetPresenter::followUpDate(
+                data_get($row, 'follow_up_action_date'),
+                data_get($row, 'client_followup_date')
+            );
+            $row->next_action_display = EoiRoiSheetPresenter::nextActionValue(
+                data_get($row, 'next_action_title'),
+                data_get($row, 'next_action_description')
+            );
+            $row->officer_id = data_get($row, 'officer_agent_id') ?: data_get($row, 'officer_responsible_id');
+            $row->follow_up_input = EoiRoiSheetPresenter::followUpInputDate(
+                data_get($row, 'follow_up_action_date'),
+                data_get($row, 'client_followup_date')
+            );
 
             return $row;
         });
 
         // Count active filters
         $activeFilterCount = $this->countActiveFilters($request);
+        $officers = Schema::hasTable('staff')
+            ? Staff::query()->assignableForMatterDropdowns()->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name'])
+            : collect();
+        $stages = EoiRoiSheetPresenter::stages();
+        $chips = EoiRoiSheetPresenter::chips();
+        $activeChip = $request->input('chip', 'active');
+        if (! array_key_exists($activeChip, $chips)) {
+            $activeChip = 'active';
+        }
+        $sortBy = (string) $request->input('sort_by', 'urgent');
+        if (! in_array($sortBy, ['urgent', 'name', 'stage', 'follow', 'points'], true)) {
+            $sortBy = 'urgent';
+        }
 
-        return view('crm.clients.sheets.eoi-roi', compact('rows', 'perPage', 'activeFilterCount'));
+        return view('crm.clients.sheets.eoi-roi', compact(
+            'rows',
+            'perPage',
+            'activeFilterCount',
+            'officers',
+            'stages',
+            'chips',
+            'activeChip',
+            'sortBy',
+            'clientFileCount'
+        ));
     }
 
     /**
@@ -158,13 +213,20 @@ class EoiRoiSheetController extends Controller
         $quote = '"';
 
         // Standalone subquery: one row per client_id = latest EOI matter
+        $hasMatterAgent = Schema::hasColumn('client_matters', 'sel_migration_agent');
+        $hasMatterResponsible = Schema::hasColumn('client_matters', 'sel_person_responsible');
+        $matterAgentSelect = $hasMatterAgent ? 'cm.sel_migration_agent' : 'NULL AS sel_migration_agent';
+        $matterResponsibleSelect = $hasMatterResponsible ? 'cm.sel_person_responsible' : 'NULL AS sel_person_responsible';
+
         $latestEoiMatterSql = "
             SELECT DISTINCT ON (cm.client_id)
                 cm.client_id,
                 cm.client_unique_matter_no,
                 cm.id AS matter_id,
                 cm.office_id,
-                cm.deadline
+                cm.deadline,
+                {$matterAgentSelect},
+                {$matterResponsibleSelect}
             FROM client_matters cm
             INNER JOIN matters m ON m.id = cm.sel_matter_id
             WHERE cm.matter_status = 1
@@ -194,16 +256,27 @@ class EoiRoiSheetController extends Controller
             'admins.first_name',
             'admins.last_name',
             'admins.marital_status',
+            'admins.client_id as crm_client_ref',
             'latest_eoi_matter.client_unique_matter_no as matter_id',
             'latest_eoi_matter.matter_id as matter_internal_id',
             'latest_eoi_matter.office_id',
             'latest_eoi_matter.deadline',
+            'latest_eoi_matter.sel_migration_agent as officer_agent_id',
+            'latest_eoi_matter.sel_person_responsible as officer_responsible_id',
         ];
+        if (Schema::hasColumn('admins', 'followup_date')) {
+            $selects[] = 'admins.followup_date as client_followup_date';
+        }
         if ($hasIsPinned) {
             array_unshift($selects, 'eoi.is_pinned');
         }
         if (Schema::hasColumn('client_eoi_references', 'sheet_comments')) {
             $selects[] = 'eoi.sheet_comments';
+        }
+        foreach (['staff_verified', 'confirmation_email_sent_at', 'client_confirmation_status'] as $workflowColumn) {
+            if (Schema::hasColumn('client_eoi_references', $workflowColumn)) {
+                $selects[] = 'eoi.'.$workflowColumn;
+            }
         }
 
         $query = DB::table('client_eoi_references as eoi')
@@ -214,6 +287,47 @@ class EoiRoiSheetController extends Controller
             ->whereIn('admins.type', ['client', 'lead'])
             ->whereNull('admins.is_deleted')
             ->whereNotNull('latest_eoi_matter.matter_id');
+
+        if (Schema::hasTable('staff')) {
+            $query->leftJoin('staff as officer_agent', 'officer_agent.id', '=', 'latest_eoi_matter.sel_migration_agent')
+                ->leftJoin('staff as officer_responsible', 'officer_responsible.id', '=', 'latest_eoi_matter.sel_person_responsible')
+                ->addSelect([
+                    DB::raw("TRIM(CONCAT(COALESCE(officer_agent.first_name, ''), ' ', COALESCE(officer_agent.last_name, ''))) as officer_agent_name"),
+                    DB::raw("TRIM(CONCAT(COALESCE(officer_responsible.first_name, ''), ' ', COALESCE(officer_responsible.last_name, ''))) as officer_responsible_name"),
+                ]);
+        }
+
+        if (Schema::hasTable('notes')) {
+            $followUpSql = "
+                SELECT DISTINCT ON (n.client_id)
+                    n.client_id,
+                    n.action_date
+                FROM notes n
+                WHERE n.is_action = 1
+                  AND COALESCE(n.status, 0) <> 1
+                  AND n.type = 'client'
+                  AND n.task_group = 'Follow Up'
+                ORDER BY n.client_id, n.action_date ASC NULLS LAST, n.id DESC
+            ";
+            $nextActionSql = "
+                SELECT DISTINCT ON (n.client_id)
+                    n.client_id,
+                    n.title,
+                    n.description
+                FROM notes n
+                WHERE n.is_action = 1
+                  AND COALESCE(n.status, 0) <> 1
+                  AND n.type = 'client'
+                ORDER BY n.client_id, n.action_date ASC NULLS LAST, n.id DESC
+            ";
+            $query->leftJoin(DB::raw('('.$followUpSql.') AS latest_follow_up'), 'latest_follow_up.client_id', '=', 'admins.id')
+                ->leftJoin(DB::raw('('.$nextActionSql.') AS latest_next_action'), 'latest_next_action.client_id', '=', 'admins.id')
+                ->addSelect([
+                    'latest_follow_up.action_date as follow_up_action_date',
+                    'latest_next_action.title as next_action_title',
+                    'latest_next_action.description as next_action_description',
+                ]);
+        }
 
         StaffClientVisibility::applyExcludeSuperAdminOnlyLockedClientsOnAdminJoin($query, 'admins');
 
@@ -230,32 +344,6 @@ class EoiRoiSheetController extends Controller
     {
         $eoiQuote = '"';
 
-        // EOI Status filter
-        if ($request->filled('eoi_status')) {
-            $query->where('eoi.eoi_status', $request->input('eoi_status'));
-        }
-
-        // Date range filter
-        if ($request->filled('from_date')) {
-            $fromDate = Carbon::createFromFormat('d/m/Y', $request->input('from_date'))->startOfDay();
-            $query->whereRaw("eoi.{$eoiQuote}EOI_submission_date{$eoiQuote} >= ?", [$fromDate]);
-        }
-
-        if ($request->filled('to_date')) {
-            $toDate = Carbon::createFromFormat('d/m/Y', $request->input('to_date'))->endOfDay();
-            $query->whereRaw("eoi.{$eoiQuote}EOI_submission_date{$eoiQuote} <= ?", [$toDate]);
-        }
-
-        // Subclass filter (JSON array contains)
-        if ($request->filled('subclass')) {
-            $subclasses = is_array($request->input('subclass')) ? $request->input('subclass') : [$request->input('subclass')];
-            $query->where(function ($q) use ($subclasses) {
-                foreach ($subclasses as $subclass) {
-                    $q->orWhereRaw('eoi.eoi_subclasses::jsonb @> ?', [json_encode([$subclass])]);
-                }
-            });
-        }
-
         // State filter (JSON array contains)
         if ($request->filled('state')) {
             $states = is_array($request->input('state')) ? $request->input('state') : [$request->input('state')];
@@ -266,28 +354,45 @@ class EoiRoiSheetController extends Controller
             });
         }
 
-        // Search filter (client name or EOI number)
+        // Search filter (client name, ID, EOI number, occupation)
         if ($request->filled('search')) {
             $search = $request->input('search');
             $searchLower = '%'.strtolower($search).'%';
             $query->where(function ($q) use ($searchLower, $eoiQuote) {
                 $q->whereRaw('LOWER(admins.first_name) LIKE ?', [$searchLower])
                     ->orWhereRaw('LOWER(admins.last_name) LIKE ?', [$searchLower])
-                    ->orWhereRaw("LOWER(eoi.{$eoiQuote}EOI_number{$eoiQuote}) LIKE ?", [$searchLower]);
+                    ->orWhereRaw("LOWER(CONCAT(COALESCE(admins.first_name, ''), ' ', COALESCE(admins.last_name, ''))) LIKE ?", [$searchLower])
+                    ->orWhereRaw("LOWER(eoi.{$eoiQuote}EOI_number{$eoiQuote}) LIKE ?", [$searchLower])
+                    ->orWhereRaw("LOWER(eoi.{$eoiQuote}EOI_occupation{$eoiQuote}) LIKE ?", [$searchLower])
+                    ->orWhereRaw('CAST(admins.id AS TEXT) LIKE ?', [$searchLower]);
+                if (Schema::hasColumn('admins', 'client_id')) {
+                    $q->orWhereRaw('LOWER(CAST(admins.client_id AS TEXT)) LIKE ?', [$searchLower]);
+                }
             });
         }
 
-        // Occupation filter (nominated occupation – partial match on EOI_occupation)
-        if ($request->filled('occupation')) {
-            $occupation = $request->input('occupation');
-            $query->whereRaw("LOWER(eoi.{$eoiQuote}EOI_occupation{$eoiQuote}) LIKE ?", ['%'.strtolower($occupation).'%']);
+        if ($request->filled('stage')) {
+            $this->applyStageFilter($query, (string) $request->input('stage'));
         }
 
-        // Office filter
-        if ($request->filled('office')) {
-            $offices = is_array($request->input('office')) ? $request->input('office') : [$request->input('office')];
-            $query->whereIn('latest_eoi_matter.office_id', $offices);
+        if ($request->filled('officer')) {
+            $officer = (string) $request->input('officer');
+            if ($officer === 'unassigned') {
+                $query->whereNull('latest_eoi_matter.sel_migration_agent')
+                    ->whereNull('latest_eoi_matter.sel_person_responsible');
+            } else {
+                $query->where(function ($q) use ($officer) {
+                    $q->where('latest_eoi_matter.sel_migration_agent', $officer)
+                        ->orWhere('latest_eoi_matter.sel_person_responsible', $officer);
+                });
+            }
         }
+
+        $chip = (string) $request->input('chip', 'active');
+        if (! array_key_exists($chip, EoiRoiSheetPresenter::chips())) {
+            $chip = 'active';
+        }
+        $this->applyChipFilter($query, $chip);
 
         return $query;
     }
@@ -309,6 +414,16 @@ class EoiRoiSheetController extends Controller
 
         // Secondary: nearest deadline first, nulls last
         $query->orderByRaw('latest_eoi_matter.deadline ASC NULLS LAST');
+
+        $sortBy = (string) $request->get('sort_by', 'urgent');
+        if (! in_array($sortBy, ['urgent', 'name', 'stage', 'follow', 'points'], true)) {
+            $sortBy = 'urgent';
+        }
+        if (! $request->filled('sort')) {
+            $this->applySheetSort($query, $sortBy);
+
+            return $query;
+        }
 
         $sortField = $request->get('sort', 'submission_date');
         $sortDirection = $request->get('direction', 'desc');
@@ -335,6 +450,84 @@ class EoiRoiSheetController extends Controller
         $query->orderByRaw($actualSortField.' '.$dir);
 
         return $query;
+    }
+
+    protected function applySheetSort(Builder $query, string $sortBy): void
+    {
+        $eoiQuote = '"';
+        $followUpSql = Schema::hasTable('notes')
+            ? 'COALESCE(latest_follow_up.action_date, admins.followup_date)'
+            : (Schema::hasColumn('admins', 'followup_date') ? 'admins.followup_date' : 'NULL');
+
+        match ($sortBy) {
+            'name' => $query->orderBy('admins.first_name')->orderBy('admins.last_name'),
+            'stage' => $query->orderByRaw('COALESCE(eoi.staff_verified, false) ASC')
+                ->orderByRaw('eoi.confirmation_email_sent_at ASC NULLS FIRST')
+                ->orderBy('eoi.client_confirmation_status'),
+            'follow' => $query->orderByRaw($followUpSql.' ASC NULLS LAST'),
+            'points' => $query->orderByRaw("eoi.{$eoiQuote}EOI_point{$eoiQuote} DESC NULLS LAST"),
+            default => $query->orderByRaw($followUpSql.' ASC NULLS LAST')
+                ->orderByRaw('latest_eoi_matter.deadline ASC NULLS LAST'),
+        };
+    }
+
+    protected function applyStageFilter(Builder $query, string $stage): void
+    {
+        if (! Schema::hasColumn('client_eoi_references', 'staff_verified')) {
+            return;
+        }
+
+        match ($stage) {
+            'draft' => $query->where('eoi.eoi_status', 'draft'),
+            'pending_verification' => $query->where(function ($q) {
+                $q->where('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
+            })->where(function ($q) {
+                $q->where('eoi.eoi_status', '!=', 'draft')->orWhereNull('eoi.eoi_status');
+            }),
+            'verified' => $query->where('eoi.staff_verified', true)->whereNull('eoi.confirmation_email_sent_at'),
+            'awaiting_client' => $query->where('eoi.staff_verified', true)
+                ->whereNotNull('eoi.confirmation_email_sent_at')
+                ->where('eoi.client_confirmation_status', 'pending'),
+            'amendment' => $query->where('eoi.client_confirmation_status', 'amendment_requested'),
+            'completed' => $query->where('eoi.client_confirmation_status', 'confirmed'),
+            default => null,
+        };
+    }
+
+    protected function applyChipFilter(Builder $query, string $chip): void
+    {
+        $closed = EoiRoiSheetPresenter::closedStatuses();
+        $followUpSql = Schema::hasTable('notes')
+            ? 'COALESCE(latest_follow_up.action_date, admins.followup_date)'
+            : (Schema::hasColumn('admins', 'followup_date') ? 'admins.followup_date' : null);
+
+        match ($chip) {
+            'active' => $query->where(function ($q) use ($closed) {
+                $q->whereNotIn('eoi.eoi_status', $closed)->orWhereNull('eoi.eoi_status');
+            }),
+            'action' => $query->where(function ($q) use ($followUpSql) {
+                if (Schema::hasColumn('client_eoi_references', 'staff_verified')) {
+                    $q->where('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
+                }
+                $q->orWhere('eoi.eoi_status', 'invited');
+                if ($followUpSql) {
+                    $q->orWhereRaw($followUpSql.'::date <= CURRENT_DATE');
+                }
+            }),
+            'monitor' => $query->where('eoi.eoi_status', 'submitted'),
+            'review' => $followUpSql
+                ? $query->whereRaw($followUpSql.'::date <= CURRENT_DATE')
+                : $query->whereRaw('1 = 0'),
+            'points' => $query->where(function ($q) {
+                $q->whereNull('eoi."EOI_point"')->orWhere('eoi."EOI_point"', '');
+                if (Schema::hasColumn('client_eoi_references', 'staff_verified')) {
+                    $q->orWhere('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
+                }
+            }),
+            'invited' => $query->where('eoi.eoi_status', 'invited'),
+            'closed' => $query->whereIn('eoi.eoi_status', $closed),
+            default => null,
+        };
     }
 
     /**
@@ -461,8 +654,11 @@ class EoiRoiSheetController extends Controller
      */
     protected function countActiveFilters(Request $request)
     {
-        $filters = ['eoi_status', 'from_date', 'to_date', 'subclass', 'state', 'search', 'occupation', 'office'];
-        $count = 0;
+        $filters = ['state', 'search', 'stage', 'officer'];
+        $count = ($request->filled('chip') && $request->input('chip') !== 'active') ? 1 : 0;
+        if ($request->filled('sort_by') && $request->input('sort_by') !== 'urgent') {
+            $count++;
+        }
 
         foreach ($filters as $filter) {
             if ($request->filled($filter)) {
@@ -476,7 +672,7 @@ class EoiRoiSheetController extends Controller
     /**
      * Get first subclass from EOI row (for points calculation context)
      */
-    protected function getFirstSubclassFromRow($row): ?string
+    protected function getFirstSubclassFromRow(object $row): ?string
     {
         $raw = $row->eoi_subclasses ?? null;
         if ($raw === null) {
@@ -536,7 +732,7 @@ class EoiRoiSheetController extends Controller
      * @param  int  $eoiId
      * @return JsonResponse
      */
-    public function verifyByStaff(Request $request, $eoiId)
+    public function verifyByStaff(Request $request, int|string $eoiId)
     {
         if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('eoi-roi')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
@@ -583,7 +779,7 @@ class EoiRoiSheetController extends Controller
      * @param  int  $eoiId
      * @return JsonResponse
      */
-    public function sendConfirmationEmail(Request $request, $eoiId)
+    public function sendConfirmationEmail(Request $request, int|string $eoiId)
     {
         if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('eoi-roi')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
@@ -939,9 +1135,53 @@ class EoiRoiSheetController extends Controller
     }
 
     /**
+     * Save an editable sheet field for the EOI row's client file.
+     */
+    public function updateSheetField(Request $request, int|string $eoiId): JsonResponse
+    {
+        if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('eoi-roi')) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $eoiId = (int) $eoiId;
+        if ($eoiId <= 0) {
+            return response()->json(['success' => false, 'message' => 'Missing EOI ID'], 400);
+        }
+
+        $validated = $request->validate([
+            'field' => 'required|string|in:officer,follow_up,next_action',
+            'value' => 'nullable|string|max:255',
+        ]);
+
+        $eoi = DB::table('client_eoi_references')->where('id', $eoiId)->first();
+        if (! $eoi) {
+            return response()->json(['success' => false, 'message' => 'EOI record not found'], 404);
+        }
+
+        $staff = auth()->guard('admin')->user();
+        if (! $staff instanceof Staff || ! StaffClientVisibility::canAccessClientOrLead((int) $eoi->client_id, $staff)) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        try {
+            $result = $this->sheetFields->update($eoiId, $validated['field'], $validated['value'] ?? null, $staff);
+
+            return response()->json($result, $result['success'] ? 200 : 422);
+        } catch (\Exception $e) {
+            Log::error('EoiRoiSheet: failed to save sheet field', [
+                'eoi_id' => $eoiId,
+                'field' => $validated['field'],
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json(['success' => false, 'message' => 'Could not save sheet field'], 500);
+        }
+    }
+
+    /**
      * Toggle pin status for an EOI record in the sheet.
      */
-    public function togglePin(Request $request, $eoiId)
+    public function togglePin(Request $request, int|string $eoiId)
     {
         if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('eoi-roi')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
@@ -980,7 +1220,7 @@ class EoiRoiSheetController extends Controller
     /**
      * Save staff sheet comment for an EOI record (separate from auto-generated warnings).
      */
-    public function updateComment(Request $request, $eoiId)
+    public function updateComment(Request $request, int|string $eoiId)
     {
         if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('eoi-roi')) {
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);

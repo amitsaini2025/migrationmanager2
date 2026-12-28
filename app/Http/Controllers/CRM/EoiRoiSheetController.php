@@ -13,6 +13,7 @@ use App\Models\VisaDocumentType;
 use App\Services\EmailConfigService;
 use App\Services\EoiClientConfirmationNotificationService;
 use App\Services\EoiRoiSheetFieldService;
+use App\Services\EoiVerificationFingerprintService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
@@ -46,6 +47,7 @@ class EoiRoiSheetController extends Controller
         EmailConfigService $emailConfigService,
         protected ExpireSubmittedEoisService $expireSubmittedEois,
         protected EoiRoiSheetFieldService $sheetFields,
+        protected EoiVerificationFingerprintService $fingerprint,
     ) {
         $this->pointsService = $pointsService;
         $this->emailConfigService = $emailConfigService;
@@ -753,11 +755,16 @@ class EoiRoiSheetController extends Controller
 
         try {
             $eoi = ClientEoiReference::findOrFail($eoiId);
+            $client = Admin::with(['qualifications', 'experiences', 'testScores', 'occupations', 'partner'])
+                ->find($eoi->client_id);
 
             // Update verification fields
             $eoi->staff_verified = true;
             $eoi->confirmation_date = Carbon::now();
             $eoi->checked_by = auth()->guard('admin')->id();
+            if ($client) {
+                $this->fingerprint->storeHash($client, $eoi);
+            }
             $eoi->save();
 
             // Log activity

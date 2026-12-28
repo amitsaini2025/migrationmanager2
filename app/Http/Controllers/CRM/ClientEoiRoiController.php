@@ -15,6 +15,8 @@ use App\Models\ClientTestScore;
 use App\Models\Document;
 use App\Models\VisaDocumentType;
 use App\Services\EmailConfigService;
+use App\Services\EoiRoiTabAlertService;
+use App\Services\EoiVerificationFingerprintService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
@@ -39,6 +41,8 @@ class ClientEoiRoiController extends Controller
         PointsService $pointsService,
         EmailConfigService $emailConfigService,
         protected ExpireSubmittedEoisService $expireSubmittedEois,
+        protected EoiRoiTabAlertService $tabAlerts,
+        protected EoiVerificationFingerprintService $fingerprint,
     ) {
         $this->middleware('auth:admin');
         $this->pointsService = $pointsService;
@@ -98,8 +102,11 @@ class ClientEoiRoiController extends Controller
                 return $response;
             }
 
+            $this->loadFingerprintContext($client);
+            $eoiReference->setRelation('client', $client);
+
             // Load relationships for workflow display and occupation data
-            $eoiReference->load(['creator', 'updater', 'verifier', 'client', 'anzscoOccupation']);
+            $eoiReference->load(['creator', 'updater', 'verifier', 'anzscoOccupation']);
 
             return response()->json([
                 'success' => true,
@@ -309,6 +316,34 @@ class ClientEoiRoiController extends Controller
     }
 
     /**
+     * Alerts for the client EOI / ROI tab.
+     *
+     * GET /clients/{client}/eoi-roi/alerts
+     */
+    public function alerts(Admin $client): JsonResponse
+    {
+        try {
+            $this->expireSubmittedEois->expire();
+
+            return response()->json([
+                'success' => true,
+                'data' => $this->tabAlerts->forClient($client),
+                'workflow' => $this->tabAlerts->workflowContext($client),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Error loading EOI/ROI alerts', [
+                'client_id' => $client->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load EOI/ROI alerts',
+            ], 500);
+        }
+    }
+
+    /**
      * View the decrypted password for an EOI record (authorized viewing only)
      *
      * GET /clients/{client}/eoi-roi/{eoiReference}/reveal-password
@@ -365,10 +400,13 @@ class ClientEoiRoiController extends Controller
                 return $response;
             }
 
+            $this->loadFingerprintContext($client);
+
             // Update verification fields (admin guard uses staff provider, so id is staff.id)
             $eoiReference->staff_verified = true;
             $eoiReference->confirmation_date = Carbon::now();
             $eoiReference->checked_by = auth('admin')->id();
+            $this->fingerprint->storeHash($client, $eoiReference);
             $eoiReference->save();
 
             $verifierName = auth('admin')->user()
@@ -1067,6 +1105,17 @@ class ClientEoiRoiController extends Controller
         ]);
     }
 
+    protected function loadFingerprintContext(Admin $client): void
+    {
+        $client->loadMissing([
+            'qualifications',
+            'experiences',
+            'testScores',
+            'occupations',
+            'partner',
+        ]);
+    }
+
     /**
      * Resolve anzsco_occupation_id for legacy records that have EOI_occupation text but no FK.
      * Attempts to match by extracting ANZSCO code from "CODE - Title" format.
@@ -1128,6 +1177,9 @@ class ClientEoiRoiController extends Controller
             'staff_verified' => (bool) $eoi->staff_verified,
             'verification_date' => $eoi->confirmation_date?->format('d/m/Y H:i'),
             'verified_by' => $eoi->verifier ? ($eoi->verifier->first_name.' '.$eoi->verifier->last_name) : null,
+            'needs_reverification' => $eoi->client
+                ? $this->fingerprint->needsReverification($eoi->client, $eoi)
+                : false,
             'email_sent_at' => $eoi->confirmation_email_sent_at?->toIso8601String(),
             'client_confirmation_status' => $eoi->client_confirmation_status,
             'client_confirmation_date' => $eoi->client_last_confirmation?->format('d/m/Y H:i'),

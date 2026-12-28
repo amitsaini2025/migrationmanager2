@@ -11,12 +11,18 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Points Calculation Service for EOI/ROI
- * 
+ *
  * Calculates points based on Australian skilled migration criteria
  * for subclasses 189, 190, and 491
  */
 class PointsService
 {
+    public function __construct(
+        private ?Points2027Calculator $points2027Calculator = null,
+    ) {
+        $this->points2027Calculator ??= new Points2027Calculator;
+    }
+
     // Points thresholds for age brackets
     // Format: [min_age_inclusive, max_age_exclusive, points]
     // e.g., [18, 25, 25] means ages 18.0 to 24.999... get 25 points
@@ -29,12 +35,16 @@ class PointsService
 
     // English level points
     const ENGLISH_COMPETENT = 0;
+
     const ENGLISH_PROFICIENT = 10;
+
     const ENGLISH_SUPERIOR = 20;
 
     // Nomination bonuses by subclass
     const NOMINATION_189 = 0;
+
     const NOMINATION_190 = 5;
+
     const NOMINATION_491 = 15;
 
     // Cache duration in minutes
@@ -42,17 +52,17 @@ class PointsService
 
     /**
      * Compute points for a client with optional subclass and forward-looking period
-     * 
-     * @param Admin $client The client to calculate points for
-     * @param string|null $selectedSubclass EOI subclass (189, 190, 491)
-     * @param int $monthsAhead Number of months ahead to check for warnings
+     *
+     * @param  Admin  $client  The client to calculate points for
+     * @param  string|null  $selectedSubclass  EOI subclass (189, 190, 491)
+     * @param  int  $monthsAhead  Number of months ahead to check for warnings
      * @return array ['total' => int, 'breakdown' => array, 'warnings' => array]
      */
     public function compute(Admin $client, ?string $selectedSubclass = null, int $monthsAhead = 6): array
     {
         // Use cache to avoid expensive recalculations
-        $cacheKey = "points_{$client->id}_{$selectedSubclass}_{$monthsAhead}";
-        
+        $cacheKey = "points_{$client->id}_{$selectedSubclass}_{$monthsAhead}_v2";
+
         return Cache::remember($cacheKey, self::CACHE_DURATION, function () use ($client, $selectedSubclass, $monthsAhead) {
             return $this->calculatePoints($client, $selectedSubclass, $monthsAhead);
         });
@@ -64,9 +74,10 @@ class PointsService
     public function clearCache(int $clientId): void
     {
         $subclasses = ['189', '190', '491', '491-Family', null];
-        
+
         foreach ($subclasses as $subclass) {
             Cache::forget("points_{$clientId}_{$subclass}_6");
+            Cache::forget("points_{$clientId}_{$subclass}_6_v2");
         }
     }
 
@@ -76,8 +87,7 @@ class PointsService
      * For subclass 189: skilled partner (10 pts) requires partner occupation on MLTSSL; if not on MLTSSL, 5 pts for English only.
      * No Competent English = 0 pts regardless.
      *
-     * @param Admin $client
-     * @param string|null $subclass EOI subclass (189, 190, 491) - 189 applies MLTSSL check for skilled partner
+     * @param  string|null  $subclass  EOI subclass (189, 190, 491) - 189 applies MLTSSL check for skilled partner
      * @return int|null Points value or null on error
      */
     public function getPartnerPoints(Admin $client, ?string $subclass = null): ?int
@@ -85,12 +95,14 @@ class PointsService
         try {
             $referenceDate = $this->getInvitationDate($client);
             $partnerData = $this->calculatePartnerPoints($client, $referenceDate, $subclass);
+
             return $partnerData['points'] ?? null;
         } catch (\Throwable $e) {
             Log::warning('PointsService::getPartnerPoints failed', [
                 'client_id' => $client->id,
                 'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
@@ -102,49 +114,55 @@ class PointsService
     {
         $breakdown = [];
         $warnings = [];
-        
+
         // Determine invitation date (or use today)
         $invitationDate = $this->getInvitationDate($client);
-        
+
         // 1. Age points
         $ageData = $this->calculateAgePoints($client, $invitationDate);
         $breakdown['age'] = $ageData;
-        
+
         // 2. English points
         $englishData = $this->calculateEnglishPoints($client, $invitationDate);
         $breakdown['english'] = $englishData;
-        
+
         // 3. Employment points (separate AU and Overseas)
         $australianWorkData = $this->calculateAustralianWorkExperience($client, $invitationDate);
         $overseasWorkData = $this->calculateOverseasWorkExperience($client, $invitationDate);
         $breakdown['australian_work_experience'] = $australianWorkData;
         $breakdown['overseas_work_experience'] = $overseasWorkData;
-        
+
         // 4. Education points
         $educationData = $this->calculateEducationPoints($client);
         $breakdown['education'] = $educationData;
-        
+
         // 5. Bonus points (separate categories)
         $this->addBonusCategories($client, $breakdown);
-        
+
         // 6. Partner points (subclass affects 189 MLTSSL rule for skilled partner)
         $partnerData = $this->calculatePartnerPoints($client, $invitationDate, $selectedSubclass);
         $breakdown['partner'] = $partnerData;
-        
+
         // 7. Nomination points based on subclass
         $nominationData = $this->calculateNominationPoints($selectedSubclass);
         $breakdown['nomination'] = $nominationData;
-        
+
         // Calculate total
         $total = array_sum(array_column($breakdown, 'points'));
-        
+
         // Generate warnings for upcoming changes
         $warnings = $this->generateWarnings($client, $invitationDate, $monthsAhead, $breakdown);
-        
+
+        $future = $this->points2027Calculator->apply($client, $selectedSubclass, [
+            'breakdown' => $breakdown,
+        ]);
+
         return [
             'total' => $total,
-            'breakdown' => $breakdown,
+            'breakdown' => $future['breakdown'],
             'warnings' => $warnings,
+            'total_2027' => $future['total_2027'],
+            'total_2027_display' => $future['total_2027_display'],
         ];
     }
 
@@ -153,7 +171,7 @@ class PointsService
      */
     protected function calculateAgePoints(Admin $client, Carbon $referenceDate): array
     {
-        if (!$client->dob) {
+        if (! $client->dob) {
             return [
                 'detail' => 'Date of birth not set',
                 'points' => 0,
@@ -164,10 +182,10 @@ class PointsService
         $ageDiff = Carbon::parse($client->dob)->diff($referenceDate);
         $ageYears = $ageDiff->y;
         $ageMonths = $ageDiff->m;
-        
+
         // Calculate total age in years for points calculation
         $age = $ageYears + ($ageMonths / 12);
-        
+
         // Check age brackets (upper bound is exclusive)
         foreach (self::AGE_BRACKETS as [$min, $max, $points]) {
             if ($age >= $min && $age < $max) {
@@ -178,7 +196,7 @@ class PointsService
                 ];
             }
         }
-        
+
         // Age 45+ or under 18
         return [
             'detail' => "{$ageYears} years {$ageMonths} months (outside eligible range)",
@@ -195,7 +213,7 @@ class PointsService
     {
         // Load test scores (assuming relationship exists)
         $testScores = $client->testScores ?? collect();
-        
+
         if ($testScores->isEmpty()) {
             return [
                 'detail' => 'No English test recorded',
@@ -206,13 +224,13 @@ class PointsService
         }
 
         $validTests = $testScores->filter(function ($test) use ($referenceDate) {
-            if (!$test->test_date) {
+            if (! $test->test_date) {
                 return false;
             }
-            
+
             $testDate = Carbon::parse($test->test_date);
             $expiryDate = $testDate->copy()->addYears(3); // Default 3-year validity
-            
+
             return $referenceDate->lte($expiryDate);
         });
 
@@ -237,7 +255,7 @@ class PointsService
             if ($bestIncomplete) {
                 $detail = 'Incomplete English data';
                 if ($bestIncomplete->proficiency_level) {
-                    $detail .= ' (last recorded: ' . $bestIncomplete->proficiency_level . ')';
+                    $detail .= ' (last recorded: '.$bestIncomplete->proficiency_level.')';
                 }
 
                 return [
@@ -259,10 +277,10 @@ class PointsService
         // Use stored proficiency level and points if available
         if ($bestTest->proficiency_level && $bestTest->proficiency_points !== null) {
             $points = $bestTest->proficiency_points;
-            
+
             // Convert proficiency level to lowercase for consistency
             $level = strtolower(str_replace(' English', '', $bestTest->proficiency_level));
-            
+
             return [
                 'detail' => $bestTest->proficiency_level,
                 'points' => $points,
@@ -282,7 +300,7 @@ class PointsService
         };
 
         return [
-            'detail' => ucfirst($level) . ' English',
+            'detail' => ucfirst($level).' English',
             'points' => $points,
             'level' => $level,
             'test_type' => $bestTest->test_type ?? 'Unknown',
@@ -299,14 +317,14 @@ class PointsService
     {
         // Simplified logic - in production, check all 4 components
         $overallScore = $test->overall_score ?? 0;
-        
+
         // Example thresholds (IELTS-based)
         if ($overallScore >= 8) {
             return 'superior';
         } elseif ($overallScore >= 7) {
             return 'proficient';
         }
-        
+
         return 'competent';
     }
 
@@ -318,13 +336,13 @@ class PointsService
     {
         // Load employment history - ONLY relevant experiences
         $experiences = $client->experiences ?? collect();
-        
+
         // Filter by relevant_experience = 1 and Australia
         $relevantExperiences = $experiences->where('relevant_experience', 1)->where('job_country', 'Australia');
-        
+
         $years = $this->calculateFTEYears($relevantExperiences, $referenceDate);
         $points = $this->getEmploymentPoints($years, 'australian');
-        
+
         return [
             'detail' => $years > 0 ? sprintf('%.1f years', $years) : 'Not claimed',
             'points' => $points,
@@ -340,13 +358,13 @@ class PointsService
     {
         // Load employment history - ONLY relevant experiences
         $experiences = $client->experiences ?? collect();
-        
+
         // Filter by relevant_experience = 1 and not Australia
         $relevantExperiences = $experiences->where('relevant_experience', 1)->where('job_country', '!=', 'Australia');
-        
+
         $years = $this->calculateFTEYears($relevantExperiences, $referenceDate);
         $points = $this->getEmploymentPoints($years, 'overseas');
-        
+
         return [
             'detail' => $years > 0 ? sprintf('%.1f years', $years) : 'Not claimed',
             'points' => $points,
@@ -366,7 +384,7 @@ class PointsService
 
         foreach ($experiences as $exp) {
             // Use actual field names from ClientExperience model
-            if (!$exp->job_start_date) {
+            if (! $exp->job_start_date) {
                 continue;
             }
 
@@ -401,17 +419,31 @@ class PointsService
     protected function getEmploymentPoints(float $years, string $type): int
     {
         if ($type === 'australian') {
-            if ($years >= 8) return 20;
-            if ($years >= 5) return 15;
-            if ($years >= 3) return 10;
-            if ($years >= 1) return 5;
+            if ($years >= 8) {
+                return 20;
+            }
+            if ($years >= 5) {
+                return 15;
+            }
+            if ($years >= 3) {
+                return 10;
+            }
+            if ($years >= 1) {
+                return 5;
+            }
         } else {
             // Overseas
-            if ($years >= 8) return 15;
-            if ($years >= 5) return 10;
-            if ($years >= 3) return 5;
+            if ($years >= 8) {
+                return 15;
+            }
+            if ($years >= 5) {
+                return 10;
+            }
+            if ($years >= 3) {
+                return 5;
+            }
         }
-        
+
         return 0;
     }
 
@@ -422,7 +454,7 @@ class PointsService
     {
         // Load qualifications
         $qualifications = $client->qualifications ?? collect();
-        
+
         if ($qualifications->isEmpty()) {
             return [
                 'detail' => 'No qualifications recorded',
@@ -437,7 +469,7 @@ class PointsService
         })->first();
 
         $points = $this->getQualificationPoints($highest->level);
-        
+
         return [
             'detail' => $highest->level ?? 'Unknown',
             'points' => $points,
@@ -469,7 +501,7 @@ class PointsService
             'Certificate II' => 0,   // Below Diploma level (0 points)
             'Certificate I' => 0,    // Below Diploma level (0 points)
         ];
-        
+
         // Check in order - longer strings first to avoid false matches
         // e.g., "Certificate IV" should match before "Certificate I"
         foreach ($levels as $key => $value) {
@@ -477,7 +509,7 @@ class PointsService
                 return $value;
             }
         }
-        
+
         return 0;
     }
 
@@ -488,41 +520,41 @@ class PointsService
     protected function getQualificationPoints(string $level): int
     {
         // Highest level qualifications (20 points)
-        if (stripos($level, 'Doctorate') !== false || 
+        if (stripos($level, 'Doctorate') !== false ||
             stripos($level, 'Doctoral') !== false ||
             stripos($level, 'PhD') !== false) {
             return 20;
         }
-        
+
         // Bachelor/Masters/Graduate qualifications (15 points)
         // IMPORTANT: Check "Graduate Certificate" and "Graduate Diploma" BEFORE regular "Diploma"/"Certificate"
         // to avoid false matches (e.g., "Graduate Certificate" contains "Certificate")
         if (stripos($level, 'Graduate Certificate') !== false ||
             stripos($level, 'Graduate Diploma') !== false ||
-            stripos($level, 'Bachelor') !== false || 
+            stripos($level, 'Bachelor') !== false ||
             stripos($level, 'Masters') !== false ||
             stripos($level, 'Master') !== false) {
             return 15;
         }
-        
+
         // Diploma/Trade/Certificate III & IV level (10 points)
         // IMPORTANT: Check Certificate IV and III BEFORE Certificate I and II
         // to avoid false matches (e.g., "Certificate IV" contains "Certificate I")
-        if (stripos($level, 'Certificate IV') !== false || 
+        if (stripos($level, 'Certificate IV') !== false ||
             stripos($level, 'Certificate III') !== false ||
             stripos($level, 'Advanced Diploma') !== false ||
             stripos($level, 'Associate Degree') !== false ||
-            stripos($level, 'Diploma') !== false || 
+            stripos($level, 'Diploma') !== false ||
             stripos($level, 'Trade') !== false) {
             return 10;
         }
-        
+
         // Certificate I and II (0 points)
-        if (stripos($level, 'Certificate I') !== false || 
+        if (stripos($level, 'Certificate I') !== false ||
             stripos($level, 'Certificate II') !== false) {
             return 0;
         }
-        
+
         return 0;
     }
 
@@ -539,7 +571,7 @@ class PointsService
                 'points' => 5,
             ];
         }
-        
+
         // Specialist Education (STEM Masters/PhD)
         if ($this->hasSpecialistEducation($client)) {
             $breakdown['specialist_education'] = [
@@ -547,7 +579,7 @@ class PointsService
                 'points' => 10,
             ];
         }
-        
+
         // Regional Study
         if ($this->hasRegionalStudy($client)) {
             $breakdown['regional_study'] = [
@@ -555,7 +587,7 @@ class PointsService
                 'points' => 5,
             ];
         }
-        
+
         // NAATI/CCL
         if ($this->hasNAATI($client)) {
             $breakdown['naati_ccl'] = [
@@ -563,7 +595,7 @@ class PointsService
                 'points' => 5,
             ];
         }
-        
+
         // Professional Year
         if ($this->hasProfessionalYear($client)) {
             $breakdown['professional_year'] = [
@@ -628,33 +660,31 @@ class PointsService
      * For subclass 189: skilled partner (10 pts) requires partner occupation on MLTSSL; else 5 pts for English only if Competent English.
      * No Competent English = 0 pts regardless.
      *
-     * @param Admin $client
-     * @param Carbon $referenceDate
-     * @param string|null $subclass EOI subclass - 189 applies MLTSSL check for skilled partner
+     * @param  string|null  $subclass  EOI subclass - 189 applies MLTSSL check for skilled partner
      */
     protected function calculatePartnerPoints(Admin $client, Carbon $referenceDate, ?string $subclass = null): array
     {
         // Check marital status - only Married/De Facto partners count for points
-        if (!$client->marital_status || !in_array($client->marital_status, ['Married', 'De Facto', 'Defacto'])) {
+        if (! $client->marital_status || ! in_array($client->marital_status, ['Married', 'De Facto', 'Defacto'])) {
             return [
                 'detail' => 'Single (10 pts)',
                 'points' => 10,
                 'category' => 'single',
-                'note' => 'Marital status: ' . ($client->marital_status ?: 'Not set'),
+                'note' => 'Marital status: '.($client->marital_status ?: 'Not set'),
             ];
         }
 
         // Get partner from spouse details (if exists)
         $partner = $client->partner;
-        
-        if (!$partner) {
+
+        if (! $partner) {
             return [
                 'detail' => 'No partner information (10 pts)',
                 'points' => 10,
                 'category' => 'single',
             ];
         }
-        
+
         // Partner is citizen/PR - check if columns exist (no English required for this path)
         if (($partner->is_citizen ?? 0) == 1 || ($partner->has_pr ?? 0) == 1) {
             return [
@@ -666,12 +696,12 @@ class PointsService
 
         // Partner with skills assessment (use actual field name)
         $hasSkills = ($partner->spouse_has_skill_assessment ?? 0) == 1;
-        
+
         // Partner English level - calculate proficiency level using EnglishProficiencyService
         $hasEnglish = false;
         if (($partner->spouse_has_english_score ?? 0) == 1) {
-            $englishService = new \App\Services\EnglishProficiencyService();
-            
+            $englishService = new EnglishProficiencyService;
+
             $scores = [
                 'listening' => $partner->spouse_listening_score ?? 0,
                 'reading' => $partner->spouse_reading_score ?? 0,
@@ -679,26 +709,26 @@ class PointsService
                 'speaking' => $partner->spouse_speaking_score ?? 0,
                 'overall' => $partner->spouse_overall_score ?? 0,
             ];
-            
+
             $proficiency = $englishService->calculateProficiency(
                 $partner->spouse_test_type ?? '',
                 $scores,
                 $partner->spouse_test_date ?? null
             );
-            
+
             $level = strtolower($proficiency['level'] ?? '');
             $hasEnglish = in_array($level, ['competent english', 'proficient english', 'superior english']);
         }
-        
+
         // No Competent English = 0 points regardless of skills
-        if (!$hasEnglish) {
+        if (! $hasEnglish) {
             return [
                 'detail' => 'Partner (no points – no Competent English)',
                 'points' => 0,
                 'category' => 'none',
             ];
         }
-        
+
         // Get partner age if DOB exists
         $partnerAge = 99;
         if (isset($partner->dob) && $partner->dob) {
@@ -708,14 +738,14 @@ class PointsService
                 $partnerAge = 99;
             }
         }
-        
+
         // Skilled partner: skills + English + under 45. For 189, occupation must be on MLTSSL
         if ($hasSkills && $hasEnglish && $partnerAge < 45) {
             $occupationOnMltssl = true;
             if ($subclass === '189') {
                 $occupationOnMltssl = $this->isPartnerOccupationOnMltssl($partner);
             }
-            
+
             if ($occupationOnMltssl) {
                 return [
                     'detail' => 'Partner with skills (10 pts)',
@@ -738,28 +768,29 @@ class PointsService
      * Check if partner's skills-assessed occupation is on the MLTSSL list.
      * Resolves via related_client_id -> partner's latest ClientOccupation -> AnzscoOccupation.
      *
-     * @param ClientSpouseDetail $partner ClientSpouseDetail for the partner
+     * @param  ClientSpouseDetail  $partner  ClientSpouseDetail for the partner
      * @return bool True if occupation is on MLTSSL, false otherwise (or if cannot determine)
      */
     protected function isPartnerOccupationOnMltssl(ClientSpouseDetail $partner): bool
     {
-        if (!$partner->related_client_id) {
+        if (! $partner->related_client_id) {
             return false;
         }
 
         $partnerClient = $partner->relatedClient;
-        if (!$partnerClient) {
+        if (! $partnerClient) {
             return false;
         }
 
         $partnerOccupation = $partnerClient->occupations()->latest('id')->first();
-        if (!$partnerOccupation) {
+        if (! $partnerOccupation) {
             return false;
         }
 
         // Prefer anzsco_occupation_id for direct lookup
         if ($partnerOccupation->anzsco_occupation_id) {
             $anzscoOccupation = AnzscoOccupation::find($partnerOccupation->anzsco_occupation_id);
+
             return $anzscoOccupation && $anzscoOccupation->is_on_mltssl;
         }
 
@@ -767,6 +798,7 @@ class PointsService
         $occupationCode = $partnerOccupation->occupation_code ? trim((string) $partnerOccupation->occupation_code) : null;
         if ($occupationCode) {
             $anzscoOccupation = AnzscoOccupation::where('anzsco_code', $occupationCode)->first();
+
             return $anzscoOccupation && $anzscoOccupation->is_on_mltssl;
         }
 
@@ -806,22 +838,22 @@ class PointsService
     {
         $warnings = [];
         $thresholdDate = $referenceDate->copy()->addMonths($monthsAhead);
-        
+
         // Age bracket changes
         if ($client->dob) {
             $age = Carbon::parse($client->dob)->diffInYears($referenceDate);
             $nextBirthdayDate = Carbon::parse($client->dob)->addYears($age + 1);
-            
+
             // Check if turning 33, 40, or 45 within threshold
             $criticalAges = [33, 40, 45];
             foreach ($criticalAges as $criticalAge) {
                 $criticalDate = Carbon::parse($client->dob)->addYears($criticalAge);
-                
+
                 if ($criticalDate->between($referenceDate, $thresholdDate)) {
                     $currentPoints = $breakdown['age']['points'];
                     $futureAge = $criticalAge;
                     $futurePoints = $this->getAgePoints($futureAge);
-                    
+
                     $warnings[] = [
                         'type' => 'age_bracket_change',
                         'date' => $criticalDate->format('Y-m-d'),
@@ -831,11 +863,11 @@ class PointsService
                 }
             }
         }
-        
+
         // English test expiry
         if (isset($breakdown['english']['expiry_date'])) {
             $expiryDate = Carbon::parse($breakdown['english']['expiry_date']);
-            
+
             if ($expiryDate->between($referenceDate, $thresholdDate)) {
                 $warnings[] = [
                     'type' => 'english_expiry',
@@ -845,13 +877,13 @@ class PointsService
                 ];
             }
         }
-        
+
         // Skill assessment expiry warnings
         $this->addSkillAssessmentWarnings($warnings, $client, $referenceDate, $thresholdDate);
-        
+
         // Work experience thresholds approaching
         $this->addEmploymentWarnings($warnings, $breakdown, $client, $referenceDate, $thresholdDate);
-        
+
         return $warnings;
     }
 
@@ -863,20 +895,20 @@ class PointsService
         // Fix: use correct breakdown keys
         $auYears = $breakdown['australian_work_experience']['years'] ?? 0;
         $osYears = $breakdown['overseas_work_experience']['years'] ?? 0;
-        
+
         // Check AU thresholds: 1, 3, 5, 8 years
         $auThresholds = [1, 3, 5, 8];
         foreach ($auThresholds as $threshold) {
             if ($auYears < $threshold && $auYears > ($threshold - 0.5)) {
                 $monthsToThreshold = ($threshold - $auYears) * 12;
-                
+
                 if ($monthsToThreshold <= 6) {
-                    $targetDate = $referenceDate->copy()->addMonths((int)$monthsToThreshold);
-                    
+                    $targetDate = $referenceDate->copy()->addMonths((int) $monthsToThreshold);
+
                     if ($targetDate->lte($thresholdDate)) {
                         $currentPoints = $breakdown['australian_work_experience']['points'];
                         $futurePoints = $this->getEmploymentPoints($threshold, 'australian');
-                        
+
                         $warnings[] = [
                             'type' => 'employment_threshold',
                             'date' => $targetDate->format('Y-m-d'),
@@ -896,28 +928,28 @@ class PointsService
     {
         // Load occupations/skill assessments
         $occupations = $client->occupations ?? collect();
-        
+
         if ($occupations->isEmpty()) {
             return;
         }
-        
+
         foreach ($occupations as $occupation) {
             // Skip if no expiry date set
             if (empty($occupation->expiry_dates)) {
                 continue;
             }
-            
+
             try {
                 $expiryDate = Carbon::parse($occupation->expiry_dates);
-                
+
                 // Check if expiry is within the threshold period
                 if ($expiryDate->between($referenceDate, $thresholdDate)) {
                     $occupationName = $occupation->skill_assessment ?? $occupation->nomi_occupation ?? 'Skill assessment';
-                    
+
                     // Check how close to expiry (for severity)
                     $daysUntilExpiry = $referenceDate->diffInDays($expiryDate);
                     $severity = $daysUntilExpiry <= 60 ? 'high' : 'medium';
-                    
+
                     $warnings[] = [
                         'type' => 'skill_assessment_expiry',
                         'date' => $expiryDate->format('Y-m-d'),
@@ -943,7 +975,7 @@ class PointsService
                 return $points;
             }
         }
-        
+
         return 0;
     }
 
@@ -954,11 +986,11 @@ class PointsService
     {
         // Check if client has upcoming invitation date from EOI records
         $eoiReference = $client->eoiReferences()->latest()->first();
-        
+
         if ($eoiReference && $eoiReference->eoi_invitation_date) {
             return Carbon::parse($eoiReference->eoi_invitation_date);
         }
-        
+
         return Carbon::today();
     }
 
@@ -967,7 +999,7 @@ class PointsService
      */
     protected function hasCompleteEnglishScores($test): bool
     {
-        if (!$test) {
+        if (! $test) {
             return false;
         }
 
@@ -983,4 +1015,3 @@ class PointsService
         return true;
     }
 }
-

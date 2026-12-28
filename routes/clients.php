@@ -315,6 +315,7 @@ Route::prefix('clients/{client}/eoi-roi')->name('clients.eoi-roi.')->group(funct
     // Compose modal endpoints (NEW - MUST be before /{eoiReference} routes)
     Route::get('/visa-documents', [ClientEoiRoiController::class, 'getVisaDocuments'])->name('visaDocuments');
     Route::get('/calculate-points', [ClientEoiRoiController::class, 'calculatePoints'])->name('calculatePoints');
+    Route::get('/alerts', [ClientEoiRoiController::class, 'alerts'])->name('alerts');
 
     // Generic {eoiReference} routes (MUST be after specific routes)
     Route::get('/{eoiReference}', [ClientEoiRoiController::class, 'show'])->name('show');

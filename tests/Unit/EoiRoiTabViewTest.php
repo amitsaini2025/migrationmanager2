@@ -1,0 +1,35 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+class EoiRoiTabViewTest extends TestCase
+{
+    #[Test]
+    public function eoi_tab_includes_alerts_workflow_and_updated_points_summary(): void
+    {
+        $blade = (string) file_get_contents(base_path('resources/views/crm/clients/tabs/eoi_roi.blade.php'));
+        $js = (string) file_get_contents(base_path('public/js/clients/eoi-roi.js'));
+
+        $this->assertStringContainsString('id="eoi-roi-alerts-section"', $blade);
+        $this->assertStringContainsString('Workflow & Client Confirmation', $blade);
+        $this->assertStringContainsString('Points Summary', $blade);
+        $this->assertStringContainsString('btn-add-eoi', $blade);
+        $this->assertStringContainsString('eoi-compose-modal', $blade);
+        $this->assertStringContainsString('eoi-password', $blade);
+
+        $this->assertStringContainsString('/eoi-roi/alerts', $js);
+        $this->assertStringContainsString('From 1 Jul 2027', $js);
+        $this->assertStringContainsString('If lodged from 1 July 2027', $js);
+        $this->assertMatchesRegularExpression(
+            "/\\['age', 'Age'\\].*\\['english', 'English test'\\].*\\['australian_work_experience', 'Australian work experience'\\].*\\['overseas_work_experience', 'Overseas work experience'\\].*\\['education', 'Education'\\].*\\['australian_study', 'Australian study'\\].*\\['specialist_education', 'Specialist education'\\].*\\['professional_year', 'Professional Year'\\].*\\['naati_ccl', 'NAATI \\/ CCL'\\].*\\['regional_study', 'Regional study'\\].*\\['partner', 'Partner'\\].*\\['nomination', 'Nomination'\\]/s",
+            $js
+        );
+        $this->assertStringContainsString('needs_reverification', $js);
+        $this->assertStringContainsString('btn-open-workflow-tab', $js);
+        $this->assertStringContainsString('Send to Client', $js);
+        $this->assertStringContainsString('Verify EOI Details', $js);
+    }
+}

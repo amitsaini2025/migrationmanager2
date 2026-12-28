@@ -11,7 +11,8 @@
         clientId: null,
         selectedEoiId: null,
         eoiRecords: [],
-        currentPoints: null
+        currentPoints: null,
+        workflowContext: null
     };
 
     // Initialize when DOM is ready
@@ -65,6 +66,7 @@
             console.log('[EOI-ROI] Found pre-loaded data, rendering...');
             state.eoiRecords = window.tempEoiData;
             renderEoiTable();
+            loadAlerts();
             delete window.tempEoiData;
         }
         
@@ -188,6 +190,7 @@
                 if (response.success) {
                     state.eoiRecords = response.data;
                     renderEoiTable();
+                    loadAlerts();
                     
                     // Always show points section and load points calculation
                     $('#points-summary-section').show();
@@ -392,6 +395,7 @@
                     hideForm();
                     loadEoiRecords();
                     loadPoints(); // Refresh points
+                    loadAlerts();
                 }
             },
             error: function(xhr) {
@@ -440,6 +444,7 @@
                     hideForm();
                     loadEoiRecords();
                     loadPoints();
+                    loadAlerts();
                 }
             },
             error: function(xhr) {
@@ -498,36 +503,43 @@
     function renderPointsSummary(data) {
         const content = $('#points-summary-content');
         
-        // Map category names to display names
-        const categoryNames = {
-            'age': 'Age',
-            'english': 'English Test',
-            'education': 'Education',
-            'australian_work_experience': 'Australian Work Experience',
-            'overseas_work_experience': 'Overseas Work Experience',
-            'australian_study': 'Australian Study',
-            'specialist_education': 'Specialist Education',
-            'regional_study': 'Regional Study',
-            'naati_ccl': 'NAATI/CCL',
-            'professional_year': 'Professional Year',
-            'partner': 'Partner Skills',
-            'nomination': 'Nomination'
-        };
+        // Same category list and order as the EOI/ROI HTML preview
+        const categoryRows = [
+            ['age', 'Age'],
+            ['english', 'English test'],
+            ['australian_work_experience', 'Australian work experience'],
+            ['overseas_work_experience', 'Overseas work experience'],
+            ['education', 'Education'],
+            ['australian_study', 'Australian study'],
+            ['specialist_education', 'Specialist education'],
+            ['professional_year', 'Professional Year'],
+            ['naati_ccl', 'NAATI / CCL'],
+            ['regional_study', 'Regional study'],
+            ['partner', 'Partner'],
+            ['nomination', 'Nomination']
+        ];
+        const bonusCategories = ['australian_study', 'specialist_education', 'professional_year', 'naati_ccl', 'regional_study'];
 
-        // Build the main table rows
         let tableRows = '';
-        for (const [category, info] of Object.entries(data.breakdown)) {
-            const displayCategory = categoryNames[category] || category.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase());
-            const details = info.detail || 'Not claimed';
-            
+        categoryRows.forEach(function([category, displayCategory]) {
+            const info = (data.breakdown && data.breakdown[category]) ? data.breakdown[category] : {};
+            const claimed = Number(info.points || 0) > 0;
+            let details = info.detail || 'Not claimed';
+            if (bonusCategories.indexOf(category) !== -1) {
+                details = claimed ? 'Yes' : 'Not claimed';
+            }
+            const pointsNow = (info.points === 0 || info.points) ? info.points : 0;
+            const points2027 = (info.points_2027 === 0 || info.points_2027) ? info.points_2027 : 0;
+
             tableRows += `
                 <tr>
-                    <td class="points-category">${displayCategory}</td>
-                    <td class="points-details">${details}</td>
-                    <td class="points-value">${info.points}</td>
+                    <td class="points-category">${escapeHtml(displayCategory)}</td>
+                    <td class="points-details">${escapeHtml(details)}</td>
+                    <td class="points-value">${escapeHtml(pointsNow)}</td>
+                    <td class="points-value-2027">${escapeHtml(points2027)}</td>
                 </tr>
             `;
-        }
+        });
 
         // Build warnings section
         let warningsHtml = '';
@@ -553,7 +565,8 @@
                             <tr>
                                 <th>Category</th>
                                 <th>Details</th>
-                                <th>Points</th>
+                                <th>Points now</th>
+                                <th>From 1 Jul 2027</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -567,11 +580,15 @@
                         <div class="points-total-number">${data.total}</div>
                         <div class="points-total-label">Current total</div>
                     </div>
+                    <div class="points-total-display next">
+                        <div class="points-total-number">${data.total_2027_display || data.total_2027 || '–'}</div>
+                        <div class="points-total-label">If lodged from 1 July 2027</div>
+                    </div>
                     
                     ${warningsHtml}
                     
                     <div class="points-info-text">
-                        Points calculated based on current client data from Personal Details, Qualifications, Experience, and Test Scores sections.
+                        Pass mark is 65. Points use current client data from Personal Details, Qualifications, Experience and Test Scores, and need agent review. 2027 state nomination groups and the priority skills list (50 points) are not published yet.
                     </div>
                 </div>
             </div>
@@ -580,9 +597,68 @@
         content.html(html);
     }
 
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, function(char) {
+            return ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]);
+        });
+    }
+
+    function loadAlerts() {
+        if (!state.clientId) {
+            return;
+        }
+
+        $.ajax({
+            url: `/clients/${state.clientId}/eoi-roi/alerts`,
+            method: 'GET',
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            },
+            success: function(response) {
+                if (!response.success) {
+                    $('#eoi-roi-alerts-section').hide();
+                    return;
+                }
+
+                state.workflowContext = response.workflow || null;
+                renderAlerts(response.data || []);
+            },
+            error: function() {
+                $('#eoi-roi-alerts-section').hide();
+            }
+        });
+    }
+
+    function renderAlerts(alerts) {
+        const section = $('#eoi-roi-alerts-section');
+        const list = $('#eoi-roi-alerts-list');
+
+        if (!alerts.length) {
+            section.hide();
+            list.empty();
+            return;
+        }
+
+        const severityClass = {3: 'urgent', 2: 'soon', 1: 'check'};
+        const severityLabel = {3: 'Urgent', 2: 'Soon', 1: 'Check'};
+
+        list.html(alerts.map(function(alert) {
+            const sev = alert.severity || 1;
+            return `
+                <div class="eoi-roi-alert-row">
+                    <span class="eoi-roi-alert-pill ${severityClass[sev] || 'check'}">${severityLabel[sev] || 'Check'}</span>
+                    <span>${escapeHtml(alert.text)}</span>
+                </div>
+            `;
+        }).join(''));
+
+        section.show();
+    }
+
     // Refresh points
     function refreshPoints() {
         loadPoints();
+        loadAlerts();
     }
 
     // Handle subclass change
@@ -864,11 +940,12 @@
         let html = '';
 
         // Staff Verification Box
-        if (!eoi.staff_verified) {
+        if (!eoi.staff_verified || eoi.needs_reverification) {
+            const verifyAgain = !!eoi.needs_reverification;
             html += `
                 <div class="workflow-box warning">
-                    <h5>${typeof crmIconLegacy === 'function' ? crmIconLegacy('fas fa-user-shield') : '<i class="fas fa-user-shield"></i>'} Staff Verification Required</h5>
-                    <p style="margin-bottom: 10px;">This EOI needs to be verified by staff before sending to the client.</p>
+                    <h5>${typeof crmIconLegacy === 'function' ? crmIconLegacy('fas fa-user-shield') : '<i class="fas fa-user-shield"></i>'} ${verifyAgain ? 'Verify again' : 'Staff Verification Required'}</h5>
+                    <p style="margin-bottom: 10px;">${verifyAgain ? 'Points or EOI details changed after the last verification.' : 'This EOI needs to be verified by staff before sending to the client.'}</p>
                     <div class="workflow-actions">
                         <button type="button" class="btn btn-success btn-sm" id="btn-verify-eoi" data-eoi-id="${eoi.id}">
                             ${typeof crmIconLegacy === 'function' ? crmIconLegacy('fas fa-check-circle') : '<i class="fas fa-check-circle"></i>'} Verify EOI Details
@@ -888,9 +965,21 @@
                         <strong>Date:</strong>
                         <span>${eoi.verification_date || 'N/A'}</span>
                     </div>
+                    <p style="margin: 8px 0 0; font-size: 12px;">The existing client confirmation email step continues from here.</p>
                 </div>
             `;
         }
+
+        const stageName = state.workflowContext && state.workflowContext.stage_name
+            ? state.workflowContext.stage_name
+            : 'Not set';
+        html += `
+            <div class="workflow-box info">
+                <p style="margin: 0;">Current stage: <strong>${escapeHtml(stageName)}</strong>
+                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="btn-open-workflow-tab">Open workflow</button>
+                </p>
+            </div>
+        `;
 
         // Client Confirmation Box
         if (eoi.staff_verified) {
@@ -969,6 +1058,13 @@
             verifyEoi(eoiId);
         });
 
+        $('#btn-open-workflow-tab').off('click').on('click', function() {
+            const $workflowTab = $('.client-nav-button[data-tab="workflow"]');
+            if ($workflowTab.length) {
+                $workflowTab.trigger('click');
+            }
+        });
+
         // Send Email
         $('#btn-send-email').off('click').on('click', function() {
             const eoiId = $(this).data('eoi-id');
@@ -1005,6 +1101,7 @@
                     showNotification(response.message, 'success');
                     loadEoiRecords();
                     loadWorkflowSection(eoiId);
+                    loadAlerts();
                 }
             },
             error: function(xhr) {

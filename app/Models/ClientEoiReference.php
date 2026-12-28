@@ -75,6 +75,7 @@ class ClientEoiReference extends Model
         'client_confirmation_notes',
         'client_confirmation_token',
         'confirmation_email_sent_at',
+        'verification_hash',
     ];
 
     /**

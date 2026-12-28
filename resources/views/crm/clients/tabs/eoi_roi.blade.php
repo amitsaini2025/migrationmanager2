@@ -10,6 +10,12 @@
             </button>
         </div>
 
+        {{-- Alerts --}}
+        <div class="eoi-roi-section" id="eoi-roi-alerts-section" style="display:none;">
+            <h3>Alerts</h3>
+            <div id="eoi-roi-alerts-list"></div>
+        </div>
+
         {{-- EOI/ROI Entries Table --}}
         <div class="eoi-roi-section">
             <h3>EOI / ROI Entries</h3>
@@ -391,6 +397,43 @@
     color: #333;
 }
 
+.eoi-roi-alert-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 0;
+}
+
+.eoi-roi-alert-pill {
+    display: inline-block;
+    border-radius: 99px;
+    padding: 3px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.eoi-roi-alert-pill.urgent { background: #f9dcd7; color: #a32f1e; }
+.eoi-roi-alert-pill.soon { background: #fdf0cd; color: #7d5700; }
+.eoi-roi-alert-pill.check { background: #dfe8fd; color: #2750b8; }
+
+.points-value-2027 {
+    font-weight: bold;
+    color: #2f57ab;
+    text-align: right;
+}
+
+.points-total-display.next {
+    background: #f4f6f9;
+    color: #343a40;
+    border: 1px solid #dee2e6;
+}
+
+.points-total-display.next .points-total-label {
+    opacity: 1;
+    color: #495057;
+}
+
 #eoi-roi-table {
     font-size: 14px;
 }
@@ -499,6 +542,8 @@
 
 .points-summary-main {
     flex: 2;
+    min-width: 0;
+    overflow-x: auto;
 }
 
 .points-summary-sidebar {
@@ -532,11 +577,30 @@
 
 .points-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     background: white;
     border-radius: 8px;
     overflow: hidden;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.points-table th:nth-child(1),
+.points-table td.points-category {
+    width: 28%;
+}
+
+.points-table th:nth-child(2),
+.points-table td.points-details {
+    width: 40%;
+}
+
+.points-table th:nth-child(3),
+.points-table th:nth-child(4),
+.points-table td.points-value,
+.points-table td.points-value-2027 {
+    width: 16%;
+    text-align: right;
 }
 
 .points-table th {

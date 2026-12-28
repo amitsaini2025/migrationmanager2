@@ -892,6 +892,6 @@
 </style>
 
 @push('scripts')
-<script src="{{ asset('js/clients/eoi-roi.js') }}"></script>
+<script src="{{ asset('js/clients/eoi-roi.js') }}?v={{ \App\Support\ClientDetailTabs::publicAssetVersion('js/clients/eoi-roi.js') }}"></script>
 @endpush
 

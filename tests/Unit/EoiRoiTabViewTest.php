@@ -19,6 +19,7 @@ class EoiRoiTabViewTest extends TestCase
         $this->assertStringContainsString('btn-add-eoi', $blade);
         $this->assertStringContainsString('eoi-compose-modal', $blade);
         $this->assertStringContainsString('eoi-password', $blade);
+        $this->assertStringContainsString("asset('js/clients/eoi-roi.js') }}?v={{ \\App\\Support\\ClientDetailTabs::publicAssetVersion('js/clients/eoi-roi.js')", $blade);
 
         $this->assertStringContainsString('/eoi-roi/alerts', $js);
         $this->assertStringContainsString('From 1 Jul 2027', $js);

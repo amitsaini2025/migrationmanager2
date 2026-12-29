@@ -20,7 +20,12 @@
             discontinue: urls.discontinue,
             reopen: urls.reopen,
             completeWorkflowChecklist: urls.completeWorkflowChecklist,
-            saveWorkflowFileNote: urls.saveWorkflowFileNote
+            saveWorkflowFileNote: urls.saveWorkflowFileNote,
+            eoiWorkflowFields: urls.eoiWorkflowFields,
+            eoiWorkflowTask: urls.eoiWorkflowTask,
+            eoiWorkflowTaskToggle: urls.eoiWorkflowTaskToggle,
+            eoiWorkflowTaskRemove: urls.eoiWorkflowTaskRemove,
+            eoiWorkflowReopenStage: urls.eoiWorkflowReopenStage
         };
     }
 
@@ -824,10 +829,19 @@
         return body ? (body.getAttribute('data-matter-id') || '') : '';
     }
 
+    function isEoiWorkflowLayout(root) {
+        var scope = root || getWorkflowInteractiveRoot() || document;
+        var body = scope.querySelector
+            ? scope.querySelector('#workflow-v2-body')
+            : document.getElementById('workflow-v2-body');
+        return !!(body && body.getAttribute('data-eoi-layout') === '1');
+    }
+
     function renderWorkflowV2Checklist(rows, options) {
         options = options || {};
         var interactive = !!options.interactive;
         var readOnly = options.readOnly !== false && !interactive;
+        var eoiLayout = !!options.eoiLayout;
 
         if (!rows || rows.length === 0) {
             return '<div class="workflow-v2-checklist-empty" id="workflow-v2-checklist-empty">'
@@ -864,7 +878,7 @@
                 html += '<span class="workflow-v2-origin-badge is-' + escapeHtml(origin) + '">'
                     + escapeHtml(originLabel) + '</span>';
             }
-            if (required) {
+            if (required && !eoiLayout) {
                 html += '<span class="workflow-v2-required-badge">Required</span>';
             }
             html += '</div>';
@@ -887,6 +901,10 @@
 
         var count = parseInt(outstanding, 10) || 0;
         wrap.classList.toggle('is-clear', count === 0);
+        if (isEoiWorkflowLayout(scope)) {
+            textEl.textContent = count > 0 ? 'Complete all checks and fields' : 'Ready to continue';
+            return;
+        }
         textEl.textContent = count > 0
             ? (count + ' Required item' + (count === 1 ? '' : 's') + ' outstanding')
             : 'All required items complete';
@@ -983,6 +1001,332 @@
         }
     }
 
+    function eoiPanelData(data) {
+        return (data && data.eoiPanel) ? data.eoiPanel : null;
+    }
+
+    function eoiFieldsForStage(data, stage) {
+        var panel = eoiPanelData(data);
+        if (!panel || !stage || !panel.fields_by_stage) {
+            return [];
+        }
+        return panel.fields_by_stage[stage.name] || [];
+    }
+
+    function countEoiMissingFields(scope, stage, data) {
+        var fields = eoiFieldsForStage(data, stage);
+        var missing = 0;
+        fields.forEach(function(field) {
+            if (field.kind === 'notice') {
+                missing += 1;
+                return;
+            }
+            if (String(field.value || '').trim() === '') {
+                missing += 1;
+            }
+        });
+        return missing;
+    }
+
+    function renderEoiWorkflowFields(scope, stage, data, isCurrentStage) {
+        var wrap = scope.querySelector('#workflow-v2-eoi-fields');
+        if (!wrap) {
+            return;
+        }
+        var fields = eoiFieldsForStage(data, stage);
+        var notices = fields.filter(function(field) { return field.kind === 'notice'; });
+        var inputs = fields.filter(function(field) { return field.kind === 'field'; });
+        var html = '';
+        if (notices.length) {
+            html += '<p class="workflow-v2-eoi-warn">';
+            notices.forEach(function(notice) {
+                html += escapeHtml(notice.text || '') + '<br>';
+            });
+            html += '</p>';
+        }
+        if (inputs.length) {
+            html += '<div class="workflow-v2-eoi-field-grid">';
+            inputs.forEach(function(field) {
+                var disabled = isCurrentStage ? '' : ' disabled';
+                html += '<label class="workflow-v2-eoi-field"><span>' + escapeHtml(field.label || '') + '</span>';
+                if (field.type === 'select') {
+                    html += '<select class="js-eoi-workflow-field" data-field-key="' + escapeHtml(field.key || '') + '" data-eoi-id="' + escapeHtml(field.eoi_id || '') + '"' + disabled + '>';
+                    html += '<option value="">Select…</option>';
+                    var options = field.options || [];
+                    if (Array.isArray(options)) {
+                        options.forEach(function(option) {
+                            var value = option;
+                            var label = option;
+                            if (option && typeof option === 'object') {
+                                value = option.id || option.value || '';
+                                label = option.name || option.label || value;
+                            }
+                            html += '<option value="' + escapeHtml(value) + '"' + (String(field.value || '') === String(value) ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
+                        });
+                    } else {
+                        Object.keys(options).forEach(function(key) {
+                            html += '<option value="' + escapeHtml(key) + '"' + (String(field.value || '') === String(key) ? ' selected' : '') + '>' + escapeHtml(options[key]) + '</option>';
+                        });
+                    }
+                    html += '</select>';
+                } else {
+                    html += '<input class="js-eoi-workflow-field" type="' + escapeHtml(field.type || 'text') + '" value="' + escapeHtml(field.value || '') + '" data-field-key="' + escapeHtml(field.key || '') + '" data-eoi-id="' + escapeHtml(field.eoi_id || '') + '"' + disabled + '>';
+                }
+                html += '</label>';
+            });
+            html += '</div>';
+        }
+        wrap.innerHTML = html;
+    }
+
+    function updateEoiReopenControls(scope, stage, data, isCurrentStage) {
+        var footer = scope.querySelector('.workflow-v2-footer');
+        if (!footer) {
+            return;
+        }
+        var existingBtn = footer.querySelector('#workflow-v2-eoi-reopen-stage');
+        var existingHint = footer.querySelector('.workflow-v2-eoi-reopen-hint');
+        if (existingBtn) {
+            existingBtn.remove();
+        }
+        if (existingHint) {
+            existingHint.remove();
+        }
+        if (isCurrentStage || !stage || !stage.isCompleted) {
+            return;
+        }
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'workflow-v2-eoi-reopen-btn';
+        btn.id = 'workflow-v2-eoi-reopen-stage';
+        btn.setAttribute('data-matter-id', getWorkflowMatterId(scope));
+        btn.setAttribute('data-stage-id', String(stage.id));
+        btn.textContent = 'Reopen this stage';
+        var hint = document.createElement('span');
+        hint.className = 'workflow-v2-eoi-reopen-hint';
+        hint.textContent = 'Later stages must be completed again.';
+        footer.appendChild(btn);
+        footer.appendChild(hint);
+    }
+
+    function collectEoiWorkflowFields(scope) {
+        var payload = { eois: {} };
+        var fields = scope.querySelectorAll('.js-eoi-workflow-field');
+        fields.forEach(function(input) {
+            var key = input.getAttribute('data-field-key') || '';
+            var eoiId = input.getAttribute('data-eoi-id') || '';
+            var value = input.value;
+            if (key.indexOf('eoi.') === 0) {
+                var parts = key.split('.');
+                var id = eoiId || parts[1];
+                var attr = parts[2];
+                if (!payload.eois[id]) {
+                    payload.eois[id] = {};
+                }
+                payload.eois[id][attr] = value;
+                return;
+            }
+            payload[key] = value;
+        });
+        return payload;
+    }
+
+    function persistEoiPanelData(scope, updater) {
+        var data = parseWorkflowV2StagesData(scope);
+        if (!data) {
+            return;
+        }
+        updater(data);
+        var scriptEl = scope.querySelector('#workflow-v2-stages-data');
+        if (scriptEl) {
+            scriptEl.textContent = JSON.stringify(data);
+        }
+    }
+
+    function postEoiWorkflow(url, body) {
+        return fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(body)
+        }).then(function(r) {
+            return r.json().then(function(payload) {
+                return { ok: r.ok, data: payload };
+            });
+        });
+    }
+
+    var eoiWorkflowPanelBound = false;
+
+    function bindEoiWorkflowPanel() {
+        if (eoiWorkflowPanelBound) {
+            return;
+        }
+        eoiWorkflowPanelBound = true;
+
+        document.addEventListener('change', function(e) {
+            var field = e.target.closest('.js-eoi-workflow-field');
+            if (!field) {
+                return;
+            }
+            var scope = field.closest('#workflow-tab');
+            if (!scope || !isEoiWorkflowLayout(scope)) {
+                return;
+            }
+            var urls = workflowUrls();
+            if (!urls.eoiWorkflowFields) {
+                return;
+            }
+            var payload = collectEoiWorkflowFields(scope);
+            payload.matter_id = getWorkflowMatterId(scope);
+            postEoiWorkflow(urls.eoiWorkflowFields, payload).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not save workflow details.');
+                    return;
+                }
+                persistEoiPanelData(scope, function(data) {
+                    if (!data.eoiPanel) {
+                        data.eoiPanel = { fields_by_stage: {} };
+                    }
+                    var panel = scope.querySelector('#workflow-v2-panel');
+                    var stageId = panel ? panel.getAttribute('data-view-stage-id') : data.currentStageId;
+                    var stage = data.stages.find(function(s) { return String(s.id) === String(stageId); });
+                    if (!stage) {
+                        return;
+                    }
+                    var fields = eoiFieldsForStage(data, stage);
+                    var collected = collectEoiWorkflowFields(scope);
+                    fields.forEach(function(item) {
+                        if (item.kind !== 'field') {
+                            return;
+                        }
+                        if (item.key && item.key.indexOf('eoi.') === 0) {
+                            var parts = item.key.split('.');
+                            item.value = (((collected.eois || {})[parts[1]] || {})[parts[2]]) || '';
+                        } else if (item.key) {
+                            item.value = collected[item.key] || '';
+                        }
+                    });
+                    data.eoiPanel.fields_by_stage[stage.name] = fields;
+                    if (field.getAttribute('data-field-key') === 'invite_eoi_id') {
+                        refreshWorkflowTab();
+                    }
+                });
+                var panel = scope.querySelector('#workflow-v2-panel');
+                var viewStageId = panel ? panel.getAttribute('data-view-stage-id') : null;
+                if (viewStageId) {
+                    showWorkflowV2Stage(viewStageId, scope);
+                }
+            }).catch(function() {
+                alert('Could not save workflow details.');
+            });
+        });
+
+        document.addEventListener('submit', function(e) {
+            var form = e.target.closest('#workflow-v2-eoi-task-form');
+            if (!form) {
+                return;
+            }
+            e.preventDefault();
+            var scope = form.closest('#workflow-tab');
+            var urls = workflowUrls();
+            if (!scope || !urls.eoiWorkflowTask) {
+                return;
+            }
+            postEoiWorkflow(urls.eoiWorkflowTask, {
+                matter_id: getWorkflowMatterId(scope),
+                title: form.querySelector('[name="title"]').value,
+                task_type: form.querySelector('[name="task_type"]').value,
+                due_date: form.querySelector('[name="due_date"]').value,
+                officer_staff_id: form.querySelector('[name="officer_staff_id"]').value || null
+            }).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not add the task.');
+                    return;
+                }
+                form.reset();
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not add the task.');
+            });
+        });
+
+        document.addEventListener('change', function(e) {
+            var toggle = e.target.closest('.js-eoi-workflow-task-toggle');
+            if (!toggle) {
+                return;
+            }
+            var scope = toggle.closest('#workflow-tab');
+            var urls = workflowUrls();
+            if (!scope || !urls.eoiWorkflowTaskToggle) {
+                return;
+            }
+            postEoiWorkflow(urls.eoiWorkflowTaskToggle, {
+                matter_id: getWorkflowMatterId(scope),
+                task_id: toggle.getAttribute('data-task-id')
+            }).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    toggle.checked = !toggle.checked;
+                    alert((result.data && result.data.message) || 'Could not update the task.');
+                    return;
+                }
+                refreshWorkflowTab();
+            }).catch(function() {
+                toggle.checked = !toggle.checked;
+                alert('Could not update the task.');
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            var removeBtn = e.target.closest('.js-eoi-workflow-task-remove');
+            if (removeBtn) {
+                var scope = removeBtn.closest('#workflow-tab');
+                var urls = workflowUrls();
+                if (!scope || !urls.eoiWorkflowTaskRemove) {
+                    return;
+                }
+                postEoiWorkflow(urls.eoiWorkflowTaskRemove, {
+                    matter_id: getWorkflowMatterId(scope),
+                    task_id: removeBtn.getAttribute('data-task-id')
+                }).then(function(result) {
+                    if (!result.ok || !result.data.status) {
+                        alert((result.data && result.data.message) || 'Could not remove the task.');
+                        return;
+                    }
+                    refreshWorkflowTab();
+                }).catch(function() {
+                    alert('Could not remove the task.');
+                });
+                return;
+            }
+
+            var reopenBtn = e.target.closest('#workflow-v2-eoi-reopen-stage');
+            if (!reopenBtn) {
+                return;
+            }
+            var reopenScope = reopenBtn.closest('#workflow-tab');
+            var reopenUrls = workflowUrls();
+            if (!reopenScope || !reopenUrls.eoiWorkflowReopenStage) {
+                return;
+            }
+            postEoiWorkflow(reopenUrls.eoiWorkflowReopenStage, {
+                matter_id: reopenBtn.getAttribute('data-matter-id') || getWorkflowMatterId(reopenScope),
+                workflow_stage_id: reopenBtn.getAttribute('data-stage-id')
+            }).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not reopen this stage.');
+                    return;
+                }
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not reopen this stage.');
+            });
+        });
+    }
+
     function showWorkflowV2Stage(stageId, root) {
         var scope = root || document.getElementById('workflow-tab') || document;
         var data = parseWorkflowV2StagesData(scope);
@@ -1018,17 +1362,23 @@
         if (panel) {
             panel.setAttribute('data-view-stage-id', String(stage.id));
         }
+        var eoiLayout = isEoiWorkflowLayout(scope);
         if (eyebrow) {
             eyebrow.textContent = 'Stage ' + stage.index + ' of ' + (data.totalStages || data.stages.length);
         }
         if (title) {
-            title.textContent = stage.name || 'N/A';
+            title.textContent = eoiLayout
+                ? ((stage.index || '') + '. ' + (stage.name || 'N/A'))
+                : (stage.name || 'N/A');
         }
 
         applyWorkflowV2PortalMapping(scope, stage);
 
         var display = stage.stageDisplay || {};
         var isCurrentStage = String(stage.id) === String(data.currentStageId);
+        if (pendingFrom && display.pending_from) {
+            pendingFrom.textContent = display.pending_from;
+        }
         if (badges) {
             if (display.pending_from) {
                 badges.style.display = '';
@@ -1038,6 +1388,10 @@
             } else {
                 badges.style.display = 'none';
             }
+        }
+        var pendingPill = scope.querySelector('.workflow-v2-eoi-pending-pill');
+        if (pendingPill) {
+            pendingPill.style.display = display.pending_from ? '' : 'none';
         }
         if (completionRule) {
             if (display.completion_rule) {
@@ -1054,8 +1408,13 @@
             checklistContainer.setAttribute('data-readonly', (interactive && isCurrentStage) ? '0' : '1');
             checklistContainer.innerHTML = renderWorkflowV2Checklist(stage.checklistRows || [], {
                 interactive: interactive && isCurrentStage,
-                readOnly: !interactive || !isCurrentStage
+                readOnly: !interactive || !isCurrentStage,
+                eoiLayout: eoiLayout
             });
+        }
+        if (eoiLayout) {
+            renderEoiWorkflowFields(scope, stage, data, isCurrentStage);
+            updateEoiReopenControls(scope, stage, data, isCurrentStage);
         }
         if (fileNote) {
             fileNote.style.display = display.file_note_section ? '' : 'none';
@@ -1074,7 +1433,8 @@
                 fileNoteTextarea.disabled = isWorkflowChecklistInteractive(scope) && !isCurrentStage;
             }
         }
-        updateWorkflowV2Outstanding(stage.outstandingRequired, scope);
+        var eoiMissing = eoiLayout ? countEoiMissingFields(scope, stage, data) : 0;
+        updateWorkflowV2Outstanding((parseInt(stage.outstandingRequired, 10) || 0) + eoiMissing, scope);
 
         var currentStageData = data.stages.find(function(s) {
             return String(s.id) === String(data.currentStageId);
@@ -1082,6 +1442,9 @@
         var currentOutstanding = currentStageData
             ? (currentStageData.outstandingRequired || 0)
             : (stage.outstandingRequired || 0);
+        if (eoiLayout && currentStageData) {
+            currentOutstanding += countEoiMissingFields(scope, currentStageData, data);
+        }
         var hasNextStage = !!(currentStageData && data.stages.some(function(s) {
             return s.index > currentStageData.index;
         }));
@@ -1091,6 +1454,9 @@
             currentOutstanding,
             !hasNextStage
         );
+        if (eoiLayout && advanceBtn && advanceBtn.classList.contains('workflow-v2-advance-btn')) {
+            advanceBtn.textContent = hasNextStage ? 'Complete stage' : 'Close file';
+        }
 
         var stageItems = scope.querySelectorAll
             ? scope.querySelectorAll('.workflow-v2-stage-item[data-stage-id]')
@@ -1415,7 +1781,11 @@
                 return String(s.id) === String(stageData.currentStageId);
             })
             : null;
-        return !!(currentStage && (parseInt(currentStage.outstandingRequired, 10) || 0) > 0);
+        var outstanding = currentStage ? (parseInt(currentStage.outstandingRequired, 10) || 0) : 0;
+        if (isEoiWorkflowLayout(scope) && currentStage) {
+            outstanding += countEoiMissingFields(scope, currentStage, stageData);
+        }
+        return outstanding > 0;
     }
 
     function proceedWorkflowTabAfterFileNote(matterId, nextStageName, nextBtn, optionalScope) {
@@ -1472,6 +1842,7 @@
     function initWorkflowV2StageNavigation() {
         bindWorkflowV2StageNavigation();
         bindWorkflowChecklistInteractions();
+        bindEoiWorkflowPanel();
         initWorkflowV2Root(document.getElementById('workflow-tab'));
         initWorkflowV2Root(document.getElementById('client_portal-tab'));
     }

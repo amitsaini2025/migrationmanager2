@@ -523,6 +523,58 @@
     margin: 0 0 12px;
 }
 
+.workflow-v2-alerts {
+    background: #fff;
+    border: 1px solid var(--wf-border);
+    border-radius: var(--wf-radius);
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+
+.workflow-v2-alerts-title {
+    margin: 0 0 10px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--wf-navy);
+}
+
+.workflow-v2-alerts-empty {
+    margin: 0;
+    color: var(--wf-muted);
+    font-size: 0.9rem;
+}
+
+.workflow-v2-alert-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 6px 0;
+    font-size: 0.92rem;
+}
+
+.workflow-v2-alert-pill {
+    display: inline-block;
+    border-radius: 99px;
+    padding: 3px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.workflow-v2-alert-pill.is-urgent { background: #f9dcd7; color: #a32f1e; }
+.workflow-v2-alert-pill.is-soon { background: #fdf0cd; color: #7d5700; }
+.workflow-v2-alert-pill.is-check { background: #dfe8fd; color: #2750b8; }
+
+.workflow-v2-stage-group {
+    margin: 10px 0 2px;
+    padding: 8px 10px 2px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #626b74;
+    list-style: none;
+}
+
 .workflow-v2-stages-list {
     list-style: none;
     margin: 0;
@@ -1277,4 +1329,222 @@
     padding: 40px 20px;
     text-align: center;
     color: var(--wf-muted);
+}
+
+/* EOI / ROI workflow panel */
+.workflow-v2-body.is-eoi-layout {
+    grid-template-columns: 290px minmax(0, 1fr);
+}
+
+.workflow-v2-eoi-main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.workflow-v2-body.is-eoi-layout .workflow-v2-panel {
+    min-height: 0;
+}
+
+.workflow-v2-eoi-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.workflow-v2-body.is-eoi-layout .workflow-v2-panel-title {
+    margin: 0;
+    font-size: 1.3rem;
+}
+
+.workflow-v2-eoi-pending-pill {
+    display: inline-block;
+    border-radius: 99px;
+    padding: 3px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    background: #fdf0cd;
+    color: #7d5700;
+    white-space: nowrap;
+}
+
+.workflow-v2-completion-rule.is-eoi-rule {
+    background: #f4f6f9;
+    border-left: 0;
+    border-radius: 6px;
+    color: #343a40;
+}
+
+.workflow-v2-eoi-fields {
+    margin-bottom: 16px;
+}
+
+.workflow-v2-eoi-warn {
+    background: #fdf1cf;
+    border: 1px solid #f0c75e;
+    border-radius: 6px;
+    padding: 13px 15px;
+    color: #5c4300;
+    margin: 0 0 14px;
+}
+
+.workflow-v2-eoi-field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+}
+
+.workflow-v2-eoi-field {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #495057;
+}
+
+.workflow-v2-eoi-field input,
+.workflow-v2-eoi-field select {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid #dde1ea;
+    border-radius: 5px;
+    background: #fdfdff;
+    padding: 8px 11px;
+    font: 400 14.5px "Segoe UI", system-ui, sans-serif;
+    color: #343a40;
+    margin-top: 5px;
+}
+
+.workflow-v2-body.is-eoi-layout .workflow-v2-checklist-item {
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.workflow-v2-body.is-eoi-layout .workflow-v2-checklist-item.is-done {
+    background: #def2e2;
+    border-color: #a3d5ad;
+}
+
+.workflow-v2-body.is-eoi-layout .workflow-v2-checklist-item.is-done .workflow-v2-checklist-label {
+    color: #1d5a2a;
+    text-decoration: none;
+}
+
+.workflow-v2-body.is-eoi-layout .workflow-v2-section-label {
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #495057;
+}
+
+.workflow-v2-eoi-reopen-btn,
+.workflow-v2-eoi-task button,
+.workflow-v2-eoi-task-form button {
+    font: 600 14px "Segoe UI", system-ui, sans-serif;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    background: #fff;
+    color: #495057;
+    padding: 8px 15px;
+    min-height: 38px;
+    cursor: pointer;
+}
+
+.workflow-v2-eoi-reopen-hint {
+    font-size: 13px;
+    color: #626b74;
+}
+
+.workflow-v2-eoi-card {
+    background: #fff;
+    border: 1px solid var(--wf-border);
+    border-radius: var(--wf-radius);
+    padding: 20px;
+}
+
+.workflow-v2-eoi-card-title {
+    margin: 0 0 14px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.workflow-v2-eoi-task {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 9px 0;
+    border-bottom: 1px solid #edf0f3;
+}
+
+.workflow-v2-eoi-task-body {
+    flex: 1;
+}
+
+.workflow-v2-eoi-task-body span {
+    display: block;
+    font-size: 13px;
+    color: #626b74;
+}
+
+.workflow-v2-eoi-task.is-done .workflow-v2-eoi-task-body {
+    text-decoration: line-through;
+    color: #6c757d;
+}
+
+.workflow-v2-eoi-task-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+    align-items: end;
+}
+
+.workflow-v2-eoi-task-form label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #495057;
+}
+
+.workflow-v2-eoi-task-form input,
+.workflow-v2-eoi-task-form select {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid #dde1ea;
+    border-radius: 5px;
+    background: #fdfdff;
+    padding: 8px 11px;
+    margin-top: 5px;
+}
+
+.workflow-v2-eoi-task-form button {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border-color: transparent;
+    color: #fff;
+}
+
+.workflow-v2-eoi-history-list {
+    max-height: 230px;
+    overflow: auto;
+    padding-left: 20px;
+    margin: 0;
+}
+
+.workflow-v2-eoi-history-list li {
+    margin: 6px 0;
+}
+
+.workflow-v2-eoi-empty {
+    margin: 0;
+    color: #626b74;
+}
+
+@media (max-width: 992px) {
+    .workflow-v2-body.is-eoi-layout {
+        grid-template-columns: 1fr;
+    }
 }

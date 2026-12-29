@@ -100,7 +100,7 @@ class WorkflowV2Display
             ? $allStages->where(fn ($s) => ($s->sort_order ?? $s->id) <= $viewStageSort)->count()
             : 0;
 
-        $viewStageDisplay = $viewStageName ? self::stageDisplayMeta($viewStageName) : null;
+        $viewStageDisplay = $viewStageName ? self::stageDisplayMeta($viewStageName, $matter) : null;
         $portalMapping = ($staffAddedChecklistsOnly && $viewStage)
             ? self::portalMappingForStage($viewStageName, $portalTasksByStageId[(int) $viewStage->id] ?? [])
             : null;
@@ -177,6 +177,7 @@ class WorkflowV2Display
             'canReopen',
             'isFirstStage',
             'nextStageName',
+            'isLastStage',
             'nextBtnDisabled',
             'canDiscontinue',
             'isActive',
@@ -212,7 +213,7 @@ class WorkflowV2Display
             $isProtected = self::stageIsProtected($stage);
 
             $stageName = $stage->name;
-            $stageDisplay = self::stageDisplayMeta($stageName);
+            $stageDisplay = self::stageDisplayMeta($stageName, $matter);
             $checklist = ($matter && $stageName)
                 ? self::checklistForStage($matter, (int) $stage->id, $stageName, $staffAddedChecklistsOnly, $templateNamesByStageId)
                 : ['rows' => [], 'outstanding' => 0];
@@ -252,10 +253,17 @@ class WorkflowV2Display
         return $payload;
     }
 
-    public static function stageDisplayMeta(?string $stageName): ?array
+    public static function stageDisplayMeta(?string $stageName, ?object $matter = null): ?array
     {
         if (! $stageName) {
             return null;
+        }
+
+        if ($matter && ! empty($matter->workflow_id)) {
+            $workflowName = DB::table('workflows')->where('id', $matter->workflow_id)->value('name');
+            if (EoiRoiWorkflowStages::isEoiRoiWorkflowName($workflowName)) {
+                return EoiRoiWorkflowStages::htmlStageDisplayFor($stageName);
+            }
         }
 
         $stageDefaults = config('workflow.stage_display_defaults', []);
@@ -527,7 +535,7 @@ class WorkflowV2Display
         }
 
         if (count($rows) === 0) {
-            $stageDisplay = self::stageDisplayMeta($stageName);
+            $stageDisplay = self::stageDisplayMeta($stageName, $matter);
             $hasAdminTemplates = Schema::hasTable('workflow_stage_checklists')
                 && ! empty($matter->workflow_id)
                 && DB::table('workflow_stage_checklists')

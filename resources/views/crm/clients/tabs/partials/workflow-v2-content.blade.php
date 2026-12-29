@@ -9,6 +9,12 @@
     $wfShowStageDisplayMeta = $wfShowStageDisplayMeta ?? true;
     $wfShowStaffStageTools = $wfShowStaffStageTools ?? true;
     $wfShowActivityOrigins = $wfShowActivityOrigins ?? false;
+    $wfShowEoiLayout = $wfShowEoiLayout ?? false;
+    $eoiWorkflowAlerts = $eoiWorkflowAlerts ?? [];
+    $eoiWorkflowPanel = $eoiWorkflowPanel ?? [];
+    $eoiStageFields = (!empty($wfShowEoiLayout) && !empty($viewStageName))
+        ? ($eoiWorkflowPanel['fields_by_stage'][$viewStageName] ?? [])
+        : [];
     $portalMapping = $portalMapping ?? null;
     $wfAdvanceButtonId = $wfAdvanceButtonId ?? 'workflow-tab-proceed-to-next-stage';
     $wfBackButtonId = $wfBackButtonId ?? 'workflow-tab-back-to-previous-stage';
@@ -174,16 +180,48 @@
         </div>
     @endif
 
+    @if(!empty($wfShowEoiLayout))
+        <section class="workflow-v2-alerts" id="workflow-v2-eoi-alerts" aria-label="Alerts">
+            <h3 class="workflow-v2-alerts-title">Alerts</h3>
+            @if(count($eoiWorkflowAlerts) === 0)
+                <p class="workflow-v2-alerts-empty">No alerts.</p>
+            @else
+                @foreach($eoiWorkflowAlerts as $eoiAlert)
+                    @php
+                        $eoiAlertSeverity = (int) ($eoiAlert['severity'] ?? 1);
+                    @endphp
+                    <p class="workflow-v2-alert-row">
+                        <span class="workflow-v2-alert-pill is-{{ \App\Support\EoiRoiWorkflowStages::alertSeverityClass($eoiAlertSeverity) }}">
+                            {{ \App\Support\EoiRoiWorkflowStages::alertSeverityLabel($eoiAlertSeverity) }}
+                        </span>
+                        <span>{{ $eoiAlert['text'] ?? '' }}</span>
+                    </p>
+                @endforeach
+            @endif
+        </section>
+    @endif
+
     @if($allStages->count() > 0)
-        <div class="workflow-v2-body" id="workflow-v2-body"
+        <div class="workflow-v2-body {{ !empty($wfShowEoiLayout) ? 'is-eoi-layout' : '' }}" id="workflow-v2-body"
             data-current-stage-id="{{ $currentStageId ?? '' }}"
             data-total-stages="{{ $totalStages }}"
             data-matter-id="{{ $matter->id }}"
-            data-checklist-interactive="{{ $wfChecklistInteractive ? '1' : '0' }}">
+            data-checklist-interactive="{{ $wfChecklistInteractive ? '1' : '0' }}"
+            data-eoi-layout="{{ !empty($wfShowEoiLayout) ? '1' : '0' }}">
             <aside class="workflow-v2-stages">
-                <h3 class="workflow-v2-stages-title">Case Stages</h3>
+                @if(empty($wfShowEoiLayout))
+                    <h3 class="workflow-v2-stages-title">Case Stages</h3>
+                @endif
                 <ul class="workflow-v2-stages-list" id="workflow-v2-stages-list">
+                    @php $wfLastStageGroup = null; @endphp
                     @foreach($allStages as $stageIndex => $stage)
+                        @if(!empty($wfShowEoiLayout))
+                            @php $wfStageGroup = \App\Support\EoiRoiWorkflowStages::groupHeading($stage->name); @endphp
+                            @if($wfStageGroup && $wfStageGroup !== $wfLastStageGroup)
+                                <li class="workflow-v2-stage-group" role="presentation">{{ $wfStageGroup }}</li>
+                                @php $wfLastStageGroup = $wfStageGroup; @endphp
+                            @endif
+                        @endif
                         @php
                             $wfIsCurrent = ($currentStageId && $currentStageId == $stage->id);
                             $wfIsViewing = ($viewStageId && $viewStageId == $stage->id);
@@ -230,11 +268,27 @@
                 </ul>
             </aside>
 
+            @if(!empty($wfShowEoiLayout))
+            <div class="workflow-v2-eoi-main">
+            @endif
             <main class="workflow-v2-panel" id="workflow-v2-panel" data-view-stage-id="{{ $viewStageId ?? '' }}">
+                @if(empty($wfShowEoiLayout))
                 <div class="workflow-v2-panel-eyebrow" id="workflow-v2-panel-eyebrow">
                     Stage {{ $viewStageIndex }} of {{ $totalStages }}
                 </div>
-                <h2 class="workflow-v2-panel-title" id="workflow-v2-panel-title">{{ $viewStageName ?? 'N/A' }}</h2>
+                @endif
+                <div class="workflow-v2-eoi-title-row">
+                    <h2 class="workflow-v2-panel-title" id="workflow-v2-panel-title">
+                        @if(!empty($wfShowEoiLayout))
+                            {{ $viewStageIndex }}. {{ $viewStageName ?? 'N/A' }}
+                        @else
+                            {{ $viewStageName ?? 'N/A' }}
+                        @endif
+                    </h2>
+                    @if(!empty($wfShowEoiLayout) && $stageDisplay && !empty($stageDisplay['pending_from']))
+                        <span class="workflow-v2-eoi-pending-pill">Pending from: <span id="workflow-v2-pending-from">{{ $stageDisplay['pending_from'] }}</span></span>
+                    @endif
+                </div>
 
                 @if(!empty($wfShowPortalMapping))
                     @php
@@ -291,6 +345,7 @@
                 @endif
 
                 @if(!empty($wfShowStageDisplayMeta))
+                @if(empty($wfShowEoiLayout))
                 <div id="workflow-v2-panel-badges" class="workflow-v2-badges"
                     style="{{ ($stageDisplay && !empty($stageDisplay['pending_from'])) ? '' : 'display:none;' }}">
                     @if($stageDisplay && !empty($stageDisplay['pending_from']))
@@ -299,17 +354,69 @@
                         </span>
                     @endif
                 </div>
+                @endif
 
-                <div id="workflow-v2-panel-completion-rule" class="workflow-v2-completion-rule"
+                <div id="workflow-v2-panel-completion-rule" class="workflow-v2-completion-rule {{ !empty($wfShowEoiLayout) ? 'is-eoi-rule' : '' }}"
                     style="{{ ($stageDisplay && !empty($stageDisplay['completion_rule'])) ? '' : 'display:none;' }}">
                     @if($stageDisplay && !empty($stageDisplay['completion_rule']))
-                        <strong>Completion rule:</strong> <span id="workflow-v2-completion-rule-text">{{ $stageDisplay['completion_rule'] }}</span>
+                        @if(empty($wfShowEoiLayout))
+                            <strong>Completion rule:</strong>
+                        @endif
+                        <span id="workflow-v2-completion-rule-text">{{ $stageDisplay['completion_rule'] }}</span>
+                    @endif
+                </div>
+                @endif
+
+                @if(!empty($wfShowEoiLayout))
+                <div id="workflow-v2-eoi-fields" class="workflow-v2-eoi-fields">
+                    @php
+                        $eoiFieldNotices = array_values(array_filter($eoiStageFields, fn ($field) => ($field['kind'] ?? '') === 'notice'));
+                        $eoiFieldInputs = array_values(array_filter($eoiStageFields, fn ($field) => ($field['kind'] ?? '') === 'field'));
+                    @endphp
+                    @if(count($eoiFieldNotices) > 0)
+                        <p class="workflow-v2-eoi-warn">
+                            @foreach($eoiFieldNotices as $notice)
+                                {{ $notice['text'] ?? '' }}<br>
+                            @endforeach
+                        </p>
+                    @endif
+                    @if(count($eoiFieldInputs) > 0)
+                        <div class="workflow-v2-eoi-field-grid">
+                            @foreach($eoiFieldInputs as $eoiField)
+                                <label class="workflow-v2-eoi-field">
+                                    <span>{{ $eoiField['label'] ?? '' }}</span>
+                                    @if(($eoiField['type'] ?? '') === 'select')
+                                        <select class="js-eoi-workflow-field"
+                                            data-field-key="{{ $eoiField['key'] ?? '' }}"
+                                            data-eoi-id="{{ $eoiField['eoi_id'] ?? '' }}"
+                                            {{ (!$wfChecklistInteractive || !$wfViewIsCurrent) ? 'disabled' : '' }}>
+                                            <option value="">Select…</option>
+                                            @foreach(($eoiField['options'] ?? []) as $optionValue => $optionLabel)
+                                                @php
+                                                    $optValue = is_int($optionValue) ? $optionLabel : $optionValue;
+                                                @endphp
+                                                <option value="{{ $optValue }}" @selected((string) ($eoiField['value'] ?? '') === (string) $optValue)>{{ $optionLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    @else
+                                        <input class="js-eoi-workflow-field"
+                                            type="{{ $eoiField['type'] ?? 'text' }}"
+                                            value="{{ $eoiField['value'] ?? '' }}"
+                                            data-field-key="{{ $eoiField['key'] ?? '' }}"
+                                            data-eoi-id="{{ $eoiField['eoi_id'] ?? '' }}"
+                                            {{ (!$wfChecklistInteractive || !$wfViewIsCurrent) ? 'disabled' : '' }}>
+                                    @endif
+                                </label>
+                            @endforeach
+                        </div>
                     @endif
                 </div>
                 @endif
 
                 @if(!empty($wfShowStaffStageTools) || !empty($wfShowActivityOrigins))
+                @if(empty($wfShowEoiLayout))
                 <h3 class="workflow-v2-section-label">Checklist</h3>
+                @endif
                 <div id="workflow-v2-checklist-container"
                     data-readonly="{{ (!$wfChecklistInteractive || !$wfViewIsCurrent) ? '1' : '0' }}">
                     @if(count($checklistRows) > 0)
@@ -343,7 +450,7 @@
                                     @if($itemOriginLabel !== '')
                                         <span class="workflow-v2-origin-badge is-{{ $itemOrigin }}">{{ $itemOriginLabel }}</span>
                                     @endif
-                                    @if($itemRequired)
+                                    @if($itemRequired && empty($wfShowEoiLayout))
                                         <span class="workflow-v2-required-badge">Required</span>
                                     @endif
                                 </div>
@@ -361,7 +468,7 @@
                 @if(!empty($wfShowStaffStageTools))
                 <div id="workflow-v2-file-note-section" class="workflow-v2-file-note"
                     style="{{ ($stageDisplay && !empty($stageDisplay['file_note_section'])) ? '' : 'display:none;' }}">
-                    <h3 class="workflow-v2-section-label">File Note (Record Keeping)</h3>
+                    <h3 class="workflow-v2-section-label">{{ !empty($wfShowEoiLayout) ? 'File note' : 'File Note (Record Keeping)' }}</h3>
                     <div id="workflow-v2-file-note-history"
                         class="workflow-v2-file-note-history {{ empty($fileNoteBody) ? 'is-empty' : '' }}"
                         @if(empty($fileNoteBody)) style="display:none;" @endif>{{ $fileNoteBody ?? '' }}</div>
@@ -370,7 +477,9 @@
                         placeholder="e.g. {{ now()->format('d/m/y') }} — client emailed re signed agreement..."
                         aria-label="Workflow file note"
                         {{ ($wfChecklistInteractive && ($wfViewIsPrevious || !$wfViewIsCurrent)) ? 'disabled' : '' }}></textarea>
+                    @if(empty($wfShowEoiLayout))
                     <p class="workflow-v2-file-note-hint">Auto-stamped with user + timestamp when you advance to the next stage.</p>
+                    @endif
                 </div>
                 @endif
 
@@ -381,7 +490,9 @@
                         class="workflow-v2-outstanding {{ $outstandingRequired > 0 ? '' : 'is-clear' }}">
                         <span class="workflow-v2-outstanding-dot"></span>
                         <span id="workflow-v2-outstanding-text">
-                            @if($outstandingRequired > 0)
+                            @if(!empty($wfShowEoiLayout))
+                                {{ $outstandingRequired > 0 ? 'Complete all checks and fields' : 'Ready to continue' }}
+                            @elseif($outstandingRequired > 0)
                                 {{ $outstandingRequired }} Required item{{ $outstandingRequired === 1 ? '' : 's' }} outstanding
                             @else
                                 All required items complete
@@ -399,12 +510,76 @@
                             title="Proceed to Next Stage"
                             style="{{ ($viewStageId && $currentStageId && (int) $viewStageId === (int) $currentStageId) ? '' : 'display:none;' }}"
                             {{ $wfAdvanceDisabled ? 'disabled' : '' }}>
-                            Advance to next stage &rarr;
+                            @if(!empty($wfShowEoiLayout))
+                                {{ !empty($isLastStage) ? 'Close file' : 'Complete stage' }}
+                            @else
+                                Advance to next stage &rarr;
+                            @endif
                         </button>
+                    @endif
+                    @if(!empty($wfShowEoiLayout) && $wfViewIsPrevious)
+                        <button type="button"
+                            class="workflow-v2-eoi-reopen-btn"
+                            id="workflow-v2-eoi-reopen-stage"
+                            data-matter-id="{{ $matter->id }}"
+                            data-stage-id="{{ $viewStageId }}">
+                            Reopen this stage
+                        </button>
+                        <span class="workflow-v2-eoi-reopen-hint">Later stages must be completed again.</span>
                     @endif
                 </div>
                 @endif
             </main>
+            @if(!empty($wfShowEoiLayout))
+                <section class="workflow-v2-eoi-card" id="workflow-v2-eoi-tasks">
+                    <h2 class="workflow-v2-eoi-card-title">Tasks and requests</h2>
+                    <div id="workflow-v2-eoi-task-list">
+                        @forelse(($eoiWorkflowPanel['tasks'] ?? []) as $eoiTask)
+                            <div class="workflow-v2-eoi-task {{ !empty($eoiTask['is_done']) ? 'is-done' : '' }}" data-task-id="{{ $eoiTask['id'] }}">
+                                <input type="checkbox" class="js-eoi-workflow-task-toggle" data-task-id="{{ $eoiTask['id'] }}" {{ !empty($eoiTask['is_done']) ? 'checked' : '' }} aria-label="Done: {{ $eoiTask['title'] }}">
+                                <span class="workflow-v2-eoi-task-body">
+                                    <b>{{ $eoiTask['title'] }}</b>
+                                    <span>{{ implode(', ', array_filter([$eoiTask['task_type'] ?? '', $eoiTask['officer'] ?? '', !empty($eoiTask['due_date']) ? 'due '.$eoiTask['due_date'] : ''])) }}</span>
+                                </span>
+                                <button type="button" class="js-eoi-workflow-task-remove" data-task-id="{{ $eoiTask['id'] }}">Remove</button>
+                            </div>
+                        @empty
+                            <p class="workflow-v2-eoi-empty">No tasks yet.</p>
+                        @endforelse
+                    </div>
+                    <form id="workflow-v2-eoi-task-form" class="workflow-v2-eoi-task-form">
+                        <label>Task or request<input type="text" name="title" required></label>
+                        <label>Type
+                            <select name="task_type">
+                                @foreach(($eoiWorkflowPanel['task_types'] ?? ['Task']) as $taskType)
+                                    <option value="{{ $taskType }}">{{ $taskType }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label>Due date<input type="date" name="due_date"></label>
+                        <label>Officer
+                            <select name="officer_staff_id">
+                                <option value="">Unassigned</option>
+                                @foreach(($eoiWorkflowPanel['officers'] ?? []) as $officer)
+                                    <option value="{{ $officer['id'] }}">{{ $officer['name'] }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <button type="submit">Add</button>
+                    </form>
+                </section>
+                <section class="workflow-v2-eoi-card" id="workflow-v2-eoi-history">
+                    <h2 class="workflow-v2-eoi-card-title">Activity history</h2>
+                    <ol class="workflow-v2-eoi-history-list" id="workflow-v2-eoi-history-list">
+                        @forelse(($eoiWorkflowPanel['history'] ?? []) as $historyRow)
+                            <li>{{ $historyRow['at'] ?? '' }}: {{ $historyRow['body'] ?? '' }}</li>
+                        @empty
+                            <li class="workflow-v2-eoi-empty">No activity yet.</li>
+                        @endforelse
+                    </ol>
+                </section>
+            </div>
+            @endif
         </div>
 
         @if(!empty($stagesPayload))
@@ -413,6 +588,7 @@
                     'stages' => $stagesPayload,
                     'currentStageId' => $currentStageId,
                     'totalStages' => $totalStages,
+                    'eoiPanel' => !empty($wfShowEoiLayout) ? $eoiWorkflowPanel : null,
                 ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}
             </script>
         @endif

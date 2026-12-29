@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CRM\BookingAppointmentsController;
 use App\Http\Controllers\CRM\ClientPortalController;
+use App\Http\Controllers\CRM\EoiRoiWorkflowPanelController;
 use App\Http\Controllers\CRM\OfficeVisitController;
 // WARNING: AppointmentsController has been deleted - old appointment system removed
 // use App\Http\Controllers\CRM\AppointmentsController;
@@ -86,6 +87,11 @@ Route::post('/add-checklists', [ClientPortalController::class, 'addChecklist'])-
 Route::post('/rename-portal-checklist', [ClientPortalController::class, 'renamePortalChecklist'])->name('client_portal.renamePortalChecklist');
 Route::post('/clients/matter/complete-workflow-checklist', [ClientPortalController::class, 'completeWorkflowChecklist'])->name('clients.matter.complete-workflow-checklist');
 Route::post('/clients/matter/workflow-file-note', [ClientPortalController::class, 'saveWorkflowFileNote'])->name('clients.matter.workflow-file-note');
+Route::post('/clients/matter/eoi-workflow-fields', [EoiRoiWorkflowPanelController::class, 'saveFields'])->name('clients.matter.eoi-workflow-fields');
+Route::post('/clients/matter/eoi-workflow-task', [EoiRoiWorkflowPanelController::class, 'storeTask'])->name('clients.matter.eoi-workflow-task');
+Route::post('/clients/matter/eoi-workflow-task-toggle', [EoiRoiWorkflowPanelController::class, 'toggleTask'])->name('clients.matter.eoi-workflow-task-toggle');
+Route::post('/clients/matter/eoi-workflow-task-remove', [EoiRoiWorkflowPanelController::class, 'destroyTask'])->name('clients.matter.eoi-workflow-task-remove');
+Route::post('/clients/matter/eoi-workflow-reopen-stage', [EoiRoiWorkflowPanelController::class, 'reopenStage'])->name('clients.matter.eoi-workflow-reopen-stage');
 // checklistupload REMOVED - workflow checklist upload flow dead (no UI triggers it)
 // delete-docs, publishdoc, approve-document, reject-document REMOVED - workflow checklist unused
 Route::get('/client-portal/download-document', [ClientPortalController::class, 'downloadDocument']);

@@ -38,6 +38,7 @@ class ClientMatter extends Model
         'lmt_ad1_closed_on' => 'date',
         'lmt_ad2_opened_on' => 'date',
         'lmt_ad2_closed_on' => 'date',
+        'eoi_workflow_data' => 'array',
     ];
 
     /**
@@ -77,6 +78,7 @@ class ClientMatter extends Model
         'lmt_ad2_opened_on',
         'lmt_ad2_closed_on',
         'lmt_ad2_document_id',
+        'eoi_workflow_data',
     ];
 
     /**

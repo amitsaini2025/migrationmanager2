@@ -37,6 +37,7 @@ use App\Services\MatterEmailBodyCleanupService;
 use App\Services\MessageAttachmentStorageService;
 use App\Support\ClientDetailTabs;
 use App\Support\ComposeEmailPayload;
+use App\Support\EoiRoiWorkflowPanel;
 use App\Support\VisaSheetChecklistStatus;
 use App\Support\WorkflowStageChecklistSync;
 use App\Support\WorkflowStageNavigation;
@@ -3799,6 +3800,20 @@ class ClientPortalController extends Controller
                 ], 422);
             }
 
+            if (! $staffAddedOnly && EoiRoiWorkflowPanel::matterUsesEoiWorkflow($clientMatter)) {
+                $eoiClient = Admin::query()->find((int) $clientMatter->client_id);
+                $missingFields = $eoiClient
+                    ? EoiRoiWorkflowPanel::missingRequiredFields($clientMatter, $eoiClient, (string) ($currentStage->name ?? ''))
+                    : [];
+                if ($missingFields !== []) {
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Complete all checks and fields before completing this stage.',
+                        'missing_fields' => $missingFields,
+                    ], 422);
+                }
+            }
+
             // When advancing to "Decision Received", require decision_outcome and decision_note
             $nextStageName = $nextStage->name ?? '';
             $isAdvancingToDecisionReceived = (strtolower(trim($nextStageName)) === 'decision received');
@@ -3867,6 +3882,7 @@ class ClientPortalController extends Controller
                 $activityLog->pin = 0;
                 $activityLog->source = 'client_portal_web';
                 $activityLog->save();
+                EoiRoiWorkflowPanel::recordHistory($clientMatter, $currentStage->name.' completed');
 
                 // Create action for Action page Client Portal tab (only when triggered from Client Portal tab)
                 if ($request->input('source') === 'client_portal') {
@@ -4037,6 +4053,7 @@ class ClientPortalController extends Controller
                 $activityLog->pin = 0;
                 $activityLog->source = 'client_portal_web';
                 $activityLog->save();
+                EoiRoiWorkflowPanel::recordHistory($clientMatter, 'Moved back to '.$prevStage->name);
 
                 // Create action for Action page Client Portal tab (only when triggered from Client Portal tab)
                 if ($request->input('source') === 'client_portal') {
@@ -4666,10 +4683,10 @@ class ClientPortalController extends Controller
 					</div>
 				</div>
 				<?php
-                $applicationlists = ActivitiesLog::where('client_id', $clientMatter->client_id)
-                    ->where('use_for', 'matter')
-                    ->where('subject', 'like', '%Stage: '.$stages->name.'%')
-                    ->orderby('created_at', 'DESC')->get();
+				$applicationlists = ActivitiesLog::where('client_id', $clientMatter->client_id)
+				    ->where('use_for', 'matter')
+				    ->where('subject', 'like', '%Stage: '.$stages->name.'%')
+				    ->orderby('created_at', 'DESC')->get();
             ?>
 				<div class="accordion-body collapse" id="<?php echo $stagname; ?>_accor" data-parent="#accordion" style="">
 					<div class="activity_list">
@@ -5345,6 +5362,11 @@ class ClientPortalController extends Controller
             $staffAddedOnly
         );
 
+        EoiRoiWorkflowPanel::recordHistory(
+            $clientMatter,
+            'Checked: '.trim((string) ($checklistItem->cp_checklist_name ?? 'Checklist item'))
+        );
+
         return response()->json([
             'status' => true,
             'message' => 'Checklist item completed.',
@@ -5452,6 +5474,8 @@ class ClientPortalController extends Controller
                 'updated_at' => $now,
             ]);
         }
+
+        EoiRoiWorkflowPanel::recordHistory($clientMatter, 'File note added');
 
         return response()->json([
             'status' => true,

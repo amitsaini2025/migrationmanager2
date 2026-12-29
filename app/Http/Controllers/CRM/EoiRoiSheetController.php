@@ -534,7 +534,7 @@ class EoiRoiSheetController extends Controller
                 ? $query->whereRaw($followUpSql.'::date <= CURRENT_DATE')
                 : $query->whereRaw('1 = 0'),
             'points' => $query->where(function ($q) {
-                $q->whereNull('eoi."EOI_point"')->orWhere('eoi."EOI_point"', '');
+                $q->whereNull('eoi.EOI_point')->orWhere('eoi.EOI_point', '');
                 if (Schema::hasColumn('client_eoi_references', 'staff_verified')) {
                     $q->orWhere('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
                 }

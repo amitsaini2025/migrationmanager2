@@ -17,8 +17,10 @@ use App\Services\EoiVerificationFingerprintService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
+use App\Support\BranchOffice;
 use App\Support\EoiConfirmationSubject;
 use App\Support\EoiRoiSheetPresenter;
+use App\Support\EoiRoiWorkflowStages;
 use App\Support\StaffClientVisibility;
 use App\Traits\ClientAuthorization;
 use Carbon\Carbon;
@@ -144,7 +146,11 @@ class EoiRoiSheetController extends Controller
         $officers = Schema::hasTable('staff')
             ? Staff::query()->assignableForMatterDropdowns()->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name'])
             : collect();
-        $stages = EoiRoiSheetPresenter::stages();
+        $handlingOffices = BranchOffice::workingOffices();
+        $migrationAgents = $this->assigneeFilterStaff('sel_migration_agent', $officers);
+        $personResponsibleStaff = $this->assigneeFilterStaff('sel_person_responsible', $officers);
+        $personAssistingStaff = $this->assigneeFilterStaff('sel_person_assisting', $officers);
+        $stages = EoiRoiWorkflowStages::sheetFilterStages();
         $chips = EoiRoiSheetPresenter::chips();
         $activeChip = $request->input('chip', 'active');
         if (! array_key_exists($activeChip, $chips)) {
@@ -157,6 +163,10 @@ class EoiRoiSheetController extends Controller
             'perPage',
             'activeFilterCount',
             'officers',
+            'handlingOffices',
+            'migrationAgents',
+            'personResponsibleStaff',
+            'personAssistingStaff',
             'stages',
             'chips',
             'activeChip',
@@ -214,8 +224,12 @@ class EoiRoiSheetController extends Controller
         // Standalone subquery: one row per client_id = latest EOI matter
         $hasMatterAgent = Schema::hasColumn('client_matters', 'sel_migration_agent');
         $hasMatterResponsible = Schema::hasColumn('client_matters', 'sel_person_responsible');
+        $hasMatterAssisting = Schema::hasColumn('client_matters', 'sel_person_assisting');
+        $hasMatterStage = Schema::hasColumn('client_matters', 'workflow_stage_id');
         $matterAgentSelect = $hasMatterAgent ? 'cm.sel_migration_agent' : 'NULL AS sel_migration_agent';
         $matterResponsibleSelect = $hasMatterResponsible ? 'cm.sel_person_responsible' : 'NULL AS sel_person_responsible';
+        $matterAssistingSelect = $hasMatterAssisting ? 'cm.sel_person_assisting' : 'NULL AS sel_person_assisting';
+        $matterStageSelect = $hasMatterStage ? 'cm.workflow_stage_id' : 'NULL AS workflow_stage_id';
 
         $latestEoiMatterSql = "
             SELECT DISTINCT ON (cm.client_id)
@@ -225,7 +239,9 @@ class EoiRoiSheetController extends Controller
                 cm.office_id,
                 cm.deadline,
                 {$matterAgentSelect},
-                {$matterResponsibleSelect}
+                {$matterResponsibleSelect},
+                {$matterAssistingSelect},
+                {$matterStageSelect}
             FROM client_matters cm
             INNER JOIN matters m ON m.id = cm.sel_matter_id
             WHERE cm.matter_status = 1
@@ -262,6 +278,7 @@ class EoiRoiSheetController extends Controller
             'latest_eoi_matter.deadline',
             'latest_eoi_matter.sel_migration_agent as officer_agent_id',
             'latest_eoi_matter.sel_person_responsible as officer_responsible_id',
+            'latest_eoi_matter.sel_person_assisting as person_assisting_id',
         ];
         if (Schema::hasColumn('admins', 'followup_date')) {
             $selects[] = 'admins.followup_date as client_followup_date';
@@ -290,10 +307,17 @@ class EoiRoiSheetController extends Controller
         if (Schema::hasTable('staff')) {
             $query->leftJoin('staff as officer_agent', 'officer_agent.id', '=', 'latest_eoi_matter.sel_migration_agent')
                 ->leftJoin('staff as officer_responsible', 'officer_responsible.id', '=', 'latest_eoi_matter.sel_person_responsible')
+                ->leftJoin('staff as person_assisting', 'person_assisting.id', '=', 'latest_eoi_matter.sel_person_assisting')
                 ->addSelect([
                     DB::raw("TRIM(CONCAT(COALESCE(officer_agent.first_name, ''), ' ', COALESCE(officer_agent.last_name, ''))) as officer_agent_name"),
                     DB::raw("TRIM(CONCAT(COALESCE(officer_responsible.first_name, ''), ' ', COALESCE(officer_responsible.last_name, ''))) as officer_responsible_name"),
+                    DB::raw("TRIM(CONCAT(COALESCE(person_assisting.first_name, ''), ' ', COALESCE(person_assisting.last_name, ''))) as person_assisting_name"),
                 ]);
+        }
+
+        if (Schema::hasTable('branches') && Schema::hasColumn('branches', 'office_name')) {
+            $query->leftJoin('branches as handling_office', 'handling_office.id', '=', 'latest_eoi_matter.office_id')
+                ->addSelect('handling_office.office_name as handling_office_name');
         }
 
         if (Schema::hasTable('notes')) {
@@ -374,6 +398,8 @@ class EoiRoiSheetController extends Controller
             $this->applyStageFilter($query, (string) $request->input('stage'));
         }
 
+        $this->applyMatterAssigneeFilters($query, $request);
+
         if ($request->filled('officer')) {
             $officer = (string) $request->input('officer');
             if ($officer === 'unassigned') {
@@ -394,6 +420,98 @@ class EoiRoiSheetController extends Controller
         $this->applyChipFilter($query, $chip);
 
         return $query;
+    }
+
+    protected function applyMatterAssigneeFilters(Builder $query, Request $request): void
+    {
+        $this->applyNullableMatterIdFilter(
+            $query,
+            $request,
+            'handling_office',
+            'latest_eoi_matter.office_id',
+            Schema::hasColumn('client_matters', 'office_id')
+        );
+        $this->applyNullableMatterIdFilter(
+            $query,
+            $request,
+            'migration_agent',
+            'latest_eoi_matter.sel_migration_agent',
+            Schema::hasColumn('client_matters', 'sel_migration_agent')
+        );
+        $this->applyNullableMatterIdFilter(
+            $query,
+            $request,
+            'person_responsible',
+            'latest_eoi_matter.sel_person_responsible',
+            Schema::hasColumn('client_matters', 'sel_person_responsible')
+        );
+        $this->applyNullableMatterIdFilter(
+            $query,
+            $request,
+            'person_assisting',
+            'latest_eoi_matter.sel_person_assisting',
+            Schema::hasColumn('client_matters', 'sel_person_assisting')
+        );
+    }
+
+    protected function applyNullableMatterIdFilter(
+        Builder $query,
+        Request $request,
+        string $input,
+        string $column,
+        bool $columnExists
+    ): void {
+        if (! $columnExists || ! $request->filled($input)) {
+            return;
+        }
+
+        $value = (string) $request->input($input);
+        if ($value === 'unassigned') {
+            $query->whereNull($column);
+
+            return;
+        }
+
+        if (! ctype_digit($value)) {
+            return;
+        }
+
+        $query->where($column, (int) $value);
+    }
+
+    /**
+     * @param  Collection<int, Staff>  $assignableStaff
+     * @return Collection<int, Staff>
+     */
+    protected function assigneeFilterStaff(string $column, Collection $assignableStaff): Collection
+    {
+        if (! Schema::hasTable('staff') || ! Schema::hasColumn('client_matters', $column)) {
+            return $assignableStaff;
+        }
+
+        $assignedIds = DB::table('client_matters')
+            ->where('matter_status', 1)
+            ->whereNotNull($column)
+            ->distinct()
+            ->pluck($column)
+            ->map(fn ($id) => (int) $id)
+            ->filter();
+
+        $missingIds = $assignedIds->diff($assignableStaff->pluck('id')->map(fn ($id) => (int) $id));
+        if ($missingIds->isEmpty()) {
+            return $assignableStaff;
+        }
+
+        $extraStaff = Staff::query()
+            ->whereIn('id', $missingIds->all())
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->get(['id', 'first_name', 'last_name']);
+
+        return $assignableStaff
+            ->concat($extraStaff)
+            ->sortBy(fn (Staff $staff) => mb_strtolower(trim($staff->first_name.' '.$staff->last_name)))
+            ->values();
     }
 
     /**
@@ -488,25 +606,16 @@ class EoiRoiSheetController extends Controller
 
     protected function applyStageFilter(Builder $query, string $stage): void
     {
-        if (! Schema::hasColumn('client_eoi_references', 'staff_verified')) {
+        if (! Schema::hasColumn('client_matters', 'workflow_stage_id') || ! ctype_digit($stage)) {
             return;
         }
 
-        match ($stage) {
-            'draft' => $query->where('eoi.eoi_status', 'draft'),
-            'pending_verification' => $query->where(function ($q) {
-                $q->where('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
-            })->where(function ($q) {
-                $q->where('eoi.eoi_status', '!=', 'draft')->orWhereNull('eoi.eoi_status');
-            }),
-            'verified' => $query->where('eoi.staff_verified', true)->whereNull('eoi.confirmation_email_sent_at'),
-            'awaiting_client' => $query->where('eoi.staff_verified', true)
-                ->whereNotNull('eoi.confirmation_email_sent_at')
-                ->where('eoi.client_confirmation_status', 'pending'),
-            'amendment' => $query->where('eoi.client_confirmation_status', 'amendment_requested'),
-            'completed' => $query->where('eoi.client_confirmation_status', 'confirmed'),
-            default => null,
-        };
+        $stageId = (int) $stage;
+        if (! array_key_exists($stageId, EoiRoiWorkflowStages::sheetFilterStages())) {
+            return;
+        }
+
+        $query->where('latest_eoi_matter.workflow_stage_id', $stageId);
     }
 
     protected function applyChipFilter(Builder $query, string $chip): void
@@ -669,7 +778,7 @@ class EoiRoiSheetController extends Controller
      */
     protected function countActiveFilters(Request $request)
     {
-        $filters = ['state', 'search', 'stage', 'officer'];
+        $filters = ['state', 'search', 'stage', 'officer', 'handling_office', 'migration_agent', 'person_responsible', 'person_assisting'];
         $count = ($request->filled('chip') && $request->input('chip') !== 'active') ? 1 : 0;
         if ($request->filled('sort_by') && $request->input('sort_by') !== 'submission') {
             $count++;

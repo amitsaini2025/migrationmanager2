@@ -65,6 +65,7 @@ class ClientEoiReference extends Model
         'eoi_status',
         'created_by',
         'updated_by',
+        'is_pinned',
         'sheet_comments',
         // Confirmation workflow fields
         'staff_verified',
@@ -88,6 +89,7 @@ class ClientEoiReference extends Model
         'eoi_invitation_date' => 'date',
         'eoi_nomination_date' => 'date',
         'staff_verified' => 'boolean',
+        'is_pinned' => 'boolean',
         'confirmation_date' => 'datetime',
         'client_last_confirmation' => 'datetime',
         'confirmation_email_sent_at' => 'datetime',

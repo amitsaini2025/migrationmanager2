@@ -93,6 +93,13 @@ class EoiRoiSheetPresenter
         return $responsibleName !== '' ? $responsibleName : 'Unassigned';
     }
 
+    public static function assigneeDisplay(mixed $value): string
+    {
+        $value = trim((string) $value);
+
+        return $value !== '' ? $value : 'Not set';
+    }
+
     public static function followUpDate(mixed $followUpActionDate, mixed $clientFollowUpDate): ?string
     {
         $date = $followUpActionDate ?: $clientFollowUpDate;

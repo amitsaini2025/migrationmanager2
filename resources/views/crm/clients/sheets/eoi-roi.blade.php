@@ -28,9 +28,8 @@
 .active-filters-badge{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:4px 12px;border-radius:12px;font-size:12px;font-weight:600;margin-left:10px}
 .gsm .per-page-control{flex-wrap:nowrap;align-items:center;white-space:nowrap}
 .gsm .per-page-select{width:auto;display:inline-block;margin:0 0 0 8px;min-height:38px}
-.gsm-filter-bar{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-end}
-.gsm-filter-bar label.f{flex:1 1 0;min-width:0}
-@media(max-width:1100px){.gsm-filter-bar{flex-wrap:wrap}.gsm-filter-bar label.f{flex:1 1 180px}}
+.gsm-filter-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.gsm-filter-bar label.f{flex:1 1 160px;min-width:140px}
 
 .sortable{cursor:pointer;user-select:none;position:relative;padding-right:20px !important}
 .sortable:hover{background:rgba(102,126,234,.1)}
@@ -95,9 +94,6 @@
                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 9h18M3 15h18M12 3v18"/></svg>
                         EOI/ROI Sheet
                     </h1>
-                    <div class="gsm-row gsm-right">
-                        <button type="button" class="b-main" id="csv">Export CSV</button>
-                    </div>
                 </div>
 
                 <section class="gsm-card">
@@ -112,16 +108,43 @@
                                 <select id="stage" name="stage">
                                     <option value="">All stages</option>
                                     @foreach($stages as $stageKey => $stageLabel)
-                                        <option value="{{ $stageKey }}" {{ request('stage') === $stageKey ? 'selected' : '' }}>{{ $stageLabel }}</option>
+                                        <option value="{{ $stageKey }}" {{ (string) request('stage') === (string) $stageKey ? 'selected' : '' }}>{{ $stageLabel }}</option>
                                     @endforeach
                                 </select>
                             </label>
-                            <label class="f" for="officer">Officer
-                                <select id="officer" name="officer">
-                                    <option value="">All officers</option>
-                                    <option value="unassigned" {{ request('officer') === 'unassigned' ? 'selected' : '' }}>Unassigned</option>
-                                    @foreach($officers as $officer)
-                                        <option value="{{ $officer->id }}" {{ (string) request('officer') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
+                            <label class="f" for="handling_office">Handling office
+                                <select id="handling_office" name="handling_office">
+                                    <option value="">All offices</option>
+                                    <option value="unassigned" {{ request('handling_office') === 'unassigned' ? 'selected' : '' }}>Not set</option>
+                                    @foreach($handlingOffices as $office)
+                                        <option value="{{ $office->id }}" {{ (string) request('handling_office') === (string) $office->id ? 'selected' : '' }}>{{ $office->office_name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="f" for="migration_agent">Migration agent
+                                <select id="migration_agent" name="migration_agent">
+                                    <option value="">All agents</option>
+                                    <option value="unassigned" {{ request('migration_agent') === 'unassigned' ? 'selected' : '' }}>Not set</option>
+                                    @foreach($migrationAgents as $officer)
+                                        <option value="{{ $officer->id }}" {{ (string) request('migration_agent') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="f" for="person_responsible">Person responsible
+                                <select id="person_responsible" name="person_responsible">
+                                    <option value="">All staff</option>
+                                    <option value="unassigned" {{ request('person_responsible') === 'unassigned' ? 'selected' : '' }}>Not set</option>
+                                    @foreach($personResponsibleStaff as $officer)
+                                        <option value="{{ $officer->id }}" {{ (string) request('person_responsible') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="f" for="person_assisting">Person assisting
+                                <select id="person_assisting" name="person_assisting">
+                                    <option value="">All staff</option>
+                                    <option value="unassigned" {{ request('person_assisting') === 'unassigned' ? 'selected' : '' }}>Not set</option>
+                                    @foreach($personAssistingStaff as $officer)
+                                        <option value="{{ $officer->id }}" {{ (string) request('person_assisting') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
                                     @endforeach
                                 </select>
                             </label>
@@ -158,7 +181,7 @@
                 <section class="gsm-card">
                     <div class="gsm-row" style="margin-bottom:12px">
                         <b>{{ \App\Support\EoiRoiSheetPresenter::listingCount((int) $clientFileCount, (int) $rows->total()) }}</b>
-                        <span class="gsm-mut gsm-sm">Officer, follow-up and next action can be edited in the sheet.</span>
+                        <span class="gsm-mut gsm-sm">Follow-up and next action can be edited in the sheet.</span>
                         <div class="gsm-right gsm-row per-page-control">
                             <label for="per_page" class="gsm-sm gsm-mut">Show:</label>
                             <select name="per_page" id="per_page" class="inp per-page-select">
@@ -174,6 +197,7 @@
                             <table class="eoi-roi-table" id="eoi-roi-sheet-table">
                                 <thead>
                                     <tr>
+                                        <th class="n">#</th>
                                         <th class="sortable col-compact {{ request('sort') == 'client_name' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="client_name">Client</th>
                                         <th class="col-compact">Alert</th>
                                         <th class="sortable {{ request('sort') == 'eoi_number' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_number">EOI ref</th>
@@ -185,7 +209,9 @@
                                         <th class="col-compact">ROI</th>
                                         <th class="sortable {{ request('sort') == 'eoi_status' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_status">Status</th>
                                         <th class="col-compact">Workflow stage</th>
-                                        <th>Officer</th>
+                                        <th>Handling office</th>
+                                        <th>Migration agent</th>
+                                        <th>Person assisting</th>
                                         <th>Follow-up</th>
                                         <th>Next action</th>
                                     </tr>
@@ -193,7 +219,7 @@
                                 <tbody>
                                     @if($rows->isEmpty())
                                         <tr>
-                                            <td colspan="14" class="text-center text-muted py-4">No EOI/ROI records found matching your criteria.</td>
+                                            <td colspan="17" class="text-center text-muted py-4">No EOI/ROI records found matching your criteria.</td>
                                         </tr>
                                     @else
                                         @foreach($rows as $row)
@@ -217,6 +243,7 @@
                                                 $clientName = trim(($row->first_name ?? '').' '.($row->last_name ?? ''));
                                             @endphp
                                             <tr>
+                                                <td class="n">{{ ($rows->firstItem() ?? 1) + $loop->index }}</td>
                                                 <td class="client-cell">
                                                     <div class="client-cell-main">
                                                         {!! \App\Helpers\IconHelper::fromLegacy('fas fa-star', [
@@ -258,14 +285,9 @@
                                                     @endif
                                                 </td>
                                                 <td class="workflow-cell"><a href="{{ $eoiPageUrl }}" class="lnk">{{ $workflow['label'] }}</a></td>
-                                                <td>
-                                                    <select class="inp sheet-field" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="officer" aria-label="Officer for {{ $clientName !== '' ? $clientName : 'client' }}">
-                                                        <option value="">Unassigned</option>
-                                                        @foreach($officers as $officer)
-                                                            <option value="{{ $officer->id }}" {{ (string) ($row->officer_id ?? '') === (string) $officer->id ? 'selected' : '' }}>{{ trim($officer->first_name.' '.$officer->last_name) }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </td>
+                                                <td>{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->handling_office_name ?? null) }}</td>
+                                                <td>{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->officer_agent_name ?? null) }}</td>
+                                                <td>{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->person_assisting_name ?? null) }}</td>
                                                 <td>
                                                     <input class="inp sheet-field" type="date" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="follow_up" value="{{ $row->follow_up_input }}" aria-label="Follow-up for {{ $clientName !== '' ? $clientName : 'client' }}">
                                                 </td>
@@ -344,34 +366,6 @@ jQuery(document).ready(function($) {
         currentUrl.searchParams.set('direction', newDirection);
         currentUrl.searchParams.delete('page');
         window.location.href = currentUrl.toString();
-    });
-
-    $('#csv').on('click', function() {
-        var table = document.getElementById('eoi-roi-sheet-table');
-        if (!table) return;
-        var cell = function(v) {
-            var s = String(v ?? '').replace(/\s+/g, ' ').trim();
-            if (/^[=+@\-\t]/.test(s) && isNaN(s)) s = "'" + s;
-            return '"' + s.replace(/"/g, '""') + '"';
-        };
-        var rows = [];
-        table.querySelectorAll('tr').forEach(function(tr) {
-            var cols = [];
-            tr.querySelectorAll('th,td').forEach(function(td) {
-                var field = td.querySelector('select, input');
-                var value = td.innerText;
-                if (field) {
-                    value = field.tagName === 'SELECT' ? (field.options[field.selectedIndex] ? field.options[field.selectedIndex].text : '') : field.value;
-                }
-                cols.push(cell(value));
-            });
-            if (cols.length) rows.push(cols.join(','));
-        });
-        var blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'EOI-ROI-Sheet.csv';
-        a.click();
     });
 
     function syncClientSheetFields(clientId, field, value) {

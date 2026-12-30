@@ -41,6 +41,9 @@ class EoiRoiSheetPresenterTest extends TestCase
         $this->assertSame('Asha Agent', EoiRoiSheetPresenter::officerName('Asha Agent', 'Other Staff'));
         $this->assertSame('Other Staff', EoiRoiSheetPresenter::officerName('  ', 'Other Staff'));
         $this->assertSame('Unassigned', EoiRoiSheetPresenter::officerName(null, null));
+        $this->assertSame('Melbourne', EoiRoiSheetPresenter::assigneeDisplay('Melbourne'));
+        $this->assertSame('Not set', EoiRoiSheetPresenter::assigneeDisplay('  '));
+        $this->assertSame('Not set', EoiRoiSheetPresenter::assigneeDisplay(null));
 
         $this->assertSame('15/01/2026', EoiRoiSheetPresenter::followUpDate('2026-01-15', '2026-02-01'));
         $this->assertSame('01/02/2026', EoiRoiSheetPresenter::followUpDate(null, '2026-02-01'));

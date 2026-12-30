@@ -255,6 +255,30 @@ class EoiRoiWorkflowStages
         return self::normalize($workflowName) === self::normalize(self::WORKFLOW_NAME);
     }
 
+    /**
+     * Current EOI / ROI workflow stages for sheet filters, keyed by stage id.
+     *
+     * @return array<int, string>
+     */
+    public static function sheetFilterStages(): array
+    {
+        if (! Schema::hasTable('workflows') || ! Schema::hasTable('workflow_stages')) {
+            return [];
+        }
+
+        $workflowId = self::eoiWorkflowId();
+        if (! $workflowId) {
+            return [];
+        }
+
+        return DB::table('workflow_stages')
+            ->where('workflow_id', $workflowId)
+            ->orderByRaw('COALESCE(sort_order, id) ASC')
+            ->pluck('name', 'id')
+            ->mapWithKeys(fn ($name, $id) => [(int) $id => (string) $name])
+            ->all();
+    }
+
     public static function groupHeading(?string $stageName): ?string
     {
         $normalized = self::normalize($stageName);

@@ -38,12 +38,17 @@ class EoiRoiSheetViewTest extends TestCase
             'ROI',
             'Status',
             'Workflow stage',
-            'Officer',
+            'Handling office',
+            'Migration agent',
+            'Person assisting',
             'Follow-up',
             'Next action',
         ] as $column) {
             $this->assertStringContainsString('>'.$column.'</th>', $blade);
         }
+
+        $this->assertStringContainsString('>#</th>', $blade);
+        $this->assertStringNotContainsString('>Officer</th>', $blade);
 
         foreach ([
             'Current Job',
@@ -76,7 +81,15 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString('id="filterForm"', $blade);
         $this->assertStringContainsString('name="search"', $blade);
         $this->assertStringContainsString('name="stage"', $blade);
-        $this->assertStringContainsString('name="officer"', $blade);
+        $this->assertStringContainsString('name="handling_office"', $blade);
+        $this->assertStringContainsString('name="migration_agent"', $blade);
+        $this->assertStringContainsString('name="person_responsible"', $blade);
+        $this->assertStringContainsString('name="person_assisting"', $blade);
+        $this->assertStringContainsString('>Handling office', $blade);
+        $this->assertStringContainsString('>Migration agent', $blade);
+        $this->assertStringContainsString('>Person responsible', $blade);
+        $this->assertStringContainsString('>Person assisting', $blade);
+        $this->assertStringNotContainsString('name="officer"', $blade);
         $this->assertStringContainsString('name="state"', $blade);
         $this->assertStringContainsString('name="sort_by"', $blade);
         $this->assertStringContainsString('value="submission"', $blade);
@@ -96,16 +109,18 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString('/comment', $blade);
         $this->assertStringContainsString('$rows->hasPages()', $blade);
         $controller = (string) file_get_contents(base_path('app/Http/Controllers/CRM/EoiRoiSheetController.php'));
+        $this->assertStringContainsString('EoiRoiWorkflowStages::sheetFilterStages()', $controller);
         $this->assertStringContainsString("\$request->get('per_page', 10)", $controller);
         $this->assertStringContainsString('[10, 20, 25, 50, 100, 200]', $controller);
         $this->assertStringContainsString("\$request->input('sort_by', 'submission')", $controller);
         $this->assertStringContainsString("'urgent' => \$query->orderByRaw(\$followUpSql.' ASC NULLS LAST')", $controller);
         $this->assertStringContainsString('EOI_submission_date{$eoiQuote} DESC', $controller);
-        $this->assertStringContainsString('id="csv"', $blade);
+        $this->assertStringNotContainsString('id="csv"', $blade);
+        $this->assertStringNotContainsString('Export CSV', $blade);
         $this->assertStringContainsString('listingCount', $blade);
-        $this->assertStringContainsString('Officer, follow-up and next action can be edited in the sheet.', $blade);
+        $this->assertStringContainsString('Follow-up and next action can be edited in the sheet.', $blade);
         $this->assertStringContainsString('sheet-field', $blade);
-        $this->assertStringContainsString('data-field="officer"', $blade);
+        $this->assertStringNotContainsString('data-field="officer"', $blade);
         $this->assertStringContainsString('data-field="follow_up"', $blade);
         $this->assertStringContainsString('data-field="next_action"', $blade);
         $this->assertStringContainsString('/sheet-field', $blade);

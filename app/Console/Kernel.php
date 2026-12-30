@@ -75,6 +75,7 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\BackfillCompanyContacts',
         '\App\Console\Commands\MoveIndiaMattersToMelbourne',
         '\App\Console\Commands\MoveSkilledVisaMattersToVisaApplicationCommand',
+        '\App\Console\Commands\MoveEoiMattersFromGeneralToEoiRoiCommand',
 
         // Visa Sheet Diagnostics
         '\App\Console\Commands\DiagnoseVisaSheet',

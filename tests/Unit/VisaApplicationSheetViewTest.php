@@ -105,6 +105,8 @@ class VisaApplicationSheetViewTest extends TestCase
         $this->assertStringContainsString("if (\$visaType === 'pr')", $controller);
         $this->assertStringContainsString('attachVisaApplicationSheetRows', $controller);
         $this->assertStringContainsString('applyVisaApplicationSheetFilters', $controller);
+        $this->assertStringContainsString('$isPrVisaSheet', $controller);
+        $this->assertStringContainsString('use ($search, $refAlias, $matterAlias, $config, $isPrVisaSheet)', $controller);
         $this->assertStringContainsString('StaffClientVisibility::canAccessClientOrLead', $controller);
 
         $this->assertStringContainsString('class="table', $legacySheet);

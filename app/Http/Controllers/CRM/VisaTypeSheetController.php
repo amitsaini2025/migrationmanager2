@@ -1078,13 +1078,14 @@ class VisaTypeSheetController extends Controller
                 }
             }
         }
-        if (($request->route('visaType') ?? '') === 'pr') {
+        $isPrVisaSheet = ($request->route('visaType') ?? '') === 'pr';
+        if ($isPrVisaSheet) {
             $query = $this->applyVisaApplicationSheetFilters($query, $request, $matterAlias);
         }
 
         if ($request->filled('search')) {
             $search = '%'.strtolower($request->input('search')).'%';
-            $query->where(function ($q) use ($search, $refAlias, $matterAlias, $config) {
+            $query->where(function ($q) use ($search, $refAlias, $matterAlias, $config, $isPrVisaSheet) {
                 $q->whereRaw('LOWER(admins.first_name) LIKE ?', [$search])
                     ->orWhereRaw('LOWER(admins.last_name) LIKE ?', [$search])
                     ->orWhereRaw('LOWER(admins.client_id) LIKE ?', [$search])
@@ -1093,7 +1094,7 @@ class VisaTypeSheetController extends Controller
                     ->orWhereRaw("LOWER({$matterAlias}.other_reference) LIKE ?", [$search])
                     ->orWhereRaw("LOWER({$matterAlias}.department_reference) LIKE ?", [$search])
                     ->orWhereRaw("LOWER({$matterAlias}.client_unique_matter_no) LIKE ?", [$search]);
-                if (($request->route('visaType') ?? '') === 'pr' && Schema::hasColumn('client_matters', 'visa_workflow_data')) {
+                if ($isPrVisaSheet && Schema::hasColumn('client_matters', 'visa_workflow_data')) {
                     $q->orWhereRaw("LOWER(COALESCE({$matterAlias}.visa_workflow_data->>'trn', '')) LIKE ?", [$search])
                         ->orWhereRaw("LOWER(COALESCE({$matterAlias}.visa_workflow_data->>'nomRef', '')) LIKE ?", [$search])
                         ->orWhereRaw("LOWER(COALESCE({$matterAlias}.visa_workflow_data->>'nextAction', '')) LIKE ?", [$search]);

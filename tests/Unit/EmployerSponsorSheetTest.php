@@ -91,6 +91,10 @@ class EmployerSponsorSheetTest extends TestCase
         ];
 
         foreach (array_keys(config('sheets.visa_types')) as $sheetKey) {
+            if ($sheetKey === 'pr') {
+                continue;
+            }
+
             $config = config('sheets.visa_types.'.$sheetKey);
 
             $this->assertSame(['Checklist'], $config['checklist_early_stages'], $sheetKey);
@@ -98,6 +102,20 @@ class EmployerSponsorSheetTest extends TestCase
             $this->assertSame($expectedLodged, $config['lodged_stages'], $sheetKey);
             $this->assertSame(['File Closed'], $config['discontinue_stages'], $sheetKey);
         }
+    }
+
+    #[Test]
+    public function pr_sheet_includes_visa_application_stage_names(): void
+    {
+        $config = config('sheets.visa_types.pr');
+
+        $this->assertSame(['Checklist', 'Nomination Decision'], $config['checklist_early_stages']);
+        $this->assertContains('Visa Application Lodged', $config['lodged_stages']);
+        $this->assertContains('Awaiting Decision', $config['lodged_stages']);
+        $this->assertContains('Visa Application Preparation', $config['ongoing_stages']);
+        $this->assertSame(['File Closed'], $config['discontinue_stages']);
+        $this->assertSame('Checklist & Initial Email Sent', $config['checklist_convert_to_client_stage']);
+        $this->assertFalse($config['checklist_match_doc_checklists']);
     }
 
     private function sheetType(string $nickName, string $title): ?string

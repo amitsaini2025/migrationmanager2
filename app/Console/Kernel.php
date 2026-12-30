@@ -74,6 +74,7 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\PromoteLeadsWithActiveMatters',
         '\App\Console\Commands\BackfillCompanyContacts',
         '\App\Console\Commands\MoveIndiaMattersToMelbourne',
+        '\App\Console\Commands\MoveSkilledVisaMattersToVisaApplicationCommand',
 
         // Visa Sheet Diagnostics
         '\App\Console\Commands\DiagnoseVisaSheet',

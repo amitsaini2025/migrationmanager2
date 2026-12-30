@@ -15,7 +15,7 @@ class VisaSheetChecklistStatus
      */
     public static function shouldRestoreActiveAfterReturnToChecklist(string $newStageName, ?string $currentStatus): bool
     {
-        if (strtolower(trim($newStageName)) !== 'checklist') {
+        if (! self::isChecklistStageName($newStageName)) {
             return false;
         }
 
@@ -30,13 +30,13 @@ class VisaSheetChecklistStatus
      */
     public static function restoreActiveIfReturnedToChecklist(ClientMatter $matter, string $newStageName): bool
     {
-        if (strtolower(trim($newStageName)) !== 'checklist') {
-            return false;
-        }
-
         $matter->loadMissing('matter');
         $sheetType = $matter->getVisaSheetType();
         if ($sheetType === null || $sheetType === '') {
+            return false;
+        }
+
+        if (! self::isChecklistStageName($newStageName, $sheetType)) {
             return false;
         }
 
@@ -57,5 +57,27 @@ class VisaSheetChecklistStatus
         $matter->setAttribute($column, 'active');
 
         return true;
+    }
+
+    public static function isChecklistStageName(string $stageName, ?string $sheetType = null): bool
+    {
+        $normalized = strtolower(trim($stageName));
+        if ($normalized === 'checklist') {
+            return true;
+        }
+
+        $sheetTypes = $sheetType !== null && $sheetType !== ''
+            ? [$sheetType]
+            : array_keys(config('sheets.visa_types', []));
+
+        foreach ($sheetTypes as $type) {
+            foreach (config('sheets.visa_types.'.$type.'.checklist_early_stages', []) as $checklistStage) {
+                if ($normalized === strtolower(trim((string) $checklistStage))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

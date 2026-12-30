@@ -254,6 +254,15 @@ return [
             'Verification: Payment, Service Agreement, Forms',
             'Ready for Lodgement/Draft Application sent for confirmation',
             'Draft Application confirmation received',
+            'Checklist & Initial Email Sent',
+            'Agreement Signed & Payment Requested',
+            'Documents & Payment Received',
+            'Nomination Preparation',
+            'Nomination Senior Verification',
+            'Nomination Submitted',
+            'Awaiting Nomination Outcome',
+            'Visa Application Preparation',
+            'Visa Senior Verification',
         ],
         // Lodged: Application Lodged through Ready to Close (Decision Received included).
         'lodged_stages' => [
@@ -261,13 +270,15 @@ return [
             'Immi Request Received',
             'Decision Received',
             'Ready to Close',
+            'Visa Application Lodged',
+            'Awaiting Decision',
         ],
-        'checklist_early_stages' => ['Checklist'],
+        'checklist_early_stages' => ['Checklist', 'Nomination Decision'],
         // Checklist tab: workflow stage Checklist only (do not keep later stages via cp_doc_checklists).
         'checklist_match_doc_checklists' => false,
         // Discontinue: File Closed stage only (inactive matters still appear via matter_status = 0).
         'discontinue_stages' => ['File Closed'],
-        'checklist_convert_to_client_stage' => 'Cost Agreement, form 956 and First email Sent',
+        'checklist_convert_to_client_stage' => 'Checklist & Initial Email Sent',
     ],
 
     'employer-sponsored' => [

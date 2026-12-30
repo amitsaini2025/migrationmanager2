@@ -54,6 +54,13 @@ return [
         'Bridging Visa B- (020)' => 'Bridging visa B (BV-B) and Work rights',
         'Expression Of Interest' => 'EOI /ROI',
         'Skill assessment - Australian Physiotherapy Council' => 'Skill assessment',
+        '189 Skilled - Independent - Points-tested' => 'Visa Application',
+        '189 - Skilled - Independent - New Zealand' => 'Visa Application',
+        '189 - Skilled - Independent - Hong Kong' => 'Visa Application',
+        '190 - Skilled - Nominated' => 'Visa Application',
+        '191 - Permanent Residence (Skilled Regional)' => 'Visa Application',
+        '191 - Permanent Residence (Skilled Regional) - Hong Kong' => 'Visa Application',
+        '491 - Skilled Work Regional (Provisional)' => 'Visa Application',
     ],
 
     'default_workflow_name' => 'General',

@@ -33,5 +33,8 @@ class VisaSheetChecklistStatusTest extends TestCase
                 'convert_to_client'
             )
         );
+        $this->assertTrue(
+            VisaSheetChecklistStatus::shouldRestoreActiveAfterReturnToChecklist('Nomination Decision', 'convert_to_client')
+        );
     }
 }

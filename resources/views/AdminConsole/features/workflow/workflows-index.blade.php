@@ -58,7 +58,33 @@
         justify-content: center;
         line-height: 1;
     }
-</style>
+
+    .workflows-index-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+    .workflows-index-table th,
+    .workflows-index-table td {
+        white-space: normal !important;
+        vertical-align: top;
+    }
+    .workflows-index-table .workflows-index-name {
+        width: 24%;
+    }
+    .workflows-index-table .workflows-index-linked {
+        width: auto;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        line-height: 1.45;
+    }
+    .workflows-index-table .workflows-index-stages {
+        width: 5.5rem;
+        white-space: nowrap !important;
+    }
+    .workflows-index-table .workflows-index-actions-col {
+        width: 6.5rem;
+        white-space: nowrap !important;
+    }</style>
 @endsection
 
 @section('content')
@@ -82,23 +108,23 @@
 						</div>
 						<div class="card-body">
 							<div class="table-responsive common_table">
-								<table class="table text_wrap">
+								<table class="table text_wrap workflows-index-table">
 									<thead>
 										<tr>
-											<th>Workflow Name</th>
-											<th>Linked Matter</th>
-											<th>Stages</th>
-											<th class="text-nowrap">Actions</th>
+											<th class="workflows-index-name">Workflow Name</th>
+											<th class="workflows-index-linked">Linked Matter</th>
+											<th class="workflows-index-stages">Stages</th>
+											<th class="text-nowrap workflows-index-actions-col">Actions</th>
 										</tr>
 									</thead>
 									@if($lists->count() > 0)
 									<tbody>
 									@foreach ($lists as $wf)
 									<tr>
-										<td>{{ $wf->name }}</td>
-										<td>{{ $wf->matter ? $wf->matter->title : '—' }}</td>
-										<td>{{ $wf->stages->count() }}</td>
-										<td>
+										<td class="workflows-index-name">{{ $wf->name }}</td>
+										<td class="workflows-index-linked">{{ $wf->linkedMatterTitles() }}</td>
+										<td class="workflows-index-stages">{{ $wf->stages->count() }}</td>
+										<td class="workflows-index-actions-col">
 											<div class="workflows-index-actions">
 												<a class="btn btn-sm btn-primary" href="{{ route('adminconsole.features.workflow.stages', base64_encode(convert_uuencode($wf->id))) }}" data-bs-toggle="tooltip" title="Manage Stages" aria-label="Manage Stages">@icon('fa-list')</a>
 												<a class="btn btn-sm btn-secondary" href="{{ route('adminconsole.features.workflow.editWorkflow', base64_encode(convert_uuencode($wf->id))) }}" data-bs-toggle="tooltip" title="Edit Workflow" aria-label="Edit Workflow">@icon('fa-edit')</a>

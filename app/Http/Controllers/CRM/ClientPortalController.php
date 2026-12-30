@@ -38,6 +38,7 @@ use App\Services\MessageAttachmentStorageService;
 use App\Support\ClientDetailTabs;
 use App\Support\ComposeEmailPayload;
 use App\Support\EoiRoiWorkflowPanel;
+use App\Support\VisaApplicationWorkflowPanel;
 use App\Support\VisaSheetChecklistStatus;
 use App\Support\WorkflowStageChecklistSync;
 use App\Support\WorkflowStageNavigation;
@@ -3776,6 +3777,15 @@ class ClientPortalController extends Controller
                 $currentStage->workflow_id ? (int) $currentStage->workflow_id : null
             );
             $nextStage = WorkflowStageNavigation::nextAfter($stages, (int) $currentStageId);
+            if (VisaApplicationWorkflowPanel::matterUsesVisaWorkflow($clientMatter)) {
+                $nextVisibleName = VisaApplicationWorkflowPanel::nextVisibleStageName(
+                    $clientMatter,
+                    (string) ($currentStage->name ?? '')
+                );
+                $nextStage = $nextVisibleName
+                    ? WorkflowStageNavigation::findByName($stages, $nextVisibleName)
+                    : null;
+            }
 
             if (! $nextStage) {
                 return response()->json([
@@ -3814,9 +3824,28 @@ class ClientPortalController extends Controller
                 }
             }
 
+            if (! $staffAddedOnly && VisaApplicationWorkflowPanel::matterUsesVisaWorkflow($clientMatter)) {
+                $visaClient = Admin::query()->find((int) $clientMatter->client_id);
+                $missingFields = $visaClient
+                    ? VisaApplicationWorkflowPanel::missingRequiredFields($clientMatter, $visaClient, (string) ($currentStage->name ?? ''))
+                    : [];
+                if ($missingFields !== []) {
+                    $openRequestBlock = in_array('Complete the open request first', $missingFields, true);
+
+                    return response()->json([
+                        'status' => false,
+                        'message' => $openRequestBlock
+                            ? 'Complete the open request first.'
+                            : 'Complete all checks and fields before completing this stage.',
+                        'missing_fields' => $missingFields,
+                    ], 422);
+                }
+            }
+
             // When advancing to "Decision Received", require decision_outcome and decision_note
             $nextStageName = $nextStage->name ?? '';
-            $isAdvancingToDecisionReceived = (strtolower(trim($nextStageName)) === 'decision received');
+            $isAdvancingToDecisionReceived = (strtolower(trim($nextStageName)) === 'decision received')
+                && ! VisaApplicationWorkflowPanel::matterUsesVisaWorkflow($clientMatter);
             if ($isAdvancingToDecisionReceived) {
                 $decisionOutcome = $request->input('decision_outcome');
                 $decisionNote = $request->input('decision_note', '');
@@ -3883,6 +3912,7 @@ class ClientPortalController extends Controller
                 $activityLog->source = 'client_portal_web';
                 $activityLog->save();
                 EoiRoiWorkflowPanel::recordHistory($clientMatter, $currentStage->name.' completed');
+                VisaApplicationWorkflowPanel::recordHistory($clientMatter, $currentStage->name.' completed');
 
                 // Create action for Action page Client Portal tab (only when triggered from Client Portal tab)
                 if ($request->input('source') === 'client_portal') {
@@ -4013,6 +4043,15 @@ class ClientPortalController extends Controller
                 $currentStage->workflow_id ? (int) $currentStage->workflow_id : null
             );
             $prevStage = WorkflowStageNavigation::previousBefore($stages, (int) $currentStageId);
+            if (VisaApplicationWorkflowPanel::matterUsesVisaWorkflow($clientMatter)) {
+                $prevVisibleName = VisaApplicationWorkflowPanel::previousVisibleStageName(
+                    $clientMatter,
+                    (string) ($currentStage->name ?? '')
+                );
+                $prevStage = $prevVisibleName
+                    ? WorkflowStageNavigation::findByName($stages, $prevVisibleName)
+                    : null;
+            }
 
             if (! $prevStage) {
                 return response()->json([
@@ -4054,6 +4093,7 @@ class ClientPortalController extends Controller
                 $activityLog->source = 'client_portal_web';
                 $activityLog->save();
                 EoiRoiWorkflowPanel::recordHistory($clientMatter, 'Moved back to '.$prevStage->name);
+                VisaApplicationWorkflowPanel::recordHistory($clientMatter, 'Moved back to '.$prevStage->name);
 
                 // Create action for Action page Client Portal tab (only when triggered from Client Portal tab)
                 if ($request->input('source') === 'client_portal') {
@@ -5366,6 +5406,10 @@ class ClientPortalController extends Controller
             $clientMatter,
             'Checked: '.trim((string) ($checklistItem->cp_checklist_name ?? 'Checklist item'))
         );
+        VisaApplicationWorkflowPanel::recordHistory(
+            $clientMatter,
+            'Checked: '.trim((string) ($checklistItem->cp_checklist_name ?? 'Checklist item'))
+        );
 
         return response()->json([
             'status' => true,
@@ -5476,6 +5520,7 @@ class ClientPortalController extends Controller
         }
 
         EoiRoiWorkflowPanel::recordHistory($clientMatter, 'File note added');
+        VisaApplicationWorkflowPanel::recordHistory($clientMatter, 'File note added');
 
         return response()->json([
             'status' => true,

@@ -4,6 +4,7 @@ use App\Http\Controllers\CRM\BookingAppointmentsController;
 use App\Http\Controllers\CRM\ClientPortalController;
 use App\Http\Controllers\CRM\EoiRoiWorkflowPanelController;
 use App\Http\Controllers\CRM\OfficeVisitController;
+use App\Http\Controllers\CRM\VisaApplicationWorkflowPanelController;
 // WARNING: AppointmentsController has been deleted - old appointment system removed
 // use App\Http\Controllers\CRM\AppointmentsController;
 use App\Http\Controllers\HomeController;
@@ -92,6 +93,15 @@ Route::post('/clients/matter/eoi-workflow-task', [EoiRoiWorkflowPanelController:
 Route::post('/clients/matter/eoi-workflow-task-toggle', [EoiRoiWorkflowPanelController::class, 'toggleTask'])->name('clients.matter.eoi-workflow-task-toggle');
 Route::post('/clients/matter/eoi-workflow-task-remove', [EoiRoiWorkflowPanelController::class, 'destroyTask'])->name('clients.matter.eoi-workflow-task-remove');
 Route::post('/clients/matter/eoi-workflow-reopen-stage', [EoiRoiWorkflowPanelController::class, 'reopenStage'])->name('clients.matter.eoi-workflow-reopen-stage');
+Route::post('/clients/matter/visa-workflow-fields', [VisaApplicationWorkflowPanelController::class, 'saveFields'])->name('clients.matter.visa-workflow-fields');
+Route::post('/clients/matter/visa-workflow-task', [VisaApplicationWorkflowPanelController::class, 'storeTask'])->name('clients.matter.visa-workflow-task');
+Route::post('/clients/matter/visa-workflow-task-toggle', [VisaApplicationWorkflowPanelController::class, 'toggleTask'])->name('clients.matter.visa-workflow-task-toggle');
+Route::post('/clients/matter/visa-workflow-task-remove', [VisaApplicationWorkflowPanelController::class, 'destroyTask'])->name('clients.matter.visa-workflow-task-remove');
+Route::post('/clients/matter/visa-workflow-request', [VisaApplicationWorkflowPanelController::class, 'storeRequest'])->name('clients.matter.visa-workflow-request');
+Route::post('/clients/matter/visa-workflow-request-update', [VisaApplicationWorkflowPanelController::class, 'updateRequest'])->name('clients.matter.visa-workflow-request-update');
+Route::post('/clients/matter/visa-workflow-request-complete', [VisaApplicationWorkflowPanelController::class, 'completeRequest'])->name('clients.matter.visa-workflow-request-complete');
+Route::post('/clients/matter/visa-workflow-request-dismiss', [VisaApplicationWorkflowPanelController::class, 'dismissRequest'])->name('clients.matter.visa-workflow-request-dismiss');
+Route::post('/clients/matter/visa-workflow-reopen-stage', [VisaApplicationWorkflowPanelController::class, 'reopenStage'])->name('clients.matter.visa-workflow-reopen-stage');
 // checklistupload REMOVED - workflow checklist upload flow dead (no UI triggers it)
 // delete-docs, publishdoc, approve-document, reject-document REMOVED - workflow checklist unused
 Route::get('/client-portal/download-document', [ClientPortalController::class, 'downloadDocument']);

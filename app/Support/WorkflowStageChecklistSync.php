@@ -29,6 +29,16 @@ class WorkflowStageChecklistSync
             return;
         }
 
+        if (
+            VisaApplicationWorkflowStages::workflowId()
+            && (int) $clientMatter->workflow_id === (int) VisaApplicationWorkflowStages::workflowId()
+            && ! VisaApplicationWorkflowStages::isSkilledVisaMatterType(
+                isset($clientMatter->sel_matter_id) ? (int) $clientMatter->sel_matter_id : null
+            )
+        ) {
+            return;
+        }
+
         if (Schema::hasTable('workflow_stage_checklists')) {
             $templates = DB::table('workflow_stage_checklists')
                 ->where('workflow_id', $clientMatter->workflow_id)

@@ -12,6 +12,14 @@ use Tests\TestCase;
 class VisaApplicationWorkflowStagesTest extends TestCase
 {
     #[Test]
+    public function skilled_visa_matter_type_ids_cover_the_seven_listed_types(): void
+    {
+        $this->assertSame([31, 32, 33, 34, 35, 71, 117], VisaApplicationWorkflowStages::MATTER_TYPE_IDS);
+        $this->assertTrue(VisaApplicationWorkflowStages::isSkilledVisaMatterType(34));
+        $this->assertFalse(VisaApplicationWorkflowStages::isSkilledVisaMatterType(99));
+    }
+
+    #[Test]
     public function skilled_visa_matter_titles_cover_the_seven_listed_types(): void
     {
         $this->assertSame([

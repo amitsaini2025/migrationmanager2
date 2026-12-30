@@ -10,11 +10,32 @@
     $wfShowStaffStageTools = $wfShowStaffStageTools ?? true;
     $wfShowActivityOrigins = $wfShowActivityOrigins ?? false;
     $wfShowEoiLayout = $wfShowEoiLayout ?? false;
+    $wfShowVisaLayout = $wfShowVisaLayout ?? false;
+    $wfShowHtmlLayout = !empty($wfShowEoiLayout) || !empty($wfShowVisaLayout);
     $eoiWorkflowAlerts = $eoiWorkflowAlerts ?? [];
+    $visaWorkflowAlerts = $visaWorkflowAlerts ?? [];
+    $workflowAlerts = !empty($wfShowVisaLayout) ? $visaWorkflowAlerts : $eoiWorkflowAlerts;
     $eoiWorkflowPanel = $eoiWorkflowPanel ?? [];
+    $visaWorkflowPanel = $visaWorkflowPanel ?? [];
     $eoiStageFields = (!empty($wfShowEoiLayout) && !empty($viewStageName))
         ? ($eoiWorkflowPanel['fields_by_stage'][$viewStageName] ?? [])
         : [];
+    $visaStageFields = (!empty($wfShowVisaLayout) && !empty($viewStageName))
+        ? ($visaWorkflowPanel['fields_by_stage'][$viewStageName] ?? [])
+        : [];
+    $visaSummary = $visaWorkflowPanel['summary'] ?? [];
+    $visaOfficers = $visaWorkflowPanel['officers'] ?? [];
+    $visaRequests = $visaWorkflowPanel['requests'] ?? [];
+    $visaRequestTypes = $visaWorkflowPanel['request_types'] ?? [];
+    $visaRequestCheckLabels = $visaWorkflowPanel['request_checks'] ?? [];
+    $visaRequestExtensions = $visaWorkflowPanel['request_extensions'] ?? [];
+    $visaRequestSources = $visaWorkflowPanel['request_sources'] ?? [];
+    $visaViewRequestSource = (!empty($wfShowVisaLayout) && !empty($viewStageName))
+        ? ($visaRequestSources[$viewStageName] ?? null)
+        : null;
+    $visaMineRequests = array_values(array_filter($visaRequests, fn ($row) => (string) ($row['stage_name'] ?? '') === (string) ($viewStageName ?? '')));
+    $visaOtherRequests = array_values(array_filter($visaRequests, fn ($row) => (string) ($row['stage_name'] ?? '') !== (string) ($viewStageName ?? '')));
+    $visaOpenRequestCount = (int) ($visaWorkflowPanel['open_request_count'] ?? 0);
     $portalMapping = $portalMapping ?? null;
     $wfAdvanceButtonId = $wfAdvanceButtonId ?? 'workflow-tab-proceed-to-next-stage';
     $wfBackButtonId = $wfBackButtonId ?? 'workflow-tab-back-to-previous-stage';
@@ -22,8 +43,6 @@
     $wfChangeWorkflowButtonId = $wfChangeWorkflowButtonId ?? 'workflow-tab-change-workflow';
     $wfDiscontinueButtonId = $wfDiscontinueButtonId ?? 'workflow-tab-discontinue';
     $currentStageOutstanding = $currentStageOutstanding ?? $outstandingRequired ?? 0;
-    $wfAdvanceDisabled = !empty($nextBtnDisabled)
-        || ($wfChecklistInteractive && (int) $currentStageOutstanding > 0);
     $wfViewIsCurrent = $viewStageId && $currentStageId && (int) $viewStageId === (int) $currentStageId;
     $wfViewIsPrevious = false;
     if ($viewStageId && $currentStageId && !$wfViewIsCurrent) {
@@ -35,6 +54,13 @@
             $wfViewIsPrevious = $wfViewSort < $wfCurrentSort;
         }
     }
+    $visaRequestBlocksAdvance = !empty($wfShowVisaLayout)
+        && $wfViewIsCurrent
+        && $visaViewRequestSource
+        && $visaOpenRequestCount > 0;
+    $wfAdvanceDisabled = !empty($nextBtnDisabled)
+        || ($wfChecklistInteractive && (int) $currentStageOutstanding > 0)
+        || (!empty($visaRequestBlocksAdvance) && $wfChecklistInteractive);
 @endphp
 
 @if($matter)
@@ -180,21 +206,58 @@
         </div>
     @endif
 
-    @if(!empty($wfShowEoiLayout))
+    @if(!empty($wfShowVisaLayout))
+        <section class="workflow-v2-visa-sum" id="workflow-v2-visa-summary" aria-label="Visa summary">
+            <div>
+                <span class="workflow-v2-visa-sum-label">Visa</span>
+                <b>{{ $visaSummary['visa'] ?? 'Not set' }}</b>
+            </div>
+            <div>
+                <span class="workflow-v2-visa-sum-label">State nomination</span>
+                <b>{{ $visaSummary['nomination'] ?? 'Not set' }}</b>
+            </div>
+            <div>
+                <span class="workflow-v2-visa-sum-label">Lodge visa by</span>
+                <b>{{ $visaSummary['lodge_by'] ?? 'Not set' }}</b>
+            </div>
+            <div>
+                <span class="workflow-v2-visa-sum-label">Visa lodged</span>
+                <b>{{ $visaSummary['visa_lodged'] ?? 'Not set' }}</b>
+            </div>
+            <div>
+                <span class="workflow-v2-visa-sum-label">Follow-up</span>
+                <b>{{ $visaSummary['follow_up'] ?? 'Not set' }}</b>
+            </div>
+            <div>
+                <span class="workflow-v2-visa-sum-label">Open requests</span>
+                <b>{{ $visaSummary['open_requests'] ?? '0' }}</b>
+            </div>
+            <label class="workflow-v2-visa-owner" for="workflow-v2-visa-owner">Person responsible
+                <select id="workflow-v2-visa-owner" class="js-visa-workflow-owner" {{ empty($wfChecklistInteractive) ? 'disabled' : '' }}>
+                    <option value="">Unassigned</option>
+                    @foreach($visaOfficers as $officer)
+                        <option value="{{ $officer['id'] }}" @selected((string) ($visaSummary['person_responsible_id'] ?? '') === (string) $officer['id'])>{{ $officer['name'] }}</option>
+                    @endforeach
+                </select>
+            </label>
+        </section>
+    @endif
+
+    @if(!empty($wfShowHtmlLayout))
         <section class="workflow-v2-alerts" id="workflow-v2-eoi-alerts" aria-label="Alerts">
             <h3 class="workflow-v2-alerts-title">Alerts</h3>
-            @if(count($eoiWorkflowAlerts) === 0)
+            @if(count($workflowAlerts) === 0)
                 <p class="workflow-v2-alerts-empty">No alerts.</p>
             @else
-                @foreach($eoiWorkflowAlerts as $eoiAlert)
+                @foreach($workflowAlerts as $workflowAlert)
                     @php
-                        $eoiAlertSeverity = (int) ($eoiAlert['severity'] ?? 1);
+                        $workflowAlertSeverity = (int) ($workflowAlert['severity'] ?? 1);
                     @endphp
                     <p class="workflow-v2-alert-row">
-                        <span class="workflow-v2-alert-pill is-{{ \App\Support\EoiRoiWorkflowStages::alertSeverityClass($eoiAlertSeverity) }}">
-                            {{ \App\Support\EoiRoiWorkflowStages::alertSeverityLabel($eoiAlertSeverity) }}
+                        <span class="workflow-v2-alert-pill is-{{ \App\Support\EoiRoiWorkflowStages::alertSeverityClass($workflowAlertSeverity) }}">
+                            {{ \App\Support\EoiRoiWorkflowStages::alertSeverityLabel($workflowAlertSeverity) }}
                         </span>
-                        <span>{{ $eoiAlert['text'] ?? '' }}</span>
+                        <span>{{ $workflowAlert['text'] ?? '' }}</span>
                     </p>
                 @endforeach
             @endif
@@ -202,21 +265,26 @@
     @endif
 
     @if($allStages->count() > 0)
-        <div class="workflow-v2-body {{ !empty($wfShowEoiLayout) ? 'is-eoi-layout' : '' }}" id="workflow-v2-body"
+        <div class="workflow-v2-body {{ !empty($wfShowHtmlLayout) ? 'is-eoi-layout' : '' }}" id="workflow-v2-body"
             data-current-stage-id="{{ $currentStageId ?? '' }}"
             data-total-stages="{{ $totalStages }}"
             data-matter-id="{{ $matter->id }}"
             data-checklist-interactive="{{ $wfChecklistInteractive ? '1' : '0' }}"
-            data-eoi-layout="{{ !empty($wfShowEoiLayout) ? '1' : '0' }}">
+            data-eoi-layout="{{ !empty($wfShowEoiLayout) ? '1' : '0' }}"
+            data-visa-layout="{{ !empty($wfShowVisaLayout) ? '1' : '0' }}">
             <aside class="workflow-v2-stages">
-                @if(empty($wfShowEoiLayout))
+                @if(empty($wfShowHtmlLayout))
                     <h3 class="workflow-v2-stages-title">Case Stages</h3>
                 @endif
                 <ul class="workflow-v2-stages-list" id="workflow-v2-stages-list">
                     @php $wfLastStageGroup = null; @endphp
                     @foreach($allStages as $stageIndex => $stage)
-                        @if(!empty($wfShowEoiLayout))
-                            @php $wfStageGroup = \App\Support\EoiRoiWorkflowStages::groupHeading($stage->name); @endphp
+                        @if(!empty($wfShowHtmlLayout))
+                            @php
+                                $wfStageGroup = !empty($wfShowVisaLayout)
+                                    ? \App\Support\VisaApplicationWorkflowStages::groupHeading($stage->name)
+                                    : \App\Support\EoiRoiWorkflowStages::groupHeading($stage->name);
+                            @endphp
                             @if($wfStageGroup && $wfStageGroup !== $wfLastStageGroup)
                                 <li class="workflow-v2-stage-group" role="presentation">{{ $wfStageGroup }}</li>
                                 @php $wfLastStageGroup = $wfStageGroup; @endphp
@@ -254,6 +322,18 @@
                             aria-current="{{ $wfIsViewing ? 'step' : 'false' }}">
                             <span class="workflow-v2-stage-num">{{ $stageIndex + 1 }}</span>
                             <span class="workflow-v2-stage-name">{{ $stage->name }}</span>
+                            @if(!empty($wfShowVisaLayout))
+                                @php
+                                    $visaStageRequestCount = count(array_filter($visaRequests, fn ($row) => (string) ($row['stage_name'] ?? '') === (string) $stage->name));
+                                    $visaStageHasOpenRequest = collect($visaRequests)->contains(fn ($row) => (string) ($row['stage_name'] ?? '') === (string) $stage->name && ($row['status'] ?? '') === 'Open');
+                                    $visaStageAcceptsRequest = isset($visaRequestSources[$stage->name]);
+                                @endphp
+                                @if($visaStageRequestCount > 0)
+                                    <span class="workflow-v2-visa-rfi-pill {{ $visaStageHasOpenRequest ? 'is-open' : '' }}">RFI {{ $visaStageRequestCount }}</span>
+                                @elseif($visaStageAcceptsRequest)
+                                    <span class="workflow-v2-visa-rfi-pill">RFI</span>
+                                @endif
+                            @endif
                             @if($wfIsCompleted)
                                 <span class="workflow-v2-stage-lock" title="Completed" aria-hidden="true">
                                     <svg class="lucide icon workflow-v2-stage-lock-icon" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -268,24 +348,24 @@
                 </ul>
             </aside>
 
-            @if(!empty($wfShowEoiLayout))
+            @if(!empty($wfShowHtmlLayout))
             <div class="workflow-v2-eoi-main">
             @endif
             <main class="workflow-v2-panel" id="workflow-v2-panel" data-view-stage-id="{{ $viewStageId ?? '' }}">
-                @if(empty($wfShowEoiLayout))
+                @if(empty($wfShowHtmlLayout))
                 <div class="workflow-v2-panel-eyebrow" id="workflow-v2-panel-eyebrow">
                     Stage {{ $viewStageIndex }} of {{ $totalStages }}
                 </div>
                 @endif
                 <div class="workflow-v2-eoi-title-row">
                     <h2 class="workflow-v2-panel-title" id="workflow-v2-panel-title">
-                        @if(!empty($wfShowEoiLayout))
+                        @if(!empty($wfShowHtmlLayout))
                             {{ $viewStageIndex }}. {{ $viewStageName ?? 'N/A' }}
                         @else
                             {{ $viewStageName ?? 'N/A' }}
                         @endif
                     </h2>
-                    @if(!empty($wfShowEoiLayout) && $stageDisplay && !empty($stageDisplay['pending_from']))
+                    @if(!empty($wfShowHtmlLayout) && $stageDisplay && !empty($stageDisplay['pending_from']))
                         <span class="workflow-v2-eoi-pending-pill">Pending from: <span id="workflow-v2-pending-from">{{ $stageDisplay['pending_from'] }}</span></span>
                     @endif
                 </div>
@@ -345,7 +425,7 @@
                 @endif
 
                 @if(!empty($wfShowStageDisplayMeta))
-                @if(empty($wfShowEoiLayout))
+                @if(empty($wfShowHtmlLayout))
                 <div id="workflow-v2-panel-badges" class="workflow-v2-badges"
                     style="{{ ($stageDisplay && !empty($stageDisplay['pending_from'])) ? '' : 'display:none;' }}">
                     @if($stageDisplay && !empty($stageDisplay['pending_from']))
@@ -356,13 +436,66 @@
                 </div>
                 @endif
 
-                <div id="workflow-v2-panel-completion-rule" class="workflow-v2-completion-rule {{ !empty($wfShowEoiLayout) ? 'is-eoi-rule' : '' }}"
+                <div id="workflow-v2-panel-completion-rule" class="workflow-v2-completion-rule {{ !empty($wfShowHtmlLayout) ? 'is-eoi-rule' : '' }}"
                     style="{{ ($stageDisplay && !empty($stageDisplay['completion_rule'])) ? '' : 'display:none;' }}">
                     @if($stageDisplay && !empty($stageDisplay['completion_rule']))
-                        @if(empty($wfShowEoiLayout))
+                        @if(empty($wfShowHtmlLayout))
                             <strong>Completion rule:</strong>
                         @endif
                         <span id="workflow-v2-completion-rule-text">{{ $stageDisplay['completion_rule'] }}</span>
+                    @endif
+                </div>
+                @endif
+
+                @if(!empty($wfShowVisaLayout))
+                <div id="workflow-v2-visa-requests-current">
+                    @if($visaViewRequestSource && $wfViewIsCurrent && $wfChecklistInteractive)
+                        <div class="workflow-v2-eoi-warn workflow-v2-visa-rfi-prompt">
+                            <span>
+                                <b>Has the {{ $visaViewRequestSource === 'State / territory' ? 'state' : 'Department' }} asked for more information?</b><br>
+                                Record it here. The file stays at this stage until the response is submitted.
+                            </span>
+                            <button type="button" id="workflow-v2-visa-add-request">Request for further information received</button>
+                        </div>
+                    @endif
+                    @foreach($visaMineRequests as $visaRequest)
+                        @include('crm.clients.tabs.partials.workflow-v2-visa-request-card', [
+                            'visaRequest' => $visaRequest,
+                            'visaRequestCanEdit' => $wfChecklistInteractive && $wfViewIsCurrent,
+                            'visaRequestTypes' => $visaRequestTypes,
+                            'visaRequestCheckLabels' => $visaRequestCheckLabels,
+                            'visaRequestExtensions' => $visaRequestExtensions,
+                        ])
+                    @endforeach
+                </div>
+                <div id="workflow-v2-visa-fields" class="workflow-v2-eoi-fields">
+                    @if(count($visaStageFields) > 0)
+                        <div class="workflow-v2-eoi-field-grid">
+                            @foreach($visaStageFields as $visaField)
+                                <label class="workflow-v2-eoi-field">
+                                    <span>{{ $visaField['label'] ?? '' }}</span>
+                                    @if(($visaField['type'] ?? '') === 'select')
+                                        <select class="js-visa-workflow-field"
+                                            data-field-key="{{ $visaField['key'] ?? '' }}"
+                                            {{ (!$wfChecklistInteractive || !$wfViewIsCurrent) ? 'disabled' : '' }}>
+                                            <option value="">Select…</option>
+                                            @foreach(($visaField['options'] ?? []) as $optionValue => $optionLabel)
+                                                @php
+                                                    $optValue = is_int($optionValue) ? $optionLabel : $optionValue;
+                                                @endphp
+                                                <option value="{{ $optValue }}" @selected((string) ($visaField['value'] ?? '') === (string) $optValue)>{{ $optionLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    @else
+                                        <input class="js-visa-workflow-field"
+                                            type="{{ $visaField['type'] ?? 'text' }}"
+                                            value="{{ $visaField['value'] ?? '' }}"
+                                            data-field-key="{{ $visaField['key'] ?? '' }}"
+                                            {{ (!$wfChecklistInteractive || !$wfViewIsCurrent) ? 'disabled' : '' }}>
+                                    @endif
+                                </label>
+                            @endforeach
+                        </div>
                     @endif
                 </div>
                 @endif
@@ -414,7 +547,7 @@
                 @endif
 
                 @if(!empty($wfShowStaffStageTools) || !empty($wfShowActivityOrigins))
-                @if(empty($wfShowEoiLayout))
+                @if(empty($wfShowHtmlLayout))
                 <h3 class="workflow-v2-section-label">Checklist</h3>
                 @endif
                 <div id="workflow-v2-checklist-container"
@@ -450,7 +583,7 @@
                                     @if($itemOriginLabel !== '')
                                         <span class="workflow-v2-origin-badge is-{{ $itemOrigin }}">{{ $itemOriginLabel }}</span>
                                     @endif
-                                    @if($itemRequired && empty($wfShowEoiLayout))
+                                    @if($itemRequired && empty($wfShowHtmlLayout))
                                         <span class="workflow-v2-required-badge">Required</span>
                                     @endif
                                 </div>
@@ -468,7 +601,7 @@
                 @if(!empty($wfShowStaffStageTools))
                 <div id="workflow-v2-file-note-section" class="workflow-v2-file-note"
                     style="{{ ($stageDisplay && !empty($stageDisplay['file_note_section'])) ? '' : 'display:none;' }}">
-                    <h3 class="workflow-v2-section-label">{{ !empty($wfShowEoiLayout) ? 'File note' : 'File Note (Record Keeping)' }}</h3>
+                    <h3 class="workflow-v2-section-label">{{ !empty($wfShowHtmlLayout) ? 'File note' : 'File Note (Record Keeping)' }}</h3>
                     <div id="workflow-v2-file-note-history"
                         class="workflow-v2-file-note-history {{ empty($fileNoteBody) ? 'is-empty' : '' }}"
                         @if(empty($fileNoteBody)) style="display:none;" @endif>{{ $fileNoteBody ?? '' }}</div>
@@ -477,7 +610,7 @@
                         placeholder="e.g. {{ now()->format('d/m/y') }} — client emailed re signed agreement..."
                         aria-label="Workflow file note"
                         {{ ($wfChecklistInteractive && ($wfViewIsPrevious || !$wfViewIsCurrent)) ? 'disabled' : '' }}></textarea>
-                    @if(empty($wfShowEoiLayout))
+                    @if(empty($wfShowHtmlLayout))
                     <p class="workflow-v2-file-note-hint">Auto-stamped with user + timestamp when you advance to the next stage.</p>
                     @endif
                 </div>
@@ -490,8 +623,8 @@
                         class="workflow-v2-outstanding {{ $outstandingRequired > 0 ? '' : 'is-clear' }}">
                         <span class="workflow-v2-outstanding-dot"></span>
                         <span id="workflow-v2-outstanding-text">
-                            @if(!empty($wfShowEoiLayout))
-                                {{ $outstandingRequired > 0 ? 'Complete all checks and fields' : 'Ready to continue' }}
+                            @if(!empty($wfShowHtmlLayout))
+                                {{ !empty($visaRequestBlocksAdvance) ? 'Complete the open request first' : ($outstandingRequired > 0 ? 'Complete all checks and fields' : 'Ready to continue') }}
                             @elseif($outstandingRequired > 0)
                                 {{ $outstandingRequired }} Required item{{ $outstandingRequired === 1 ? '' : 's' }} outstanding
                             @else
@@ -510,7 +643,7 @@
                             title="Proceed to Next Stage"
                             style="{{ ($viewStageId && $currentStageId && (int) $viewStageId === (int) $currentStageId) ? '' : 'display:none;' }}"
                             {{ $wfAdvanceDisabled ? 'disabled' : '' }}>
-                            @if(!empty($wfShowEoiLayout))
+                            @if(!empty($wfShowHtmlLayout))
                                 {{ !empty($isLastStage) ? 'Close file' : 'Complete stage' }}
                             @else
                                 Advance to next stage &rarr;
@@ -527,9 +660,96 @@
                         </button>
                         <span class="workflow-v2-eoi-reopen-hint">Later stages must be completed again.</span>
                     @endif
+                    @if(!empty($wfShowVisaLayout) && $wfViewIsPrevious)
+                        <button type="button"
+                            class="workflow-v2-eoi-reopen-btn"
+                            id="workflow-v2-visa-reopen-stage"
+                            data-matter-id="{{ $matter->id }}"
+                            data-stage-id="{{ $viewStageId }}">
+                            Reopen this stage
+                        </button>
+                        <span class="workflow-v2-eoi-reopen-hint">Later stages must be completed again.</span>
+                    @endif
                 </div>
                 @endif
             </main>
+            @if(!empty($wfShowVisaLayout))
+                <div id="workflow-v2-visa-requests-other">
+                    @if(count($visaOtherRequests) > 0)
+                        <section class="workflow-v2-eoi-card" id="workflow-v2-visa-other-requests">
+                            <h2 class="workflow-v2-eoi-card-title">Requests at other stages</h2>
+                            @foreach($visaOtherRequests as $visaRequest)
+                                @if(($visaRequest['status'] ?? '') === 'Open')
+                                    <div class="workflow-v2-visa-rfi-other">
+                                        <span>
+                                            <b>{{ $visaRequest['type'] ?? '' }}</b> {{ $visaRequest['ref'] ?? '' }}<br>
+                                            <span class="workflow-v2-eoi-empty">{{ $visaRequest['stage_name'] ?? '' }}</span>
+                                        </span>
+                                        @if(!empty($visaRequest['due_label']))
+                                            <span class="workflow-v2-alert-pill is-{{ ($visaRequest['due_class'] ?? '') === 'r' ? 'urgent' : (($visaRequest['due_class'] ?? '') === 'a' ? 'soon' : 'check') }}">{{ $visaRequest['due_label'] }}</span>
+                                        @endif
+                                    </div>
+                                @else
+                                    @include('crm.clients.tabs.partials.workflow-v2-visa-request-card', [
+                                        'visaRequest' => $visaRequest,
+                                        'visaRequestCanEdit' => false,
+                                        'visaRequestTypes' => $visaRequestTypes,
+                                        'visaRequestCheckLabels' => $visaRequestCheckLabels,
+                                        'visaRequestExtensions' => $visaRequestExtensions,
+                                    ])
+                                @endif
+                            @endforeach
+                        </section>
+                    @endif
+                </div>
+                <section class="workflow-v2-eoi-card" id="workflow-v2-visa-tasks">
+                    <h2 class="workflow-v2-eoi-card-title">Tasks</h2>
+                    <div id="workflow-v2-visa-task-list">
+                        @forelse(($visaWorkflowPanel['tasks'] ?? []) as $visaTask)
+                            <div class="workflow-v2-eoi-task {{ !empty($visaTask['is_done']) ? 'is-done' : '' }}" data-task-id="{{ $visaTask['id'] }}">
+                                <input type="checkbox" class="js-visa-workflow-task-toggle" data-task-id="{{ $visaTask['id'] }}" {{ !empty($visaTask['is_done']) ? 'checked' : '' }} aria-label="Done: {{ $visaTask['title'] }}">
+                                <span class="workflow-v2-eoi-task-body">
+                                    <b>{{ $visaTask['title'] }}</b>
+                                    <span>{{ implode(', ', array_filter([$visaTask['task_type'] ?? '', $visaTask['officer'] ?? '', !empty($visaTask['due_date']) ? 'due '.$visaTask['due_date'] : ''])) }}</span>
+                                </span>
+                                <button type="button" class="js-visa-workflow-task-remove" data-task-id="{{ $visaTask['id'] }}">Remove</button>
+                            </div>
+                        @empty
+                            <p class="workflow-v2-eoi-empty">No tasks yet.</p>
+                        @endforelse
+                    </div>
+                    <form id="workflow-v2-visa-task-form" class="workflow-v2-eoi-task-form">
+                        <label>Task<input type="text" name="title" required></label>
+                        <label>Type
+                            <select name="task_type">
+                                @foreach(($visaWorkflowPanel['task_types'] ?? ['Task']) as $taskType)
+                                    <option value="{{ $taskType }}">{{ $taskType }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label>Due date<input type="date" name="due_date"></label>
+                        <label>Officer
+                            <select name="officer_staff_id">
+                                <option value="">Unassigned</option>
+                                @foreach(($visaWorkflowPanel['officers'] ?? []) as $officer)
+                                    <option value="{{ $officer['id'] }}">{{ $officer['name'] }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <button type="submit">Add</button>
+                    </form>
+                </section>
+                <section class="workflow-v2-eoi-card" id="workflow-v2-visa-history">
+                    <h2 class="workflow-v2-eoi-card-title">Activity history</h2>
+                    <ol class="workflow-v2-eoi-history-list" id="workflow-v2-visa-history-list">
+                        @forelse(($visaWorkflowPanel['history'] ?? []) as $historyRow)
+                            <li>{{ $historyRow['at'] ?? '' }}: {{ $historyRow['body'] ?? '' }}</li>
+                        @empty
+                            <li class="workflow-v2-eoi-empty">No activity yet.</li>
+                        @endforelse
+                    </ol>
+                </section>
+            @endif
             @if(!empty($wfShowEoiLayout))
                 <section class="workflow-v2-eoi-card" id="workflow-v2-eoi-tasks">
                     <h2 class="workflow-v2-eoi-card-title">Tasks and requests</h2>
@@ -578,6 +798,8 @@
                         @endforelse
                     </ol>
                 </section>
+            @endif
+            @if(!empty($wfShowHtmlLayout))
             </div>
             @endif
         </div>
@@ -589,6 +811,7 @@
                     'currentStageId' => $currentStageId,
                     'totalStages' => $totalStages,
                     'eoiPanel' => !empty($wfShowEoiLayout) ? $eoiWorkflowPanel : null,
+                    'visaPanel' => !empty($wfShowVisaLayout) ? $visaWorkflowPanel : null,
                 ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}
             </script>
         @endif

@@ -25,7 +25,16 @@
             eoiWorkflowTask: urls.eoiWorkflowTask,
             eoiWorkflowTaskToggle: urls.eoiWorkflowTaskToggle,
             eoiWorkflowTaskRemove: urls.eoiWorkflowTaskRemove,
-            eoiWorkflowReopenStage: urls.eoiWorkflowReopenStage
+            eoiWorkflowReopenStage: urls.eoiWorkflowReopenStage,
+            visaWorkflowFields: urls.visaWorkflowFields,
+            visaWorkflowTask: urls.visaWorkflowTask,
+            visaWorkflowTaskToggle: urls.visaWorkflowTaskToggle,
+            visaWorkflowTaskRemove: urls.visaWorkflowTaskRemove,
+            visaWorkflowRequest: urls.visaWorkflowRequest,
+            visaWorkflowRequestUpdate: urls.visaWorkflowRequestUpdate,
+            visaWorkflowRequestComplete: urls.visaWorkflowRequestComplete,
+            visaWorkflowRequestDismiss: urls.visaWorkflowRequestDismiss,
+            visaWorkflowReopenStage: urls.visaWorkflowReopenStage
         };
     }
 
@@ -837,6 +846,18 @@
         return !!(body && body.getAttribute('data-eoi-layout') === '1');
     }
 
+    function isVisaWorkflowLayout(root) {
+        var scope = root || getWorkflowInteractiveRoot() || document;
+        var body = scope.querySelector
+            ? scope.querySelector('#workflow-v2-body')
+            : document.getElementById('workflow-v2-body');
+        return !!(body && body.getAttribute('data-visa-layout') === '1');
+    }
+
+    function isHtmlWorkflowLayout(root) {
+        return isEoiWorkflowLayout(root) || isVisaWorkflowLayout(root);
+    }
+
     function renderWorkflowV2Checklist(rows, options) {
         options = options || {};
         var interactive = !!options.interactive;
@@ -1131,6 +1152,457 @@
         return payload;
     }
 
+    function visaPanelData(data) {
+        return (data && data.visaPanel) ? data.visaPanel : null;
+    }
+
+    function visaFieldsForStage(data, stage) {
+        var panel = visaPanelData(data);
+        if (!panel || !stage || !panel.fields_by_stage) {
+            return [];
+        }
+        return panel.fields_by_stage[stage.name] || [];
+    }
+
+    function countVisaMissingFields(scope, stage, data) {
+        var fields = visaFieldsForStage(data, stage);
+        var missing = 0;
+        fields.forEach(function(field) {
+            if (String(field.value || '').trim() === '') {
+                missing += 1;
+            }
+        });
+        var panel = visaPanelData(data);
+        var sources = (panel && panel.request_sources) ? panel.request_sources : {};
+        if (stage && sources[stage.name] && panel && (parseInt(panel.open_request_count, 10) || 0) > 0) {
+            missing += 1;
+        }
+        return missing;
+    }
+
+    function renderVisaWorkflowFields(scope, stage, data, isCurrentStage) {
+        var wrap = scope.querySelector('#workflow-v2-visa-fields');
+        if (!wrap) {
+            return;
+        }
+        var fields = visaFieldsForStage(data, stage);
+        var html = '';
+        if (fields.length) {
+            html += '<div class="workflow-v2-eoi-field-grid">';
+            fields.forEach(function(field) {
+                var disabled = isCurrentStage ? '' : ' disabled';
+                html += '<label class="workflow-v2-eoi-field"><span>' + escapeHtml(field.label || '') + '</span>';
+                if (field.type === 'select') {
+                    html += '<select class="js-visa-workflow-field" data-field-key="' + escapeHtml(field.key || '') + '"' + disabled + '>';
+                    html += '<option value="">Select…</option>';
+                    (field.options || []).forEach(function(option) {
+                        html += '<option value="' + escapeHtml(option) + '"' + (String(field.value || '') === String(option) ? ' selected' : '') + '>' + escapeHtml(option) + '</option>';
+                    });
+                    html += '</select>';
+                } else {
+                    html += '<input class="js-visa-workflow-field" type="' + escapeHtml(field.type || 'text') + '" value="' + escapeHtml(field.value || '') + '" data-field-key="' + escapeHtml(field.key || '') + '"' + disabled + '>';
+                }
+                html += '</label>';
+            });
+            html += '</div>';
+        }
+        wrap.innerHTML = html;
+    }
+
+    function visaDuePillClass(dueClass) {
+        if (dueClass === 'r') {
+            return 'urgent';
+        }
+        if (dueClass === 'a') {
+            return 'soon';
+        }
+        return 'check';
+    }
+
+    function visaRequestCardHtml(requestRow, canEdit, panel) {
+        var types = (panel && panel.request_types) ? panel.request_types : [];
+        var extensions = (panel && panel.request_extensions) ? panel.request_extensions : ['None', 'Requested', 'Approved', 'Declined'];
+        var checks = (panel && panel.request_checks) ? panel.request_checks : {};
+        var disabled = canEdit ? '' : ' disabled';
+        if ((requestRow.status || '') !== 'Open') {
+            return '<div class="workflow-v2-visa-rfi-closed"><span><b>' + escapeHtml(requestRow.type || '') + '</b> ' + escapeHtml(requestRow.ref || '') + '<br><span class="workflow-v2-eoi-empty">' + escapeHtml(requestRow.from || '') + (requestRow.received_display ? ', received ' + escapeHtml(requestRow.received_display) : '') + (requestRow.responded_display ? ', answered ' + escapeHtml(requestRow.responded_display) : '') + '</span></span><span class="workflow-v2-alert-pill">' + escapeHtml(requestRow.status || '') + '</span></div>';
+        }
+        var html = '<div class="workflow-v2-visa-rfi" data-request-id="' + escapeHtml(requestRow.id) + '"><div class="workflow-v2-visa-rfi-head"><h3>Request: ' + escapeHtml(requestRow.from || '') + '</h3>';
+        if (requestRow.due_label) {
+            html += '<span class="workflow-v2-alert-pill is-' + visaDuePillClass(requestRow.due_class) + '">' + escapeHtml(requestRow.due_label) + '</span>';
+        }
+        html += '</div><div class="workflow-v2-eoi-field-grid">';
+        html += '<label class="workflow-v2-eoi-field"><span>Request type</span><select class="js-visa-workflow-request-field" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="type"' + disabled + '>';
+        types.forEach(function(typeName) {
+            html += '<option value="' + escapeHtml(typeName) + '"' + (String(requestRow.type || '') === String(typeName) ? ' selected' : '') + '>' + escapeHtml(typeName) + '</option>';
+        });
+        html += '</select></label>';
+        html += '<label class="workflow-v2-eoi-field"><span>Request reference</span><input class="js-visa-workflow-request-field" type="text" value="' + escapeHtml(requestRow.ref || '') + '" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="ref"' + disabled + '></label>';
+        html += '<label class="workflow-v2-eoi-field"><span>Date received *</span><input class="js-visa-workflow-request-field" type="date" value="' + escapeHtml(requestRow.received || '') + '" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="received"' + disabled + '></label>';
+        html += '<label class="workflow-v2-eoi-field"><span>Due date from letter *</span><input class="js-visa-workflow-request-field" type="date" value="' + escapeHtml(requestRow.due || '') + '" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="due"' + disabled + '></label>';
+        html += '<label class="workflow-v2-eoi-field"><span>Extension</span><select class="js-visa-workflow-request-field" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="extension"' + disabled + '>';
+        extensions.forEach(function(extensionName) {
+            html += '<option value="' + escapeHtml(extensionName) + '"' + (String(requestRow.extension || 'None') === String(extensionName) ? ' selected' : '') + '>' + escapeHtml(extensionName) + '</option>';
+        });
+        html += '</select></label>';
+        if ((requestRow.extension || '') === 'Approved') {
+            html += '<label class="workflow-v2-eoi-field"><span>New due date *</span><input class="js-visa-workflow-request-field" type="date" value="' + escapeHtml(requestRow.new_due || '') + '" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="new_due"' + disabled + '></label>';
+        }
+        html += '<label class="workflow-v2-eoi-field"><span>Response date *</span><input class="js-visa-workflow-request-field" type="date" value="' + escapeHtml(requestRow.responded || '') + '" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-key="responded"' + disabled + '></label></div>';
+        if ((requestRow.extension || '') === 'Requested') {
+            html += '<p class="workflow-v2-eoi-warn">The original due date still applies until the extension is approved.</p>';
+        }
+        Object.keys(checks).forEach(function(checkKey) {
+            html += '<label class="workflow-v2-visa-rfi-check"><input type="checkbox" class="js-visa-workflow-request-check" data-request-id="' + escapeHtml(requestRow.id) + '" data-request-check="' + escapeHtml(checkKey) + '"' + (requestRow.checks && requestRow.checks[checkKey] ? ' checked' : '') + disabled + '><span>' + escapeHtml(checks[checkKey]) + '</span></label>';
+        });
+        if (canEdit) {
+            html += '<div class="workflow-v2-visa-rfi-actions"><button type="button" class="js-visa-workflow-request-dismiss" data-request-id="' + escapeHtml(requestRow.id) + '">No longer needed</button><button type="button" class="js-visa-workflow-request-complete" data-request-id="' + escapeHtml(requestRow.id) + '"' + (requestRow.can_complete ? '' : ' disabled') + '>Complete request &amp; return to stage</button></div>';
+        }
+        html += '</div>';
+        return html;
+    }
+
+    function renderVisaWorkflowRequests(scope, stage, data, isCurrentStage) {
+        var panel = visaPanelData(data);
+        var currentWrap = scope.querySelector('#workflow-v2-visa-requests-current');
+        var otherWrap = scope.querySelector('#workflow-v2-visa-requests-other');
+        if (!currentWrap || !panel) {
+            return;
+        }
+        var requests = panel.requests || [];
+        var sources = panel.request_sources || {};
+        var source = stage ? sources[stage.name] : null;
+        var interactive = isWorkflowChecklistInteractive(scope);
+        var canEdit = !!(interactive && isCurrentStage);
+        var html = '';
+        if (source && canEdit) {
+            html += '<div class="workflow-v2-eoi-warn workflow-v2-visa-rfi-prompt"><span><b>Has the ' + (source === 'State / territory' ? 'state' : 'Department') + ' asked for more information?</b><br>Record it here. The file stays at this stage until the response is submitted.</span><button type="button" id="workflow-v2-visa-add-request">Request for further information received</button></div>';
+        }
+        requests.forEach(function(requestRow) {
+            if (String(requestRow.stage_name || '') === String(stage && stage.name ? stage.name : '')) {
+                html += visaRequestCardHtml(requestRow, canEdit, panel);
+            }
+        });
+        currentWrap.innerHTML = html;
+        if (otherWrap) {
+            var others = requests.filter(function(requestRow) {
+                return String(requestRow.stage_name || '') !== String(stage && stage.name ? stage.name : '');
+            });
+            if (!others.length) {
+                otherWrap.innerHTML = '';
+            } else {
+                var otherHtml = '<section class="workflow-v2-eoi-card" id="workflow-v2-visa-other-requests"><h2 class="workflow-v2-eoi-card-title">Requests at other stages</h2>';
+                others.forEach(function(requestRow) {
+                    if ((requestRow.status || '') === 'Open') {
+                        otherHtml += '<div class="workflow-v2-visa-rfi-other"><span><b>' + escapeHtml(requestRow.type || '') + '</b> ' + escapeHtml(requestRow.ref || '') + '<br><span class="workflow-v2-eoi-empty">' + escapeHtml(requestRow.stage_name || '') + '</span></span>';
+                        if (requestRow.due_label) {
+                            otherHtml += '<span class="workflow-v2-alert-pill is-' + visaDuePillClass(requestRow.due_class) + '">' + escapeHtml(requestRow.due_label) + '</span>';
+                        }
+                        otherHtml += '</div>';
+                    } else {
+                        otherHtml += visaRequestCardHtml(requestRow, false, panel);
+                    }
+                });
+                otherHtml += '</section>';
+                otherWrap.innerHTML = otherHtml;
+            }
+        }
+        var outstandingText = scope.querySelector('#workflow-v2-outstanding-text');
+        if (outstandingText && isCurrentStage && source && (parseInt(panel.open_request_count, 10) || 0) > 0) {
+            outstandingText.textContent = 'Complete the open request first';
+        }
+    }
+
+    function collectVisaWorkflowRequest(scope, requestId) {
+        var payload = { request_id: requestId, checks: {} };
+        scope.querySelectorAll('.js-visa-workflow-request-field[data-request-id="' + requestId + '"]').forEach(function(input) {
+            var key = input.getAttribute('data-request-key') || '';
+            if (key) {
+                payload[key] = input.value;
+            }
+        });
+        scope.querySelectorAll('.js-visa-workflow-request-check[data-request-id="' + requestId + '"]').forEach(function(input) {
+            var key = input.getAttribute('data-request-check') || '';
+            if (key) {
+                payload.checks[key] = input.checked ? 1 : 0;
+            }
+        });
+        return payload;
+    }
+
+    function updateVisaReopenControls(scope, stage, data, isCurrentStage) {
+        var footer = scope.querySelector('.workflow-v2-footer');
+        if (!footer) {
+            return;
+        }
+        var existingBtn = footer.querySelector('#workflow-v2-visa-reopen-stage');
+        var existingHint = footer.querySelector('.workflow-v2-visa-reopen-hint');
+        if (existingBtn) {
+            existingBtn.remove();
+        }
+        if (existingHint) {
+            existingHint.remove();
+        }
+        if (isCurrentStage || !stage || !stage.isCompleted) {
+            return;
+        }
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'workflow-v2-eoi-reopen-btn';
+        btn.id = 'workflow-v2-visa-reopen-stage';
+        btn.setAttribute('data-matter-id', getWorkflowMatterId(scope));
+        btn.setAttribute('data-stage-id', String(stage.id));
+        btn.textContent = 'Reopen this stage';
+        var hint = document.createElement('span');
+        hint.className = 'workflow-v2-eoi-reopen-hint workflow-v2-visa-reopen-hint';
+        hint.textContent = 'Later stages must be completed again.';
+        footer.appendChild(btn);
+        footer.appendChild(hint);
+    }
+
+    function collectVisaWorkflowFields(scope) {
+        var payload = {};
+        scope.querySelectorAll('.js-visa-workflow-field').forEach(function(input) {
+            var key = input.getAttribute('data-field-key') || '';
+            if (key) {
+                payload[key] = input.value;
+            }
+        });
+        var owner = scope.querySelector('.js-visa-workflow-owner');
+        if (owner) {
+            payload.person_responsible = owner.value;
+        }
+        return payload;
+    }
+
+    var visaWorkflowPanelBound = false;
+
+    function bindVisaWorkflowPanel() {
+        if (visaWorkflowPanelBound) {
+            return;
+        }
+        visaWorkflowPanelBound = true;
+
+        document.addEventListener('change', function(e) {
+            var field = e.target.closest('.js-visa-workflow-field, .js-visa-workflow-owner');
+            if (!field) {
+                return;
+            }
+            var scope = field.closest('#workflow-tab');
+            if (!scope || !isVisaWorkflowLayout(scope)) {
+                return;
+            }
+            var urls = workflowUrls();
+            if (!urls.visaWorkflowFields) {
+                return;
+            }
+            var payload = collectVisaWorkflowFields(scope);
+            payload.matter_id = getWorkflowMatterId(scope);
+            postEoiWorkflow(urls.visaWorkflowFields, payload).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not save workflow details.');
+                    return;
+                }
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not save workflow details.');
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            var reopenBtn = e.target.closest('#workflow-v2-visa-reopen-stage');
+            if (!reopenBtn) {
+                return;
+            }
+            var reopenScope = reopenBtn.closest('#workflow-tab');
+            var reopenUrls = workflowUrls();
+            if (!reopenScope || !reopenUrls.visaWorkflowReopenStage) {
+                return;
+            }
+            postEoiWorkflow(reopenUrls.visaWorkflowReopenStage, {
+                matter_id: reopenBtn.getAttribute('data-matter-id') || getWorkflowMatterId(reopenScope),
+                workflow_stage_id: reopenBtn.getAttribute('data-stage-id')
+            }).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not reopen this stage.');
+                    return;
+                }
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not reopen this stage.');
+            });
+        });
+
+        document.addEventListener('submit', function(e) {
+            var form = e.target.closest('#workflow-v2-visa-task-form');
+            if (!form) {
+                return;
+            }
+            e.preventDefault();
+            var scope = form.closest('#workflow-tab');
+            var urls = workflowUrls();
+            if (!scope || !urls.visaWorkflowTask) {
+                return;
+            }
+            postEoiWorkflow(urls.visaWorkflowTask, {
+                matter_id: getWorkflowMatterId(scope),
+                title: form.querySelector('[name="title"]').value,
+                task_type: form.querySelector('[name="task_type"]').value,
+                due_date: form.querySelector('[name="due_date"]').value,
+                officer_staff_id: form.querySelector('[name="officer_staff_id"]').value || null
+            }).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not add the task.');
+                    return;
+                }
+                form.reset();
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not add the task.');
+            });
+        });
+
+        document.addEventListener('change', function(e) {
+            var toggle = e.target.closest('.js-visa-workflow-task-toggle');
+            if (toggle) {
+                var toggleScope = toggle.closest('#workflow-tab');
+                var toggleUrls = workflowUrls();
+                if (!toggleScope || !toggleUrls.visaWorkflowTaskToggle) {
+                    return;
+                }
+                postEoiWorkflow(toggleUrls.visaWorkflowTaskToggle, {
+                    matter_id: getWorkflowMatterId(toggleScope),
+                    task_id: toggle.getAttribute('data-task-id')
+                }).then(function(result) {
+                    if (!result.ok || !result.data.status) {
+                        toggle.checked = !toggle.checked;
+                        alert((result.data && result.data.message) || 'Could not update the task.');
+                        return;
+                    }
+                    refreshWorkflowTab();
+                }).catch(function() {
+                    toggle.checked = !toggle.checked;
+                    alert('Could not update the task.');
+                });
+                return;
+            }
+
+            var requestField = e.target.closest('.js-visa-workflow-request-field, .js-visa-workflow-request-check');
+            if (!requestField) {
+                return;
+            }
+            var requestScope = requestField.closest('#workflow-tab');
+            var requestUrls = workflowUrls();
+            if (!requestScope || !requestUrls.visaWorkflowRequestUpdate || !isVisaWorkflowLayout(requestScope)) {
+                return;
+            }
+            var requestId = requestField.getAttribute('data-request-id');
+            var payload = collectVisaWorkflowRequest(requestScope, requestId);
+            payload.matter_id = getWorkflowMatterId(requestScope);
+            postEoiWorkflow(requestUrls.visaWorkflowRequestUpdate, payload).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not save the request.');
+                    return;
+                }
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not save the request.');
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            var removeBtn = e.target.closest('.js-visa-workflow-task-remove');
+            if (removeBtn) {
+                var removeScope = removeBtn.closest('#workflow-tab');
+                var removeUrls = workflowUrls();
+                if (!removeScope || !removeUrls.visaWorkflowTaskRemove) {
+                    return;
+                }
+                postEoiWorkflow(removeUrls.visaWorkflowTaskRemove, {
+                    matter_id: getWorkflowMatterId(removeScope),
+                    task_id: removeBtn.getAttribute('data-task-id')
+                }).then(function(result) {
+                    if (!result.ok || !result.data.status) {
+                        alert((result.data && result.data.message) || 'Could not remove the task.');
+                        return;
+                    }
+                    refreshWorkflowTab();
+                }).catch(function() {
+                    alert('Could not remove the task.');
+                });
+                return;
+            }
+
+            var addRequestBtn = e.target.closest('#workflow-v2-visa-add-request');
+            if (addRequestBtn) {
+                var addScope = addRequestBtn.closest('#workflow-tab');
+                var addUrls = workflowUrls();
+                if (!addScope || !addUrls.visaWorkflowRequest) {
+                    return;
+                }
+                postEoiWorkflow(addUrls.visaWorkflowRequest, {
+                    matter_id: getWorkflowMatterId(addScope)
+                }).then(function(result) {
+                    if (!result.ok || !result.data.status) {
+                        alert((result.data && result.data.message) || 'Could not add the request.');
+                        return;
+                    }
+                    if (result.data.message) {
+                        alert(result.data.message);
+                    }
+                    refreshWorkflowTab();
+                }).catch(function() {
+                    alert('Could not add the request.');
+                });
+                return;
+            }
+
+            var completeBtn = e.target.closest('.js-visa-workflow-request-complete');
+            if (completeBtn) {
+                var completeScope = completeBtn.closest('#workflow-tab');
+                var completeUrls = workflowUrls();
+                if (!completeScope || !completeUrls.visaWorkflowRequestComplete) {
+                    return;
+                }
+                postEoiWorkflow(completeUrls.visaWorkflowRequestComplete, {
+                    matter_id: getWorkflowMatterId(completeScope),
+                    request_id: completeBtn.getAttribute('data-request-id')
+                }).then(function(result) {
+                    if (!result.ok || !result.data.status) {
+                        alert((result.data && result.data.message) || 'Could not complete the request.');
+                        return;
+                    }
+                    refreshWorkflowTab();
+                }).catch(function() {
+                    alert('Could not complete the request.');
+                });
+                return;
+            }
+
+            var dismissBtn = e.target.closest('.js-visa-workflow-request-dismiss');
+            if (!dismissBtn) {
+                return;
+            }
+            var dismissScope = dismissBtn.closest('#workflow-tab');
+            var dismissUrls = workflowUrls();
+            if (!dismissScope || !dismissUrls.visaWorkflowRequestDismiss) {
+                return;
+            }
+            postEoiWorkflow(dismissUrls.visaWorkflowRequestDismiss, {
+                matter_id: getWorkflowMatterId(dismissScope),
+                request_id: dismissBtn.getAttribute('data-request-id')
+            }).then(function(result) {
+                if (!result.ok || !result.data.status) {
+                    alert((result.data && result.data.message) || 'Could not update the request.');
+                    return;
+                }
+                refreshWorkflowTab();
+            }).catch(function() {
+                alert('Could not update the request.');
+            });
+        });
+    }
+
     function persistEoiPanelData(scope, updater) {
         var data = parseWorkflowV2StagesData(scope);
         if (!data) {
@@ -1363,11 +1835,13 @@
             panel.setAttribute('data-view-stage-id', String(stage.id));
         }
         var eoiLayout = isEoiWorkflowLayout(scope);
+        var visaLayout = isVisaWorkflowLayout(scope);
+        var htmlLayout = eoiLayout || visaLayout;
         if (eyebrow) {
             eyebrow.textContent = 'Stage ' + stage.index + ' of ' + (data.totalStages || data.stages.length);
         }
         if (title) {
-            title.textContent = eoiLayout
+            title.textContent = htmlLayout
                 ? ((stage.index || '') + '. ' + (stage.name || 'N/A'))
                 : (stage.name || 'N/A');
         }
@@ -1409,12 +1883,17 @@
             checklistContainer.innerHTML = renderWorkflowV2Checklist(stage.checklistRows || [], {
                 interactive: interactive && isCurrentStage,
                 readOnly: !interactive || !isCurrentStage,
-                eoiLayout: eoiLayout
+                eoiLayout: htmlLayout
             });
         }
         if (eoiLayout) {
             renderEoiWorkflowFields(scope, stage, data, isCurrentStage);
             updateEoiReopenControls(scope, stage, data, isCurrentStage);
+        }
+        if (visaLayout) {
+            renderVisaWorkflowFields(scope, stage, data, isCurrentStage);
+            renderVisaWorkflowRequests(scope, stage, data, isCurrentStage);
+            updateVisaReopenControls(scope, stage, data, isCurrentStage);
         }
         if (fileNote) {
             fileNote.style.display = display.file_note_section ? '' : 'none';
@@ -1434,7 +1913,8 @@
             }
         }
         var eoiMissing = eoiLayout ? countEoiMissingFields(scope, stage, data) : 0;
-        updateWorkflowV2Outstanding((parseInt(stage.outstandingRequired, 10) || 0) + eoiMissing, scope);
+        var visaMissing = visaLayout ? countVisaMissingFields(scope, stage, data) : 0;
+        updateWorkflowV2Outstanding((parseInt(stage.outstandingRequired, 10) || 0) + eoiMissing + visaMissing, scope);
 
         var currentStageData = data.stages.find(function(s) {
             return String(s.id) === String(data.currentStageId);
@@ -1445,6 +1925,9 @@
         if (eoiLayout && currentStageData) {
             currentOutstanding += countEoiMissingFields(scope, currentStageData, data);
         }
+        if (visaLayout && currentStageData) {
+            currentOutstanding += countVisaMissingFields(scope, currentStageData, data);
+        }
         var hasNextStage = !!(currentStageData && data.stages.some(function(s) {
             return s.index > currentStageData.index;
         }));
@@ -1454,7 +1937,7 @@
             currentOutstanding,
             !hasNextStage
         );
-        if (eoiLayout && advanceBtn && advanceBtn.classList.contains('workflow-v2-advance-btn')) {
+        if (htmlLayout && advanceBtn && advanceBtn.classList.contains('workflow-v2-advance-btn')) {
             advanceBtn.textContent = hasNextStage ? 'Complete stage' : 'Close file';
         }
 
@@ -1785,6 +2268,9 @@
         if (isEoiWorkflowLayout(scope) && currentStage) {
             outstanding += countEoiMissingFields(scope, currentStage, stageData);
         }
+        if (isVisaWorkflowLayout(scope) && currentStage) {
+            outstanding += countVisaMissingFields(scope, currentStage, stageData);
+        }
         return outstanding > 0;
     }
 
@@ -1792,7 +2278,7 @@
         var scope = optionalScope || getWorkflowInteractiveRoot(nextBtn);
         savePendingWorkflowFileNote(scope)
             .then(function() {
-                if (nextStageName && nextStageName.toLowerCase() === 'decision received') {
+                if (!isVisaWorkflowLayout(scope) && nextStageName && nextStageName.toLowerCase() === 'decision received') {
                     return ensureWorkflowClientDetailModal('decision-received-modal')
                         .then(function() {
                             openDecisionReceivedModal(matterId);
@@ -1843,6 +2329,7 @@
         bindWorkflowV2StageNavigation();
         bindWorkflowChecklistInteractions();
         bindEoiWorkflowPanel();
+        bindVisaWorkflowPanel();
         initWorkflowV2Root(document.getElementById('workflow-tab'));
         initWorkflowV2Root(document.getElementById('client_portal-tab'));
     }

@@ -20,6 +20,11 @@ class VisaApplicationWorkflowStages
     public const WORKFLOW_NAME = 'Visa Application';
 
     /**
+     * @var list<int>
+     */
+    public const MATTER_TYPE_IDS = [31, 32, 33, 34, 35, 71, 117];
+
+    /**
      * Matter type titles that should start on the Visa Application workflow.
      *
      * @return list<string>
@@ -64,6 +69,384 @@ class VisaApplicationWorkflowStages
     public static function isVisaApplicationWorkflowName(?string $workflowName): bool
     {
         return self::normalize($workflowName) === self::normalize(self::WORKFLOW_NAME);
+    }
+
+    public static function isSkilledVisaMatterType(?int $matterTypeId): bool
+    {
+        return $matterTypeId !== null && in_array($matterTypeId, self::MATTER_TYPE_IDS, true);
+    }
+
+    public static function workflowId(): ?int
+    {
+        return self::visaWorkflowId();
+    }
+
+    /**
+     * Group headings from the Visa Application workflow HTML.
+     *
+     * @return array<string, string>
+     */
+    public static function stageGroupHeadings(): array
+    {
+        return [
+            'Nomination Decision' => 'Start',
+            'Checklist & Initial Email Sent' => 'Start',
+            'Agreement Signed & Payment Requested' => 'Start',
+            'Documents & Payment Received' => 'Start',
+            'Nomination Preparation' => 'Part A: State nomination',
+            'Nomination Senior Verification' => 'Part A: State nomination',
+            'Nomination Submitted' => 'Part A: State nomination',
+            'Awaiting Nomination Outcome' => 'Part A: State nomination',
+            'Visa Application Preparation' => 'Part B: Visa application',
+            'Visa Senior Verification' => 'Part B: Visa application',
+            'Visa Application Lodged' => 'Part B: Visa application',
+            'Awaiting Decision' => 'Part B: Visa application',
+            'Decision Received' => 'Part B: Visa application',
+            'Ready to Close' => 'Closure',
+            'File Closed' => 'Closure',
+        ];
+    }
+
+    public static function groupHeading(?string $stageName): ?string
+    {
+        $normalized = self::normalize($stageName);
+        if ($normalized === '') {
+            return null;
+        }
+
+        foreach (self::stageGroupHeadings() as $stage => $heading) {
+            if (self::normalize($stage) === $normalized) {
+                return $heading;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Checklist items from the Visa Application workflow HTML, keyed by stage name.
+     *
+     * @return array<string, list<array{label: string, when: string|null}>>
+     */
+    public static function htmlChecklistDefinitions(): array
+    {
+        return [
+            'Nomination Decision' => [
+                ['label' => 'Visa subclass and pathway confirmed', 'when' => null],
+                ['label' => 'Nomination requirement confirmed', 'when' => null],
+            ],
+            'Checklist & Initial Email Sent' => [
+                ['label' => 'Document checklist sent', 'when' => null],
+                ['label' => 'Cost agreement sent', 'when' => null],
+                ['label' => 'First email sent', 'when' => null],
+                ['label' => 'Follow-up date recorded', 'when' => null],
+            ],
+            'Agreement Signed & Payment Requested' => [
+                ['label' => 'Cost agreement signed by client', 'when' => null],
+                ['label' => 'Payment & outstanding documents requested', 'when' => null],
+            ],
+            'Documents & Payment Received' => [
+                ['label' => 'Payment verified by accounts', 'when' => null],
+                ['label' => 'Receipt issued and saved', 'when' => null],
+                ['label' => 'All required documents received', 'when' => null],
+                ['label' => 'Documents checked and filed', 'when' => null],
+            ],
+            'Nomination Preparation' => [
+                ['label' => 'State nomination requirements checked', 'when' => null],
+                ['label' => 'Nomination application drafted', 'when' => null],
+                ['label' => 'Supporting documents ready', 'when' => null],
+            ],
+            'Nomination Senior Verification' => [
+                ['label' => 'Points and occupation verified', 'when' => null],
+                ['label' => 'Evidence verified', 'when' => null],
+                ['label' => 'Corrections resolved / none required', 'when' => null],
+                ['label' => 'Senior approval recorded', 'when' => null],
+            ],
+            'Nomination Submitted' => [
+                ['label' => 'Nomination submitted', 'when' => null],
+                ['label' => 'Nomination confirmation saved', 'when' => null],
+                ['label' => 'Client notified in writing', 'when' => null],
+            ],
+            'Awaiting Nomination Outcome' => [
+                ['label' => 'Nomination approval saved to file', 'when' => 'approved'],
+                ['label' => 'Invitation to apply saved and lodge-by date recorded', 'when' => 'approved'],
+                ['label' => 'Client notified in writing', 'when' => 'approved'],
+                ['label' => 'Outcome letter saved to file', 'when' => 'nom_end'],
+                ['label' => 'Client advised of outcome and options in writing', 'when' => 'nom_end'],
+            ],
+            'Visa Application Preparation' => [
+                ['label' => 'Invitation and lodge-by date checked', 'when' => 'invited'],
+                ['label' => 'Visa application forms drafted', 'when' => null],
+                ['label' => 'Supporting documents ready for upload', 'when' => null],
+                ['label' => 'Client approval recorded', 'when' => null],
+            ],
+            'Visa Senior Verification' => [
+                ['label' => 'Application matches the points claimed in the EOI', 'when' => 'invited'],
+                ['label' => 'Forms and documents verified', 'when' => null],
+                ['label' => 'Corrections resolved / none required', 'when' => null],
+                ['label' => 'Senior approval recorded', 'when' => null],
+            ],
+            'Visa Application Lodged' => [
+                ['label' => 'Government fee paid', 'when' => null],
+                ['label' => 'Visa application lodged', 'when' => null],
+                ['label' => 'TRN and acknowledgement saved', 'when' => null],
+                ['label' => 'Bridging visa checked / not applicable', 'when' => null],
+                ['label' => 'Client notified in writing', 'when' => null],
+            ],
+            'Awaiting Decision' => [
+                ['label' => 'Health examinations checked', 'when' => null],
+                ['label' => 'Police checks checked', 'when' => null],
+                ['label' => 'Application status checked', 'when' => null],
+                ['label' => 'Decision notice received', 'when' => null],
+            ],
+            'Decision Received' => [
+                ['label' => 'Decision letter saved to file', 'when' => null],
+                ['label' => 'Grant letter and visa conditions sent to client', 'when' => 'granted'],
+                ['label' => 'Review rights and deadline advised in writing', 'when' => 'refused'],
+                ['label' => 'Client notified in writing', 'when' => null],
+            ],
+            'Ready to Close' => [
+                ['label' => 'Records and confirmations filed', 'when' => null],
+                ['label' => 'Outstanding actions resolved or accepted by handover owner', 'when' => null],
+                ['label' => 'EOI / ROI workflow reopened', 'when' => 'reopen_eoi'],
+                ['label' => 'Closing email prepared & sent', 'when' => null],
+            ],
+            'File Closed' => [
+                ['label' => 'Client documents returned / handled per instructions', 'when' => null],
+                ['label' => 'Records stored securely', 'when' => null],
+                ['label' => 'Closure communication saved', 'when' => null],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function htmlChecklistItems(): array
+    {
+        $items = [];
+        foreach (self::htmlChecklistDefinitions() as $stage => $definitions) {
+            $items[$stage] = array_values(array_map(
+                fn (array $definition) => $definition['label'],
+                $definitions
+            ));
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function htmlChecklistItemsForStage(?string $stageName): array
+    {
+        $normalized = self::normalize($stageName);
+        if ($normalized === '') {
+            return [];
+        }
+
+        foreach (self::htmlChecklistItems() as $stage => $items) {
+            if (self::normalize($stage) === $normalized) {
+                return $items;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Pending-from labels and completion rules from the Visa Application workflow HTML.
+     *
+     * @return array<string, array{pending_from: string, completion_rule: string, file_note_section: bool}>
+     */
+    public static function htmlStageDisplay(): array
+    {
+        return [
+            'Nomination Decision' => [
+                'pending_from' => 'Senior migration agent',
+                'completion_rule' => 'Choose the visa subclass and confirm whether state nomination is needed. If it is not needed, the file goes straight to the visa application after documents are received.',
+                'file_note_section' => true,
+            ],
+            'Checklist & Initial Email Sent' => [
+                'pending_from' => 'Team',
+                'completion_rule' => 'Send the checklist, cost agreement and first email, then record the follow-up date.',
+                'file_note_section' => true,
+            ],
+            'Agreement Signed & Payment Requested' => [
+                'pending_from' => 'Client / Team',
+                'completion_rule' => 'Receive the signed cost agreement before requesting documents and payment.',
+                'file_note_section' => true,
+            ],
+            'Documents & Payment Received' => [
+                'pending_from' => 'Accounts / Team',
+                'completion_rule' => 'Verify payment and confirm all required documents are received, checked and filed.',
+                'file_note_section' => true,
+            ],
+            'Nomination Preparation' => [
+                'pending_from' => 'Case officer',
+                'completion_rule' => 'Check the state requirements, record the state deadline and draft the nomination application.',
+                'file_note_section' => true,
+            ],
+            'Nomination Senior Verification' => [
+                'pending_from' => 'Senior migration agent',
+                'completion_rule' => 'A senior agent verifies the nomination before it is submitted.',
+                'file_note_section' => true,
+            ],
+            'Nomination Submitted' => [
+                'pending_from' => 'Team',
+                'completion_rule' => 'Submit the nomination, save the confirmation and notify the client in writing.',
+                'file_note_section' => true,
+            ],
+            'Awaiting Nomination Outcome' => [
+                'pending_from' => 'State / territory',
+                'completion_rule' => 'Monitor the nomination. Record the outcome when it arrives. Approved files move to the visa application.',
+                'file_note_section' => true,
+            ],
+            'Visa Application Preparation' => [
+                'pending_from' => 'Case officer',
+                'completion_rule' => 'Check the invitation and lodge-by date, draft the visa forms and record the client’s approval.',
+                'file_note_section' => true,
+            ],
+            'Visa Senior Verification' => [
+                'pending_from' => 'Senior migration agent',
+                'completion_rule' => 'A senior agent verifies the visa application before lodgement.',
+                'file_note_section' => true,
+            ],
+            'Visa Application Lodged' => [
+                'pending_from' => 'Team',
+                'completion_rule' => 'Pay the government fee, lodge the visa application, save the acknowledgement and notify the client in writing.',
+                'file_note_section' => true,
+            ],
+            'Awaiting Decision' => [
+                'pending_from' => 'Department of Home Affairs',
+                'completion_rule' => 'Monitor health, police checks and application status until the Department decides.',
+                'file_note_section' => true,
+            ],
+            'Decision Received' => [
+                'pending_from' => 'Team',
+                'completion_rule' => 'Record the decision and advise the client in writing. For a refusal, record the review deadline from the decision letter.',
+                'file_note_section' => true,
+            ],
+            'Ready to Close' => [
+                'pending_from' => 'Team',
+                'completion_rule' => 'File the final records, resolve or hand over open actions, then send the closing email.',
+                'file_note_section' => true,
+            ],
+            'File Closed' => [
+                'pending_from' => 'Team',
+                'completion_rule' => 'Complete the closure checks, then close the file.',
+                'file_note_section' => true,
+            ],
+        ];
+    }
+
+    /**
+     * @return array{pending_from: string, completion_rule: string, file_note_section: bool}|null
+     */
+    public static function htmlStageDisplayFor(?string $stageName): ?array
+    {
+        $normalized = self::normalize($stageName);
+        if ($normalized === '') {
+            return null;
+        }
+
+        foreach (self::htmlStageDisplay() as $stage => $meta) {
+            if (self::normalize($stage) === $normalized) {
+                return $meta;
+            }
+        }
+
+        return null;
+    }
+
+    public static function subclassForMatterTypeId(?int $matterTypeId): string
+    {
+        return match ($matterTypeId) {
+            31, 32, 33 => '189',
+            34 => '190',
+            35, 117 => '191',
+            71 => '491',
+            default => '',
+        };
+    }
+
+    public static function defaultNominationForMatterTypeId(?int $matterTypeId): string
+    {
+        return in_array($matterTypeId, [34, 71], true) ? 'Needed' : 'Not needed';
+    }
+
+    /**
+     * Add the HTML checklist templates to the Visa Application workflow only,
+     * then copy them onto the skilled visa matters that already use that workflow.
+     */
+    public static function applyHtmlChecklists(): void
+    {
+        if (
+            ! Schema::hasTable('workflows')
+            || ! Schema::hasTable('workflow_stages')
+            || ! Schema::hasTable('workflow_stage_checklists')
+        ) {
+            return;
+        }
+
+        $workflowId = self::visaWorkflowId();
+        if (! $workflowId) {
+            return;
+        }
+
+        $stagesByName = DB::table('workflow_stages')
+            ->where('workflow_id', $workflowId)
+            ->get(['id', 'name'])
+            ->keyBy(fn ($stage) => self::normalize((string) $stage->name));
+
+        $now = now();
+
+        foreach (self::htmlChecklistItems() as $stageName => $items) {
+            $stage = $stagesByName->get(self::normalize($stageName));
+            if (! $stage) {
+                continue;
+            }
+
+            foreach ($items as $index => $label) {
+                $normalizedLabel = self::normalize($label);
+                $exists = DB::table('workflow_stage_checklists')
+                    ->where('workflow_id', $workflowId)
+                    ->where('workflow_stage_id', $stage->id)
+                    ->whereRaw('LOWER(TRIM(name)) = ?', [$normalizedLabel])
+                    ->exists();
+
+                if ($exists) {
+                    continue;
+                }
+
+                DB::table('workflow_stage_checklists')->insert([
+                    'workflow_id' => $workflowId,
+                    'workflow_stage_id' => $stage->id,
+                    'name' => $label,
+                    'description' => null,
+                    'allow_client' => false,
+                    'is_required' => true,
+                    'sort_order' => $index + 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
+        if (! Schema::hasTable('client_matters') || ! Schema::hasTable('cp_doc_checklists')) {
+            return;
+        }
+
+        DB::table('client_matters')
+            ->where('workflow_id', $workflowId)
+            ->whereIn('sel_matter_id', self::MATTER_TYPE_IDS)
+            ->orderBy('id')
+            ->select('id')
+            ->chunkById(100, function ($matters) {
+                foreach ($matters as $matter) {
+                    WorkflowStageChecklistSync::ensureSeededForMatter((int) $matter->id);
+                }
+            });
     }
 
     public static function mapOldStageToHtml(?string $stageName): string

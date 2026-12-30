@@ -264,6 +264,12 @@ class WorkflowV2Display
             if (EoiRoiWorkflowStages::isEoiRoiWorkflowName($workflowName)) {
                 return EoiRoiWorkflowStages::htmlStageDisplayFor($stageName);
             }
+            if (
+                VisaApplicationWorkflowStages::isVisaApplicationWorkflowName($workflowName)
+                && VisaApplicationWorkflowPanel::matterUsesVisaWorkflow($matter)
+            ) {
+                return VisaApplicationWorkflowStages::htmlStageDisplayFor($stageName);
+            }
         }
 
         $stageDefaults = config('workflow.stage_display_defaults', []);
@@ -556,6 +562,10 @@ class WorkflowV2Display
                     }
                 }
             }
+        }
+
+        if (VisaApplicationWorkflowPanel::matterUsesVisaWorkflow($matter) && $stageName) {
+            return VisaApplicationWorkflowPanel::filterChecklistRows($matter, $stageName, $rows);
         }
 
         return ['rows' => $rows, 'outstanding' => $outstanding];

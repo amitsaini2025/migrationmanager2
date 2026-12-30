@@ -523,6 +523,49 @@
     margin: 0 0 12px;
 }
 
+.workflow-v2-visa-sum {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+    align-items: start;
+    background: #fff;
+    border: 1px solid var(--wf-border);
+    border-radius: var(--wf-radius);
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+
+.workflow-v2-visa-sum-label {
+    display: block;
+    font-size: 13px;
+    color: var(--wf-muted);
+}
+
+.workflow-v2-visa-sum b {
+    display: block;
+    font-size: 16px;
+    color: var(--wf-navy);
+}
+
+.workflow-v2-visa-owner {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #495057;
+}
+
+.workflow-v2-visa-owner select {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid #dde1ea;
+    border-radius: 5px;
+    background: #fdfdff;
+    padding: 8px 11px;
+    margin-top: 5px;
+    font: 400 14.5px "Segoe UI", system-ui, sans-serif;
+}
+
 .workflow-v2-alerts {
     background: #fff;
     border: 1px solid var(--wf-border);
@@ -1541,6 +1584,75 @@
 .workflow-v2-eoi-empty {
     margin: 0;
     color: #626b74;
+}
+
+.workflow-v2-visa-rfi-pill {
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #eef1f6;
+    color: #495057;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.workflow-v2-visa-rfi-pill.is-open {
+    background: #f9dcd7;
+    color: #a32f1e;
+}
+
+.workflow-v2-visa-rfi-prompt {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+.workflow-v2-visa-rfi {
+    border: 1px solid #dde1ea;
+    border-radius: 8px;
+    padding: 14px;
+    margin: 0 0 14px;
+    background: #fff;
+}
+
+.workflow-v2-visa-rfi-head,
+.workflow-v2-visa-rfi-closed,
+.workflow-v2-visa-rfi-other,
+.workflow-v2-visa-rfi-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.workflow-v2-visa-rfi-head h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.workflow-v2-visa-rfi-check {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 8px 0;
+}
+
+.workflow-v2-visa-rfi-closed,
+.workflow-v2-visa-rfi-other {
+    padding: 9px 0;
+    border-bottom: 1px solid #edf0f3;
+}
+
+.workflow-v2-visa-rfi-actions {
+    margin-top: 12px;
+}
+
+.workflow-v2-visa-rfi-actions button:last-child {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border-color: transparent;
+    color: #fff;
 }
 
 @media (max-width: 992px) {

@@ -206,4 +206,65 @@ class EoiRoiSheetPresenter
     {
         return ['expired', 'withdrawn', 'rejected'];
     }
+
+    /**
+     * @return list<string>
+     */
+    public static function lockedTableColumns(): array
+    {
+        return ['num', 'client'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function toggleableTableColumns(): array
+    {
+        return [
+            'alert' => 'Alert',
+            'eoi_ref' => 'EOI ref',
+            'subclasses' => 'Subclass(es)',
+            'states' => 'State(s)',
+            'occupation' => 'Occupation',
+            'points' => 'Points',
+            'submission' => 'Submission',
+            'roi' => 'ROI',
+            'status' => 'Status',
+            'workflow_stage' => 'Workflow stage',
+            'handling_office' => 'Handling office',
+            'migration_agent' => 'Migration agent',
+            'person_assisting' => 'Person assisting',
+            'follow_up' => 'Follow-up',
+            'next_action' => 'Next action',
+        ];
+    }
+
+    /**
+     * @param  array<int, mixed>  $columns
+     * @return list<string>
+     */
+    public static function normalizeVisibleTableColumns(array $columns): array
+    {
+        $allowed = array_keys(self::toggleableTableColumns());
+        $normalized = [];
+        foreach ($columns as $column) {
+            if (is_string($column) && in_array($column, $allowed, true) && ! in_array($column, $normalized, true)) {
+                $normalized[] = $column;
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  list<string>  $visibleColumns
+     */
+    public static function isTableColumnVisible(string $column, array $visibleColumns): bool
+    {
+        if (in_array($column, self::lockedTableColumns(), true)) {
+            return true;
+        }
+
+        return in_array($column, $visibleColumns, true);
+    }
 }

@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\ClientMatter;
 use App\Models\Matter;
+use App\Support\CrmSheets;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -109,6 +110,8 @@ class EmployerSponsorSheetTest extends TestCase
     {
         $config = config('sheets.visa_types.pr');
 
+        $this->assertSame('Visa Application Sheet', $config['title']);
+        $this->assertSame('Visa Application Sheet', CrmSheets::definitions()['pr']);
         $this->assertSame(['Checklist', 'Nomination Decision'], $config['checklist_early_stages']);
         $this->assertContains('Visa Application Lodged', $config['lodged_stages']);
         $this->assertContains('Awaiting Decision', $config['lodged_stages']);

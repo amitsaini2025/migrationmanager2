@@ -43,6 +43,7 @@ class VisaApplicationWorkflowPanel
             'resultDate',
             'reviewDue',
             'person_responsible',
+            'nextAction',
         ];
     }
 

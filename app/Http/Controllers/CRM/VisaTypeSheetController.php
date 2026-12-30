@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\CRM;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\Branch;
 use App\Models\ClientMatter;
 use App\Models\Staff;
+use App\Models\VisaWorkflowRequest;
+use App\Models\VisaWorkflowTask;
 use App\Models\WorkflowStage;
 use App\Support\ArtAppealSubject;
 use App\Support\CurrentVisaExpiry;
 use App\Support\StaffClientVisibility;
+use App\Support\VisaApplicationSheetPresenter;
+use App\Support\VisaApplicationWorkflowPanel;
 use App\Support\VisaSheetCategory;
 use App\Support\VisaSheetLodgement;
 use App\Support\VisaSheetNeedToUpdate;
@@ -19,6 +24,7 @@ use App\Traits\LogsClientActivity;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -74,6 +80,13 @@ class VisaTypeSheetController extends Controller
 
         $request->merge($this->getFiltersFromSession($request, $sessionKey));
 
+        if ($visaType === 'pr') {
+            foreach (['branch', 'assignee', 'visa_expiry_from', 'visa_expiry_to', 'deadline_from', 'deadline_to', 'matter_type', 'refused_visa_type'] as $legacyFilter) {
+                $request->query->remove($legacyFilter);
+                $request->request->remove($legacyFilter);
+            }
+        }
+
         // Default to 'all' so Ongoing and other tabs show all matters when no filter is set.
         // Previously defaulted to 'me' which hid records not assigned to the current staff member.
         if (! $request->has('assignee') || $request->input('assignee') === '') {
@@ -86,7 +99,18 @@ class VisaTypeSheetController extends Controller
             $perPage = 50;
         }
 
+        if ($visaType === 'pr' && $tab === 'discontinue' && $request->input('chip') === 'active') {
+            $request->query->remove('chip');
+            $request->request->remove('chip');
+        }
+
         $this->persistFiltersToSession($request, $sessionKey);
+
+        $sheetChipWasDefaulted = false;
+        if ($visaType === 'pr' && ! $request->filled('chip') && $tab !== 'discontinue') {
+            $request->merge(['chip' => 'active']);
+            $sheetChipWasDefaulted = true;
+        }
 
         if ($setupRequired) {
             $rows = new LengthAwarePaginator([], 0, $perPage, 1, [
@@ -160,6 +184,69 @@ class VisaTypeSheetController extends Controller
         $refusedVisaTypeSuggestRules = $showRefusedVisaType ? $this->getRefusedVisaTypeSuggestRules($config) : [];
         $refusedVisaTypeSheetEditable = $showRefusedVisaType
             && ($config['refused_visa_type_sheet_editable'] ?? true) !== false;
+
+        if ($visaType === 'pr') {
+            $this->attachVisaApplicationSheetRows($rows->getCollection());
+            $personResponsibleStaff = $this->visaApplicationSheetStaff('sel_person_responsible');
+            $personAssistingStaff = $this->visaApplicationSheetStaff('sel_person_assisting');
+            $handlingOffices = $branches;
+            $visaSubclasses = VisaApplicationSheetPresenter::subclasses();
+            $nominatingStates = VisaApplicationSheetPresenter::states();
+            $sheetChipCounts = $setupRequired
+                ? []
+                : $this->visaApplicationSheetChipCounts($request, $tab, $config, $visaType);
+            $sheetChips = VisaApplicationSheetPresenter::visibleChips($sheetChipCounts);
+            $sheetSortOptions = VisaApplicationSheetPresenter::sortOptions();
+            $sheetToggleableColumns = VisaApplicationSheetPresenter::toggleableTableColumns();
+            $sheetVisibleColumns = session()->has('visa_application_sheet_column_preferences')
+                ? VisaApplicationSheetPresenter::normalizeVisibleTableColumns(
+                    (array) session('visa_application_sheet_column_preferences', [])
+                )
+                : array_keys($sheetToggleableColumns);
+            $sheetOfficers = Staff::query()
+                ->where('status', 1)
+                ->orderBy('first_name')
+                ->orderBy('last_name')
+                ->get(['id', 'first_name', 'last_name']);
+
+            return view('crm.clients.sheets.visa-application-sheet', compact(
+                'rows',
+                'tab',
+                'perPage',
+                'activeFilterCount',
+                'branches',
+                'assignees',
+                'currentStages',
+                'matterTypes',
+                'config',
+                'tabConfig',
+                'visaType',
+                'setupRequired',
+                'showSponsorColumns',
+                'showRelatedEmployerColumns',
+                'showRefusedVisaType',
+                'showNeedToUpdateColumn',
+                'needToUpdateOptions',
+                'refusedVisaTypeFromMatter',
+                'refusedVisaTypeOptions',
+                'refusedVisaTypeGroups',
+                'refusedVisaTypeLabel',
+                'refusedVisaTypeSuggestRules',
+                'refusedVisaTypeSheetEditable',
+                'personResponsibleStaff',
+                'personAssistingStaff',
+                'handlingOffices',
+                'visaSubclasses',
+                'nominatingStates',
+                'sheetChips',
+                'sheetChipCounts',
+                'sheetChipWasDefaulted',
+                'sheetSortOptions',
+                'sheetToggleableColumns',
+                'sheetVisibleColumns',
+                'sheetOfficers'
+            ));
+        }
 
         return view('crm.clients.sheets.visa-type-sheet', compact(
             'rows',
@@ -298,7 +385,7 @@ class VisaTypeSheetController extends Controller
 
     protected function getFiltersFromSession(Request $request, string $sessionKey): array
     {
-        $filterParams = ['branch', 'assignee', 'current_stage', 'visa_expiry_from', 'visa_expiry_to', 'deadline_from', 'deadline_to', 'matter_type', 'refused_visa_type', 'search', 'per_page'];
+        $filterParams = ['branch', 'assignee', 'current_stage', 'visa_expiry_from', 'visa_expiry_to', 'deadline_from', 'deadline_to', 'matter_type', 'refused_visa_type', 'search', 'per_page', 'handling_office', 'migration_agent', 'person_responsible', 'person_assisting', 'visa_subclass', 'nominating_state', 'chip', 'sort_by'];
         foreach ($filterParams as $key) {
             $val = $request->input($key);
             if ($request->has($key) && $val !== null && $val !== '' && (! is_array($val) || ! empty($val))) {
@@ -323,6 +410,14 @@ class VisaTypeSheetController extends Controller
             'refused_visa_type' => $request->input('refused_visa_type'),
             'search' => $request->input('search'),
             'per_page' => $request->input('per_page'),
+            'handling_office' => $request->input('handling_office'),
+            'migration_agent' => $request->input('migration_agent'),
+            'person_responsible' => $request->input('person_responsible'),
+            'person_assisting' => $request->input('person_assisting'),
+            'visa_subclass' => $request->input('visa_subclass'),
+            'nominating_state' => $request->input('nominating_state'),
+            'chip' => $request->input('chip'),
+            'sort_by' => $request->input('sort_by'),
         ], function ($v) {
             if (is_array($v)) {
                 return ! empty($v);
@@ -484,7 +579,17 @@ class VisaTypeSheetController extends Controller
             'cm.other_reference',
             'cm.department_reference',
             'cm.office_id',
+            'cm.matter_status',
             'cm.sel_migration_agent as assignee_id',
+            'cm.sel_person_responsible',
+            'cm.sel_person_assisting',
+            Schema::hasColumn('client_matters', 'visa_workflow_data')
+                ? 'cm.visa_workflow_data'
+                : DB::raw('NULL as visa_workflow_data'),
+            Schema::hasColumn('client_matters', 'lodgement_date')
+                ? 'cm.lodgement_date'
+                : DB::raw('NULL as lodgement_date'),
+            'admins.followup_date',
             DB::raw("CONCAT(COALESCE(agent.first_name, ''), ' ', COALESCE(agent.last_name, '')) as assignee_name"),
             'branches.office_name as branch_name',
             'ws.name as application_stage',
@@ -545,6 +650,11 @@ class VisaTypeSheetController extends Controller
                     DB::raw('NULL as department_reference'),
                     DB::raw('NULL as office_id'),
                     DB::raw('NULL as assignee_id'),
+                    DB::raw('NULL as sel_person_responsible'),
+                    DB::raw('NULL as sel_person_assisting'),
+                    DB::raw('NULL as visa_workflow_data'),
+                    DB::raw('NULL as lodgement_date'),
+                    DB::raw('NULL as followup_date'),
                     DB::raw("'' as assignee_name"),
                     DB::raw('NULL as branch_name'),
                     DB::raw("'Lead' as application_stage"),
@@ -600,6 +710,10 @@ class VisaTypeSheetController extends Controller
             }
         }
 
+        if ($visaType === 'pr' && $this->visaApplicationSheetHasExclusiveFilters($request)) {
+            $leadRows = collect();
+        }
+
         // Prefer the client_matters row when both exist (sent checklist created lead_matter_references + same matter).
         $clientLeadMatterKeys = [];
         foreach ($clientRows as $r) {
@@ -643,6 +757,8 @@ class VisaTypeSheetController extends Controller
         };
         if ($request->filled('sort')) {
             $all = $this->sortChecklistCollection($all, $request, $config);
+        } elseif ($visaType === 'pr' && $request->filled('sort_by')) {
+            $all = $this->sortVisaApplicationChecklistCollection($all, (string) $request->input('sort_by'));
         } else {
             // Newest-created first globally (matter created_at vs lead reference created_at).
             $all = $all->sort(function ($a, $b) use ($sheetRowTimestamp, $checklistSortTieBreaker, $config) {
@@ -733,7 +849,7 @@ class VisaTypeSheetController extends Controller
 
         // One row per matter (per plan: "one row per TR matter — filtered by active tab").
         // Show ALL matters matching the visa type and tab, not just latest per client.
-        $baseMattersSql = "
+        $baseMattersSql = '
             SELECT
                 cm.id AS matter_id,
                 cm.client_id,
@@ -749,6 +865,8 @@ class VisaTypeSheetController extends Controller
                 cm.decision_note,
                 cm.matter_status,
                 cm.deadline,
+                '.(Schema::hasColumn('client_matters', 'visa_workflow_data') ? 'cm.visa_workflow_data,' : 'NULL as visa_workflow_data,')."
+                cm.sel_matter_id,
                 {$lodgementDateSql}
                 cm.{$checklistCol} as checklist_status,
                 m.title as matter_title,
@@ -788,6 +906,11 @@ class VisaTypeSheetController extends Controller
                 'latest_matter.department_reference',
                 'latest_matter.office_id',
                 'latest_matter.sel_migration_agent as assignee_id',
+                'latest_matter.sel_person_responsible',
+                'latest_matter.sel_person_assisting',
+                'latest_matter.visa_workflow_data',
+                'latest_matter.sel_matter_id',
+                'admins.followup_date',
                 DB::raw("CONCAT(COALESCE(agent.first_name, ''), ' ', COALESCE(agent.last_name, '')) as assignee_name"),
                 'branches.office_name as branch_name',
                 'ws.name as application_stage',
@@ -955,6 +1078,10 @@ class VisaTypeSheetController extends Controller
                 }
             }
         }
+        if (($request->route('visaType') ?? '') === 'pr') {
+            $query = $this->applyVisaApplicationSheetFilters($query, $request, $matterAlias);
+        }
+
         if ($request->filled('search')) {
             $search = '%'.strtolower($request->input('search')).'%';
             $query->where(function ($q) use ($search, $refAlias, $matterAlias, $config) {
@@ -966,6 +1093,11 @@ class VisaTypeSheetController extends Controller
                     ->orWhereRaw("LOWER({$matterAlias}.other_reference) LIKE ?", [$search])
                     ->orWhereRaw("LOWER({$matterAlias}.department_reference) LIKE ?", [$search])
                     ->orWhereRaw("LOWER({$matterAlias}.client_unique_matter_no) LIKE ?", [$search]);
+                if (($request->route('visaType') ?? '') === 'pr' && Schema::hasColumn('client_matters', 'visa_workflow_data')) {
+                    $q->orWhereRaw("LOWER(COALESCE({$matterAlias}.visa_workflow_data->>'trn', '')) LIKE ?", [$search])
+                        ->orWhereRaw("LOWER(COALESCE({$matterAlias}.visa_workflow_data->>'nomRef', '')) LIKE ?", [$search])
+                        ->orWhereRaw("LOWER(COALESCE({$matterAlias}.visa_workflow_data->>'nextAction', '')) LIKE ?", [$search]);
+                }
                 if ($this->isSponsorSheet($config) && Schema::hasTable('companies')) {
                     $clientCol = $this->sponsorClientIdColumn($matterAlias);
                     $q->orWhereRaw(
@@ -1015,7 +1147,9 @@ class VisaTypeSheetController extends Controller
             $sortDirection = 'asc';
         }
 
-        if ($sortField) {
+        if (($request->route('visaType') ?? '') === 'pr' && $request->filled('sort_by') && ! $sortField) {
+            $this->applyVisaApplicationSheetSort($query, (string) $request->input('sort_by'));
+        } elseif ($sortField) {
             $this->applyExplicitSort($query, $sortField, $sortDirection, $config);
         } elseif ($sponsorSort) {
             $query->orderByRaw('latest_matter.deadline ASC NULLS LAST');
@@ -1499,6 +1633,11 @@ class VisaTypeSheetController extends Controller
         }
         if ($request->filled('search')) {
             $count++;
+        }
+        foreach (['handling_office', 'migration_agent', 'person_responsible', 'person_assisting', 'visa_subclass', 'nominating_state', 'chip'] as $visaSheetFilter) {
+            if ($request->filled($visaSheetFilter)) {
+                $count++;
+            }
         }
 
         return $count;
@@ -2267,5 +2406,473 @@ class VisaTypeSheetController extends Controller
             }
             $row->client_email = $email;
         }
+    }
+
+    public function saveVisaApplicationSheetColumns(Request $request): JsonResponse
+    {
+        if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('pr')) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $allowed = implode(',', array_keys(VisaApplicationSheetPresenter::toggleableTableColumns()));
+        $validated = $request->validate([
+            'visible_columns' => ['nullable', 'array'],
+            'visible_columns.*' => ['string', 'in:'.$allowed],
+        ]);
+
+        $visibleColumns = VisaApplicationSheetPresenter::normalizeVisibleTableColumns(
+            $validated['visible_columns'] ?? []
+        );
+        session(['visa_application_sheet_column_preferences' => $visibleColumns]);
+
+        return response()->json([
+            'success' => true,
+            'visible_columns' => $visibleColumns,
+        ]);
+    }
+
+    public function updateVisaApplicationSheetField(Request $request): JsonResponse
+    {
+        if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('pr')) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'client_id' => ['required', 'integer'],
+            'matter_internal_id' => ['required', 'integer'],
+            'field' => ['required', 'string', 'in:person_responsible,follow_up,next_action'],
+            'value' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $config = $this->getVisaTypeConfig('pr');
+        if (! $config) {
+            return response()->json(['success' => false, 'message' => 'Visa Application Sheet is not configured.'], 404);
+        }
+
+        $matterCondition = $this->getMatterCondition($config);
+        $matterRow = DB::table('client_matters as cm')
+            ->join('matters as m', 'm.id', '=', 'cm.sel_matter_id')
+            ->where('cm.id', (int) $validated['matter_internal_id'])
+            ->where('cm.client_id', (int) $validated['client_id'])
+            ->whereRaw($matterCondition)
+            ->select('cm.id', 'cm.client_id')
+            ->first();
+        if (! $matterRow) {
+            return response()->json(['success' => false, 'message' => 'Matter not found or not on this sheet'], 404);
+        }
+
+        if (! StaffClientVisibility::canAccessClientOrLead((int) $matterRow->client_id, Auth::user())) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $matter = ClientMatter::query()->find((int) $matterRow->id);
+        $client = Admin::query()->find((int) $matterRow->client_id);
+        if (! $matter || ! $client) {
+            return response()->json(['success' => false, 'message' => 'Matter not found.'], 404);
+        }
+
+        $value = trim((string) ($validated['value'] ?? ''));
+        if ($validated['field'] === 'follow_up' && $value !== '') {
+            $value = VisaApplicationSheetPresenter::isoDate($value);
+            if ($value === '') {
+                return response()->json(['success' => false, 'message' => 'Follow-up date is invalid.'], 422);
+            }
+        }
+        if ($validated['field'] === 'person_responsible' && $value !== '' && ! ctype_digit($value)) {
+            return response()->json(['success' => false, 'message' => 'Person responsible is invalid.'], 422);
+        }
+
+        $input = match ($validated['field']) {
+            'person_responsible' => ['person_responsible' => $value !== '' ? (int) $value : null],
+            'follow_up' => ['followUp' => $value !== '' ? $value : null],
+            default => ['nextAction' => $value],
+        };
+
+        VisaApplicationWorkflowPanel::saveFields($matter, $client, $input);
+        VisaApplicationWorkflowPanel::recordHistory($matter, 'Visa Application Sheet updated');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Saved.',
+            'value' => $value,
+        ]);
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     */
+    protected function attachVisaApplicationSheetRows(Collection $rows): void
+    {
+        if ($rows->isEmpty()) {
+            return;
+        }
+
+        $matterIds = $rows->pluck('matter_internal_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        $matters = $matterIds->isEmpty()
+            ? collect()
+            : ClientMatter::query()->whereIn('id', $matterIds)->get()->keyBy('id');
+
+        $requestsByMatter = collect();
+        $tasksByMatter = collect();
+        if ($matterIds->isNotEmpty() && Schema::hasTable('visa_workflow_requests')) {
+            $requestsByMatter = VisaWorkflowRequest::query()
+                ->whereIn('client_matter_id', $matterIds)
+                ->orderBy('id')
+                ->get()
+                ->groupBy('client_matter_id');
+        }
+        if ($matterIds->isNotEmpty() && Schema::hasTable('visa_workflow_tasks')) {
+            $tasksByMatter = VisaWorkflowTask::query()
+                ->whereIn('client_matter_id', $matterIds)
+                ->orderBy('id')
+                ->get()
+                ->groupBy('client_matter_id');
+        }
+
+        $staffIds = $rows->pluck('sel_person_responsible')
+            ->merge($rows->pluck('sel_person_assisting'))
+            ->merge($rows->pluck('assignee_id'))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+        $staffNames = $staffIds->isEmpty()
+            ? collect()
+            : Staff::query()->whereIn('id', $staffIds)->get(['id', 'first_name', 'last_name'])
+                ->mapWithKeys(fn (Staff $staff) => [
+                    (int) $staff->id => trim(($staff->first_name ?? '').' '.($staff->last_name ?? '')),
+                ]);
+
+        foreach ($rows as $row) {
+            $matterId = (int) ($row->matter_internal_id ?? 0);
+            $matter = $matters->get($matterId);
+            $workflowData = $matter
+                ? VisaApplicationWorkflowPanel::resolvedData($matter)
+                : [];
+            if ($workflowData === [] && ! empty($row->visa_workflow_data)) {
+                $raw = $row->visa_workflow_data;
+                $workflowData = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+            }
+            if (trim((string) ($workflowData['followUp'] ?? '')) === '' && ! empty($row->followup_date)) {
+                $workflowData['followUp'] = VisaApplicationSheetPresenter::isoDate($row->followup_date);
+            }
+
+            $requestPayloads = [];
+            foreach ($requestsByMatter->get($matterId, collect()) as $requestRow) {
+                $requestPayloads[] = VisaApplicationWorkflowPanel::requestPayload($requestRow);
+            }
+            $taskPayloads = [];
+            foreach ($tasksByMatter->get($matterId, collect()) as $taskRow) {
+                $taskPayloads[] = [
+                    'title' => (string) $taskRow->title,
+                    'task_type' => (string) $taskRow->task_type,
+                    'due_date_iso' => $taskRow->due_date ? $taskRow->due_date->toDateString() : '',
+                    'is_done' => (bool) $taskRow->is_done,
+                ];
+            }
+
+            $stageName = (string) ($row->application_stage ?? '');
+            $alerts = VisaApplicationWorkflowPanel::alerts($workflowData, $stageName, $requestPayloads, $taskPayloads);
+            $responsibleId = (int) ($workflowData['person_responsible'] ?? $row->sel_person_responsible ?? 0);
+            $assistingId = (int) ($row->sel_person_assisting ?? 0);
+
+            $row->sheet_visa = VisaApplicationSheetPresenter::visaLabel($workflowData, $row->matter_title ?? null, $row->matter_nick ?? null);
+            $row->sheet_nomination = VisaApplicationSheetPresenter::nominationLabel($workflowData);
+            $row->sheet_nomination_pill = VisaApplicationSheetPresenter::nominationPill($row->sheet_nomination);
+            $row->sheet_nomination_detail = VisaApplicationSheetPresenter::nominationDetail($workflowData);
+            $row->sheet_lodge_by = VisaApplicationSheetPresenter::isoDate($workflowData['lodgeBy'] ?? '');
+            $row->sheet_lodge_by_display = VisaApplicationSheetPresenter::displayDate($row->sheet_lodge_by);
+            $row->sheet_lodge_by_in_days = VisaApplicationSheetPresenter::inDays($row->sheet_lodge_by);
+            $row->sheet_visa_lodged = VisaApplicationSheetPresenter::isoDate($workflowData['visaDate'] ?? $row->lodgement_date ?? '');
+            $row->sheet_visa_lodged_display = VisaApplicationSheetPresenter::displayDate($row->sheet_visa_lodged);
+            $row->sheet_trn = trim((string) ($workflowData['trn'] ?? $row->department_reference ?? ''));
+            $row->sheet_open_requests = VisaApplicationSheetPresenter::openRequests($requestPayloads);
+            $row->sheet_past_requests = VisaApplicationSheetPresenter::pastRequestCount($requestPayloads);
+            $row->sheet_decision = VisaApplicationSheetPresenter::decision($workflowData, $row->decision_outcome ?? null);
+            $row->sheet_alert = VisaApplicationSheetPresenter::alertSummary($alerts);
+            $row->sheet_office = VisaApplicationSheetPresenter::assigneeDisplay($row->branch_name ?? null);
+            $row->sheet_agent = VisaApplicationSheetPresenter::assigneeDisplay($row->assignee_name ?? null);
+            $row->sheet_person_responsible_id = $responsibleId > 0 ? $responsibleId : '';
+            $row->sheet_person_responsible = VisaApplicationSheetPresenter::assigneeDisplay($staffNames[$responsibleId] ?? '');
+            $row->sheet_person_assisting = VisaApplicationSheetPresenter::assigneeDisplay($staffNames[$assistingId] ?? '');
+            $row->sheet_follow_up = VisaApplicationSheetPresenter::isoDate($workflowData['followUp'] ?? $row->followup_date ?? '');
+            $row->sheet_next_action = trim((string) ($workflowData['nextAction'] ?? ''));
+        }
+    }
+
+    protected function applyVisaApplicationSheetFilters(QueryBuilder $query, Request $request, string $matterAlias): QueryBuilder
+    {
+        if ($request->filled('handling_office')) {
+            if ($request->input('handling_office') === 'unassigned') {
+                $query->whereNull("{$matterAlias}.office_id");
+            } else {
+                $query->where("{$matterAlias}.office_id", $request->input('handling_office'));
+            }
+        }
+        if ($request->filled('migration_agent')) {
+            if ($request->input('migration_agent') === 'unassigned') {
+                $query->whereNull("{$matterAlias}.sel_migration_agent");
+            } else {
+                $query->where("{$matterAlias}.sel_migration_agent", $request->input('migration_agent'));
+            }
+        }
+        if ($request->filled('person_responsible')) {
+            if ($request->input('person_responsible') === 'unassigned') {
+                $query->whereNull("{$matterAlias}.sel_person_responsible");
+            } else {
+                $query->where("{$matterAlias}.sel_person_responsible", $request->input('person_responsible'));
+            }
+        }
+        if ($request->filled('person_assisting')) {
+            if ($request->input('person_assisting') === 'unassigned') {
+                $query->whereNull("{$matterAlias}.sel_person_assisting");
+            } else {
+                $query->where("{$matterAlias}.sel_person_assisting", $request->input('person_assisting'));
+            }
+        }
+
+        $hasWorkflowJson = Schema::hasColumn('client_matters', 'visa_workflow_data');
+        if ($hasWorkflowJson && $request->filled('visa_subclass')) {
+            $subclass = (string) $request->input('visa_subclass');
+            $titleCol = $matterAlias === 'latest_matter' ? 'latest_matter.matter_title' : 'm.title';
+            $nickCol = $matterAlias === 'latest_matter' ? 'latest_matter.matter_nick' : 'm.nick_name';
+            $query->where(function ($q) use ($matterAlias, $subclass, $titleCol, $nickCol) {
+                $q->whereRaw("COALESCE({$matterAlias}.visa_workflow_data->>'sub', '') = ?", [$subclass])
+                    ->orWhereRaw("LOWER(COALESCE({$titleCol}, '')) LIKE ?", ['%'.strtolower($subclass).'%'])
+                    ->orWhereRaw("LOWER(COALESCE({$nickCol}, '')) LIKE ?", ['%'.strtolower($subclass).'%']);
+            });
+        }
+        if ($hasWorkflowJson && $request->filled('nominating_state')) {
+            $query->whereRaw("COALESCE({$matterAlias}.visa_workflow_data->>'state', '') = ?", [$request->input('nominating_state')]);
+        }
+
+        $chip = (string) $request->input('chip', '');
+        $chipStages = VisaApplicationSheetPresenter::chipStages($chip);
+        if ($chip === 'active') {
+            $query->whereRaw("{$matterAlias}.matter_status = 1")
+                ->whereRaw("LOWER(TRIM(COALESCE(ws.name, ''))) <> 'file closed'");
+        }
+        if ($chip === 'closed') {
+            $query->where(function ($q) use ($matterAlias) {
+                $q->whereRaw("{$matterAlias}.matter_status = 0")
+                    ->orWhereRaw("LOWER(TRIM(COALESCE(ws.name, ''))) = 'file closed'");
+            });
+        }
+        if ($chipStages !== [] && ! in_array($chip, ['active', 'closed'], true)) {
+            $normalized = array_map(fn (string $stage) => strtolower($stage), $chipStages);
+            $placeholders = implode(',', array_fill(0, count($normalized), '?'));
+            $query->whereRaw('LOWER(TRIM(COALESCE(ws.name, \'\'))) IN ('.$placeholders.')', $normalized);
+        }
+        if (in_array($chip, ['rfi', 'action'], true)) {
+            $query->whereRaw("{$matterAlias}.matter_status = 1")
+                ->whereRaw("LOWER(TRIM(COALESCE(ws.name, ''))) <> 'file closed'");
+        }
+        if ($chip === 'rfi' && Schema::hasTable('visa_workflow_requests')) {
+            $matterIdCol = $matterAlias === 'latest_matter' ? 'latest_matter.matter_id' : 'cm.id';
+            $query->whereExists(function ($sub) use ($matterIdCol) {
+                $sub->select(DB::raw('1'))
+                    ->from('visa_workflow_requests')
+                    ->whereColumn('visa_workflow_requests.client_matter_id', $matterIdCol)
+                    ->where('visa_workflow_requests.status', 'Open');
+            });
+        }
+        if ($chip === 'action') {
+            $matterIdCol = $matterAlias === 'latest_matter' ? 'latest_matter.matter_id' : 'cm.id';
+            $query->where(function ($q) use ($matterAlias, $matterIdCol, $hasWorkflowJson) {
+                if (Schema::hasTable('visa_workflow_requests')) {
+                    $q->orWhereExists(function ($sub) use ($matterIdCol) {
+                        $sub->select(DB::raw('1'))
+                            ->from('visa_workflow_requests')
+                            ->whereColumn('visa_workflow_requests.client_matter_id', $matterIdCol)
+                            ->where('visa_workflow_requests.status', 'Open');
+                    });
+                }
+                if ($hasWorkflowJson) {
+                    $today = Carbon::today()->toDateString();
+                    $q->orWhereRaw("NULLIF({$matterAlias}.visa_workflow_data->>'followUp', '') <= ?", [$today])
+                        ->orWhereRaw("NULLIF({$matterAlias}.visa_workflow_data->>'lodgeBy', '') <= ?", [Carbon::today()->addDays(60)->toDateString()])
+                        ->orWhereRaw("NULLIF({$matterAlias}.visa_workflow_data->>'nomDue', '') <= ?", [Carbon::today()->addDays(30)->toDateString()]);
+                }
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    protected function visaApplicationSheetChipCounts(Request $request, string $tab, array $config, string $visaType): array
+    {
+        $counts = array_fill_keys(array_keys(VisaApplicationSheetPresenter::chips()), 0);
+        $countRequest = $this->visaApplicationSheetRequestWithoutChip($request);
+
+        if ($tab === 'checklist') {
+            $countRequest->merge(['page' => 1, 'per_page' => 10000]);
+            $rows = $this->buildChecklistTabWithLeads($countRequest, $config, 10000, $visaType)->getCollection();
+            $this->attachVisaApplicationSheetRows($rows);
+            foreach (array_keys($counts) as $chip) {
+                $counts[$chip] = $rows->filter(fn ($row) => $this->visaApplicationSheetRowMatchesChip($row, $chip))->count();
+            }
+
+            return $counts;
+        }
+
+        $baseQuery = $this->applyFilters($this->buildBaseQuery($countRequest, $tab, $config), $countRequest, $config);
+        foreach (array_keys($counts) as $chip) {
+            $chipRequest = $countRequest->duplicate();
+            $chipRequest->merge(['chip' => $chip]);
+            $chipQuery = clone $baseQuery;
+            $counts[$chip] = $this->applyVisaApplicationSheetFilters($chipQuery, $chipRequest, 'latest_matter')->count();
+        }
+
+        return $counts;
+    }
+
+    protected function visaApplicationSheetRequestWithoutChip(Request $request): Request
+    {
+        $query = $request->query();
+        unset($query['chip']);
+        $countRequest = $request->duplicate($query);
+        $countRequest->query->remove('chip');
+        $countRequest->request->remove('chip');
+
+        return $countRequest;
+    }
+
+    protected function visaApplicationSheetRowMatchesChip(object $row, string $chip): bool
+    {
+        $stage = strtolower(trim((string) ($row->application_stage ?? '')));
+        $closed = (int) ($row->matter_status ?? 1) === 0 || $stage === 'file closed';
+        $stageChips = array_map('strtolower', VisaApplicationSheetPresenter::chipStages($chip));
+
+        return match ($chip) {
+            'active' => ! $closed,
+            'closed' => $closed,
+            'rfi' => ! $closed && count($row->sheet_open_requests ?? []) > 0,
+            'action' => ! $closed && $this->visaApplicationSheetRowNeedsAction($row),
+            default => in_array($stage, $stageChips, true),
+        };
+    }
+
+    protected function visaApplicationSheetRowNeedsAction(object $row): bool
+    {
+        if (count($row->sheet_open_requests ?? []) > 0) {
+            return true;
+        }
+
+        $today = Carbon::today()->toDateString();
+        $followUp = VisaApplicationSheetPresenter::isoDate($row->sheet_follow_up ?? '');
+        $lodgeBy = VisaApplicationSheetPresenter::isoDate($row->sheet_lodge_by ?? '');
+        $workflowData = is_array($row->visa_workflow_data ?? null)
+            ? $row->visa_workflow_data
+            : (json_decode((string) ($row->visa_workflow_data ?? ''), true) ?: []);
+        $nomDue = VisaApplicationSheetPresenter::isoDate($workflowData['nomDue'] ?? '');
+
+        return ($followUp !== '' && $followUp <= $today)
+            || ($lodgeBy !== '' && $lodgeBy <= Carbon::today()->addDays(60)->toDateString())
+            || ($nomDue !== '' && $nomDue <= Carbon::today()->addDays(30)->toDateString());
+    }
+
+    protected function applyVisaApplicationSheetSort(QueryBuilder $query, string $sortBy): void
+    {
+        $hasWorkflowJson = Schema::hasColumn('client_matters', 'visa_workflow_data');
+        switch ($sortBy) {
+            case 'name':
+                $query->orderBy('admins.last_name')->orderBy('admins.first_name');
+                break;
+            case 'stage':
+                $query->orderBy('ws.name');
+                break;
+            case 'lodge':
+                if ($hasWorkflowJson) {
+                    $query->orderByRaw("NULLIF(latest_matter.visa_workflow_data->>'lodgeBy', '') ASC NULLS LAST");
+                }
+                break;
+            case 'lodged':
+                if ($hasWorkflowJson) {
+                    $query->orderByRaw("NULLIF(latest_matter.visa_workflow_data->>'visaDate', '') ASC NULLS LAST");
+                } else {
+                    $query->orderByRaw('latest_matter.lodgement_date ASC NULLS LAST');
+                }
+                break;
+            case 'follow':
+                if ($hasWorkflowJson) {
+                    $query->orderByRaw("NULLIF(latest_matter.visa_workflow_data->>'followUp', '') ASC NULLS LAST");
+                }
+                break;
+            case 'urgent':
+            default:
+                if ($hasWorkflowJson) {
+                    $query->orderByRaw("LEAST(
+                        COALESCE(NULLIF(latest_matter.visa_workflow_data->>'followUp', ''), '9999-12-31'),
+                        COALESCE(NULLIF(latest_matter.visa_workflow_data->>'lodgeBy', ''), '9999-12-31'),
+                        COALESCE(NULLIF(latest_matter.visa_workflow_data->>'nomDue', ''), '9999-12-31')
+                    ) ASC");
+                }
+                break;
+        }
+    }
+
+    /**
+     * @return Collection<int, Staff>
+     */
+    protected function visaApplicationSheetStaff(string $column)
+    {
+        $ids = DB::table('client_matters')->whereNotNull($column)->distinct()->pluck($column)->filter()->values();
+
+        return Staff::query()
+            ->where('status', 1)
+            ->whereIn('id', $ids)
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->get(['id', 'first_name', 'last_name']);
+    }
+
+    protected function visaApplicationSheetHasExclusiveFilters(Request $request): bool
+    {
+        foreach (['handling_office', 'migration_agent', 'person_responsible', 'person_assisting', 'visa_subclass', 'nominating_state'] as $key) {
+            if ($request->filled($key)) {
+                return true;
+            }
+        }
+        if ($request->filled('chip') && $request->input('chip') !== 'active') {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return Collection<int, object>
+     */
+    protected function sortVisaApplicationChecklistCollection(Collection $rows, string $sortBy): Collection
+    {
+        return $rows->sort(function ($left, $right) use ($sortBy) {
+            $leftData = is_array($left->visa_workflow_data ?? null)
+                ? $left->visa_workflow_data
+                : (json_decode((string) ($left->visa_workflow_data ?? ''), true) ?: []);
+            $rightData = is_array($right->visa_workflow_data ?? null)
+                ? $right->visa_workflow_data
+                : (json_decode((string) ($right->visa_workflow_data ?? ''), true) ?: []);
+
+            $valueFor = function ($row, array $data) use ($sortBy): string {
+                return match ($sortBy) {
+                    'name' => strtolower(trim(($row->last_name ?? '').' '.($row->first_name ?? ''))),
+                    'stage' => strtolower((string) ($row->application_stage ?? '')),
+                    'lodge' => (string) ($data['lodgeBy'] ?? '9999-12-31'),
+                    'lodged' => (string) ($data['visaDate'] ?? $row->lodgement_date ?? '9999-12-31'),
+                    'follow' => (string) ($data['followUp'] ?? '9999-12-31'),
+                    default => min(
+                        (string) ($data['followUp'] ?? '9999-12-31'),
+                        (string) ($data['lodgeBy'] ?? '9999-12-31'),
+                        (string) ($data['nomDue'] ?? '9999-12-31')
+                    ),
+                };
+            };
+
+            return $valueFor($left, $leftData) <=> $valueFor($right, $rightData);
+        })->values();
     }
 }

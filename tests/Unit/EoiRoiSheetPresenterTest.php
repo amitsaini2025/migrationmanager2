@@ -92,4 +92,24 @@ class EoiRoiSheetPresenterTest extends TestCase
         );
         $this->assertContains('expired', EoiRoiSheetPresenter::closedStatuses());
     }
+
+    #[Test]
+    public function column_display_keeps_number_and_client_locked(): void
+    {
+        $this->assertSame(['num', 'client'], EoiRoiSheetPresenter::lockedTableColumns());
+        $this->assertCount(15, EoiRoiSheetPresenter::toggleableTableColumns());
+        $this->assertSame('Alert', EoiRoiSheetPresenter::toggleableTableColumns()['alert']);
+        $this->assertSame('Next action', EoiRoiSheetPresenter::toggleableTableColumns()['next_action']);
+        $this->assertArrayNotHasKey('client', EoiRoiSheetPresenter::toggleableTableColumns());
+
+        $this->assertSame(
+            ['alert', 'next_action'],
+            EoiRoiSheetPresenter::normalizeVisibleTableColumns(['alert', 'client', 'next_action', 'alert', 'unknown', ['roi']])
+        );
+        $this->assertSame([], EoiRoiSheetPresenter::normalizeVisibleTableColumns([]));
+        $this->assertTrue(EoiRoiSheetPresenter::isTableColumnVisible('num', []));
+        $this->assertTrue(EoiRoiSheetPresenter::isTableColumnVisible('client', []));
+        $this->assertFalse(EoiRoiSheetPresenter::isTableColumnVisible('alert', []));
+        $this->assertTrue(EoiRoiSheetPresenter::isTableColumnVisible('alert', ['alert']));
+    }
 }

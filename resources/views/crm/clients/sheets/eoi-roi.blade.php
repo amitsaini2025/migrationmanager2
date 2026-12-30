@@ -81,10 +81,29 @@
 .gsm-pager{margin-top:16px}
 .gsm-pager .pagination{display:flex;list-style:none;padding:0;margin:0;justify-content:center;flex-wrap:wrap;gap:3px}
 .gsm-pager .pagination li{margin:0;list-style:none}
+.eoi-sheet-col-hidden{display:none !important}
+.sheet-column-toggle{position:relative}
+.sheet-column-toggle-btn{min-height:38px}
+.sheet-column-dropdown{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:30;min-width:230px;max-height:360px;overflow:auto;background:#fff;border:1px solid #d5d9e0;border-radius:8px;box-shadow:0 8px 20px #0000001f}
+.sheet-column-dropdown.show{display:block}
+.sheet-column-dropdown-header,.sheet-column-option{display:flex;align-items:center;gap:10px;padding:8px 14px;margin:0;font-size:13px;font-weight:600;color:#374151;cursor:pointer}
+.sheet-column-dropdown-header{border-bottom:1px solid #e5e7eb;background:#f8f9fa}
+.sheet-column-option:hover{background:#f8faff}
+.sheet-column-visible-count{background:rgba(255,255,255,.25);border-radius:99px;padding:1px 7px;font-size:12px}
 </style>
 @endsection
 
 @section('content')
+@php
+    $sheetToggleableColumns = $sheetToggleableColumns ?? \App\Support\EoiRoiSheetPresenter::toggleableTableColumns();
+    $sheetVisibleColumns = $sheetVisibleColumns ?? array_keys($sheetToggleableColumns);
+    $emptyColspan = 2 + count($sheetVisibleColumns);
+    $sheetColClass = function (string $column) use ($sheetVisibleColumns): string {
+        return \App\Support\EoiRoiSheetPresenter::isTableColumnVisible($column, $sheetVisibleColumns)
+            ? ''
+            : ' eoi-sheet-col-hidden';
+    };
+@endphp
 <div class="listing-container">
     <section class="listing-section" style="padding-top: 16px;">
         <div class="listing-section-body">
@@ -183,6 +202,24 @@
                         <b>{{ \App\Support\EoiRoiSheetPresenter::listingCount((int) $clientFileCount, (int) $rows->total()) }}</b>
                         <span class="gsm-mut gsm-sm">Follow-up and next action can be edited in the sheet.</span>
                         <div class="gsm-right gsm-row per-page-control">
+                            <div class="sheet-column-toggle">
+                                <button type="button" class="b-main sheet-column-toggle-btn" id="sheetColumnToggleBtn" aria-expanded="false" aria-controls="sheetColumnDropdown" title="Choose columns to display">
+                                    @icon('columns-3')
+                                    <span class="sheet-column-visible-count" id="sheetColumnVisibleCount">{{ count($sheetVisibleColumns) }}</span>
+                                </button>
+                                <div class="sheet-column-dropdown" id="sheetColumnDropdown">
+                                    <label class="sheet-column-dropdown-header">
+                                        <input type="checkbox" id="sheetToggleAllColumns" {{ count($sheetVisibleColumns) === count($sheetToggleableColumns) ? 'checked' : '' }}>
+                                        <span>Display All</span>
+                                    </label>
+                                    @foreach($sheetToggleableColumns as $columnKey => $columnLabel)
+                                        <label class="sheet-column-option">
+                                            <input type="checkbox" name="sheet_column" value="{{ $columnKey }}" {{ in_array($columnKey, $sheetVisibleColumns, true) ? 'checked' : '' }}>
+                                            <span>{{ $columnLabel }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </div>
                             <label for="per_page" class="gsm-sm gsm-mut">Show:</label>
                             <select name="per_page" id="per_page" class="inp per-page-select">
                                 @foreach([10, 20, 25, 50, 100, 200] as $option)
@@ -197,29 +234,29 @@
                             <table class="eoi-roi-table" id="eoi-roi-sheet-table">
                                 <thead>
                                     <tr>
-                                        <th class="n">#</th>
-                                        <th class="sortable col-compact {{ request('sort') == 'client_name' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="client_name">Client</th>
-                                        <th class="col-compact">Alert</th>
-                                        <th class="sortable {{ request('sort') == 'eoi_number' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_number">EOI ref</th>
-                                        <th>Subclass(es)</th>
-                                        <th>State(s)</th>
-                                        <th class="sortable col-compact {{ request('sort') == 'occupation' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="occupation">Occupation</th>
-                                        <th class="sortable {{ request('sort') == 'individual_points' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="individual_points">Points</th>
-                                        <th class="sortable {{ request('sort') == 'submission_date' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="submission_date">Submission</th>
-                                        <th class="col-compact">ROI</th>
-                                        <th class="sortable {{ request('sort') == 'eoi_status' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="eoi_status">Status</th>
-                                        <th class="col-compact">Workflow stage</th>
-                                        <th>Handling office</th>
-                                        <th>Migration agent</th>
-                                        <th>Person assisting</th>
-                                        <th>Follow-up</th>
-                                        <th>Next action</th>
+                                        <th data-sheet-col="num" class="n">#</th>
+                                        <th data-sheet-col="client" class="sortable col-compact {{ request('sort') == 'client_name' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }}" data-sort="client_name">Client</th>
+                                        <th data-sheet-col="alert" class="col-compact {{ trim($sheetColClass('alert')) }}">Alert</th>
+                                        <th data-sheet-col="eoi_ref" class="sortable {{ request('sort') == 'eoi_number' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }} {{ trim($sheetColClass('eoi_ref')) }}" data-sort="eoi_number">EOI ref</th>
+                                        <th data-sheet-col="subclasses" class="{{ trim($sheetColClass('subclasses')) }}">Subclass(es)</th>
+                                        <th data-sheet-col="states" class="{{ trim($sheetColClass('states')) }}">State(s)</th>
+                                        <th data-sheet-col="occupation" class="sortable col-compact {{ request('sort') == 'occupation' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }} {{ trim($sheetColClass('occupation')) }}" data-sort="occupation">Occupation</th>
+                                        <th data-sheet-col="points" class="sortable {{ request('sort') == 'individual_points' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }} {{ trim($sheetColClass('points')) }}" data-sort="individual_points">Points</th>
+                                        <th data-sheet-col="submission" class="sortable {{ request('sort') == 'submission_date' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }} {{ trim($sheetColClass('submission')) }}" data-sort="submission_date">Submission</th>
+                                        <th data-sheet-col="roi" class="col-compact {{ trim($sheetColClass('roi')) }}">ROI</th>
+                                        <th data-sheet-col="status" class="sortable {{ request('sort') == 'eoi_status' ? (request('direction') == 'asc' ? 'asc' : 'desc') : '' }} {{ trim($sheetColClass('status')) }}" data-sort="eoi_status">Status</th>
+                                        <th data-sheet-col="workflow_stage" class="col-compact {{ trim($sheetColClass('workflow_stage')) }}">Workflow stage</th>
+                                        <th data-sheet-col="handling_office" class="{{ trim($sheetColClass('handling_office')) }}">Handling office</th>
+                                        <th data-sheet-col="migration_agent" class="{{ trim($sheetColClass('migration_agent')) }}">Migration agent</th>
+                                        <th data-sheet-col="person_assisting" class="{{ trim($sheetColClass('person_assisting')) }}">Person assisting</th>
+                                        <th data-sheet-col="follow_up" class="{{ trim($sheetColClass('follow_up')) }}">Follow-up</th>
+                                        <th data-sheet-col="next_action" class="{{ trim($sheetColClass('next_action')) }}">Next action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @if($rows->isEmpty())
                                         <tr>
-                                            <td colspan="17" class="text-center text-muted py-4">No EOI/ROI records found matching your criteria.</td>
+                                            <td colspan="{{ $emptyColspan }}" class="text-center text-muted py-4">No EOI/ROI records found matching your criteria.</td>
                                         </tr>
                                     @else
                                         @foreach($rows as $row)
@@ -243,8 +280,8 @@
                                                 $clientName = trim(($row->first_name ?? '').' '.($row->last_name ?? ''));
                                             @endphp
                                             <tr>
-                                                <td class="n">{{ ($rows->firstItem() ?? 1) + $loop->index }}</td>
-                                                <td class="client-cell">
+                                                <td data-sheet-col="num" class="n">{{ ($rows->firstItem() ?? 1) + $loop->index }}</td>
+                                                <td data-sheet-col="client" class="client-cell">
                                                     <div class="client-cell-main">
                                                         {!! \App\Helpers\IconHelper::fromLegacy('fas fa-star', [
                                                             'class' => 'pin-star ' . (($row->is_pinned ?? false) ? 'pinned' : ''),
@@ -264,34 +301,34 @@
                                                         <span class="sheet-comment-hint">Click to edit</span>
                                                     </div>
                                                 </td>
-                                                <td class="alert-cell">
+                                                <td data-sheet-col="alert" class="alert-cell {{ trim($sheetColClass('alert')) }}">
                                                     @if(!empty($alert['text']))
                                                         <span class="gsm-pill {{ $alert['pill'] }}">{{ $alert['label'] }}</span>
                                                         <div class="gsm-sm">{{ $alert['text'] }}</div>
                                                     @endif
                                                 </td>
-                                                <td>{{ \App\Support\EoiRoiSheetPresenter::eoiRefDisplay($row->EOI_number ?? null) }}</td>
-                                                <td>{{ !empty($subclasses) ? implode(', ', $subclasses) : '—' }}</td>
-                                                <td>{{ !empty($states) ? implode(', ', $states) : '—' }}</td>
-                                                <td class="occ-cell">{{ $row->EOI_occupation ?: '—' }}</td>
-                                                <td><b>{{ \App\Support\EoiRoiSheetPresenter::pointsDisplay($row->individual_points ?? null) }}</b></td>
-                                                <td>{{ $row->EOI_submission_date ? \Carbon\Carbon::parse($row->EOI_submission_date)->format('d/m/Y') : '—' }}</td>
-                                                <td class="roi-cell">{{ \App\Support\EoiRoiSheetPresenter::roiDisplay($roi) }}</td>
-                                                <td>
+                                                <td data-sheet-col="eoi_ref" class="{{ trim($sheetColClass('eoi_ref')) }}">{{ \App\Support\EoiRoiSheetPresenter::eoiRefDisplay($row->EOI_number ?? null) }}</td>
+                                                <td data-sheet-col="subclasses" class="{{ trim($sheetColClass('subclasses')) }}">{{ !empty($subclasses) ? implode(', ', $subclasses) : '—' }}</td>
+                                                <td data-sheet-col="states" class="{{ trim($sheetColClass('states')) }}">{{ !empty($states) ? implode(', ', $states) : '—' }}</td>
+                                                <td data-sheet-col="occupation" class="occ-cell {{ trim($sheetColClass('occupation')) }}">{{ $row->EOI_occupation ?: '—' }}</td>
+                                                <td data-sheet-col="points" class="{{ trim($sheetColClass('points')) }}"><b>{{ \App\Support\EoiRoiSheetPresenter::pointsDisplay($row->individual_points ?? null) }}</b></td>
+                                                <td data-sheet-col="submission" class="{{ trim($sheetColClass('submission')) }}">{{ $row->EOI_submission_date ? \Carbon\Carbon::parse($row->EOI_submission_date)->format('d/m/Y') : '—' }}</td>
+                                                <td data-sheet-col="roi" class="roi-cell {{ trim($sheetColClass('roi')) }}">{{ \App\Support\EoiRoiSheetPresenter::roiDisplay($roi) }}</td>
+                                                <td data-sheet-col="status" class="{{ trim($sheetColClass('status')) }}">
                                                     @if($status)
                                                         <span class="gsm-pill {{ \App\Support\EoiRoiSheetPresenter::statusPill($status) }}">{{ ucfirst($status) }}</span>
                                                     @else
                                                         —
                                                     @endif
                                                 </td>
-                                                <td class="workflow-cell"><a href="{{ $eoiPageUrl }}" class="lnk">{{ $workflow['label'] }}</a></td>
-                                                <td>{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->handling_office_name ?? null) }}</td>
-                                                <td>{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->officer_agent_name ?? null) }}</td>
-                                                <td>{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->person_assisting_name ?? null) }}</td>
-                                                <td>
+                                                <td data-sheet-col="workflow_stage" class="workflow-cell {{ trim($sheetColClass('workflow_stage')) }}"><a href="{{ $eoiPageUrl }}" class="lnk">{{ $workflow['label'] }}</a></td>
+                                                <td data-sheet-col="handling_office" class="{{ trim($sheetColClass('handling_office')) }}">{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->handling_office_name ?? null) }}</td>
+                                                <td data-sheet-col="migration_agent" class="{{ trim($sheetColClass('migration_agent')) }}">{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->officer_agent_name ?? null) }}</td>
+                                                <td data-sheet-col="person_assisting" class="{{ trim($sheetColClass('person_assisting')) }}">{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->person_assisting_name ?? null) }}</td>
+                                                <td data-sheet-col="follow_up" class="{{ trim($sheetColClass('follow_up')) }}">
                                                     <input class="inp sheet-field" type="date" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="follow_up" value="{{ $row->follow_up_input }}" aria-label="Follow-up for {{ $clientName !== '' ? $clientName : 'client' }}">
                                                 </td>
-                                                <td>
+                                                <td data-sheet-col="next_action" class="{{ trim($sheetColClass('next_action')) }}">
                                                     <input class="inp na sheet-field" type="text" data-eoi-id="{{ $row->eoi_id }}" data-client-id="{{ $row->client_id }}" data-field="next_action" value="{{ $row->next_action_display }}" aria-label="Next action for {{ $clientName !== '' ? $clientName : 'client' }}">
                                                 </td>
                                             </tr>
@@ -367,6 +404,86 @@ jQuery(document).ready(function($) {
         currentUrl.searchParams.delete('page');
         window.location.href = currentUrl.toString();
     });
+
+    function visibleSheetColumns() {
+        var columns = [];
+        $('input[name="sheet_column"]:checked').each(function() {
+            columns.push(String($(this).val() || ''));
+        });
+        return columns;
+    }
+
+    function applySheetColumnVisibility() {
+        var visible = visibleSheetColumns();
+        $('#eoi-roi-sheet-table [data-sheet-col]').each(function() {
+            var column = String($(this).attr('data-sheet-col') || '');
+            if (column === 'num' || column === 'client') {
+                $(this).removeClass('eoi-sheet-col-hidden');
+                return;
+            }
+            $(this).toggleClass('eoi-sheet-col-hidden', visible.indexOf(column) === -1);
+        });
+        var total = $('input[name="sheet_column"]').length;
+        var checked = visible.length;
+        $('#sheetColumnVisibleCount').text(checked);
+        $('#sheetToggleAllColumns').prop('checked', checked === total && total > 0);
+        $('#sheetToggleAllColumns').prop('indeterminate', checked > 0 && checked < total);
+        $('#eoi-roi-sheet-table td[colspan]').attr('colspan', 2 + checked);
+    }
+
+    var sheetColumnSaveInFlight = false;
+    var sheetColumnSavePending = false;
+
+    function saveSheetColumnPreferences() {
+        if (sheetColumnSaveInFlight) {
+            sheetColumnSavePending = true;
+            return;
+        }
+        sheetColumnSaveInFlight = true;
+        $.ajax({
+            url: '{{ route('clients.sheets.eoi-roi.columns') }}',
+            method: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                visible_columns: visibleSheetColumns()
+            },
+            complete: function() {
+                sheetColumnSaveInFlight = false;
+                if (sheetColumnSavePending) {
+                    sheetColumnSavePending = false;
+                    saveSheetColumnPreferences();
+                }
+            }
+        });
+    }
+
+    $('#sheetColumnToggleBtn').on('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var open = !$('#sheetColumnDropdown').hasClass('show');
+        $('#sheetColumnDropdown').toggleClass('show', open);
+        $(this).attr('aria-expanded', open ? 'true' : 'false');
+    });
+
+    $(document).on('click', function(e) {
+        if (!$(e.target).closest('.sheet-column-toggle').length) {
+            $('#sheetColumnDropdown').removeClass('show');
+            $('#sheetColumnToggleBtn').attr('aria-expanded', 'false');
+        }
+    });
+
+    $('#sheetToggleAllColumns').on('change', function() {
+        $('input[name="sheet_column"]').prop('checked', $(this).is(':checked'));
+        applySheetColumnVisibility();
+        saveSheetColumnPreferences();
+    });
+
+    $(document).on('change', 'input[name="sheet_column"]', function() {
+        applySheetColumnVisibility();
+        saveSheetColumnPreferences();
+    });
+
+    applySheetColumnVisibility();
 
     function syncClientSheetFields(clientId, field, value) {
         $('.sheet-field[data-client-id="' + clientId + '"][data-field="' + field + '"]').val(value);

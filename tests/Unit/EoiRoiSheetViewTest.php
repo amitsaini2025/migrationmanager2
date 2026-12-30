@@ -2,7 +2,12 @@
 
 namespace Tests\Unit;
 
+use App\Http\Controllers\CRM\EoiRoiSheetController;
+use App\Support\EoiRoiSheetPresenter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
+use Mockery;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -129,6 +134,71 @@ class EoiRoiSheetViewTest extends TestCase
     }
 
     #[Test]
+    public function sheet_view_offers_column_display_for_every_column(): void
+    {
+        $blade = (string) file_get_contents(base_path('resources/views/crm/clients/sheets/eoi-roi.blade.php'));
+
+        $this->assertStringContainsString('id="sheetColumnToggleBtn"', $blade);
+        $this->assertStringContainsString('Display All', $blade);
+        $this->assertStringContainsString('name="sheet_column"', $blade);
+        $this->assertStringContainsString("route('clients.sheets.eoi-roi.columns')", $blade);
+        $this->assertTrue(Route::has('clients.sheets.eoi-roi.columns'));
+        $this->assertTrue(strpos($blade, '</form>') < strpos($blade, 'id="sheetColumnToggleBtn"'));
+        $this->assertTrue(strpos($blade, 'id="sheetColumnToggleBtn"') < strpos($blade, 'id="per_page"'));
+
+        $toggleable = EoiRoiSheetPresenter::toggleableTableColumns();
+        $expected = array_merge(EoiRoiSheetPresenter::lockedTableColumns(), array_keys($toggleable));
+
+        preg_match_all('/<th data-sheet-col="([a-z_]+)"/', $blade, $headers);
+        preg_match_all('/<td data-sheet-col="([a-z_]+)"/', $blade, $cells);
+        $this->assertSame($expected, $headers[1]);
+        $this->assertSame($expected, $cells[1]);
+
+        foreach ($toggleable as $key => $label) {
+            $this->assertMatchesRegularExpression('/<th data-sheet-col="'.$key.'"[^>]*>'.preg_quote($label, '/').'<\/th>/', $blade);
+            $this->assertSame(2, substr_count($blade, "\$sheetColClass('".$key."')"));
+        }
+
+        foreach (['client_name', 'eoi_number', 'occupation', 'individual_points', 'submission_date', 'eoi_status'] as $sort) {
+            $this->assertStringContainsString('data-sort="'.$sort.'"', $blade);
+        }
+    }
+
+    #[Test]
+    public function column_preferences_are_saved_separately_from_the_pr_sheet(): void
+    {
+        session(['visa_application_sheet_column_preferences' => ['visa']]);
+        $controller = $this->columnController(true);
+
+        $response = $controller->saveSheetColumns($this->columnRequest(['visible_columns' => ['alert', 'roi', 'alert']]));
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(['success' => true, 'visible_columns' => ['alert', 'roi']], $response->getData(true));
+        $this->assertSame(['alert', 'roi'], session('eoi_roi_sheet_column_preferences'));
+        $this->assertSame(['visa'], session('visa_application_sheet_column_preferences'));
+
+        $controller->saveSheetColumns($this->columnRequest([]));
+        $this->assertTrue(session()->has('eoi_roi_sheet_column_preferences'));
+        $this->assertSame([], session('eoi_roi_sheet_column_preferences'));
+    }
+
+    #[Test]
+    public function column_preferences_reject_unknown_columns(): void
+    {
+        $this->expectException(ValidationException::class);
+
+        $this->columnController(true)->saveSheetColumns($this->columnRequest(['visible_columns' => ['client']]));
+    }
+
+    #[Test]
+    public function column_preferences_require_sheet_access(): void
+    {
+        $response = $this->columnController(false)->saveSheetColumns($this->columnRequest(['visible_columns' => ['alert']]));
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertFalse(session()->has('eoi_roi_sheet_column_preferences'));
+    }
+
+    #[Test]
     public function insights_view_still_links_back_to_the_list_sheet(): void
     {
         $insights = (string) file_get_contents(base_path('resources/views/crm/clients/sheets/eoi-roi-insights.blade.php'));
@@ -136,5 +206,22 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString("route('clients.sheets.eoi-roi'", $insights);
         $this->assertStringContainsString("route('clients.sheets.eoi-roi.insights'", $insights);
         $this->assertTrue(Route::has('clients.sheets.eoi-roi.insights'));
+    }
+
+    private function columnController(bool $allowed): EoiRoiSheetController
+    {
+        $controller = Mockery::mock(EoiRoiSheetController::class)->makePartial()->shouldAllowMockingProtectedMethods();
+        $controller->shouldReceive('hasModuleAccess')->andReturn(true);
+        $controller->shouldReceive('canAccessCrmSheet')->with('eoi-roi')->andReturn($allowed);
+
+        return $controller;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function columnRequest(array $input): Request
+    {
+        return Request::create('/clients/sheets/eoi-roi/columns', 'POST', $input);
     }
 }

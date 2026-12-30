@@ -231,7 +231,7 @@ return [
     ],
 
     'pr' => [
-        'title' => 'PR Application Sheet',
+        'title' => 'Visa Application Sheet',
         'route' => 'clients.sheets.visa-type',
         'reference_table' => 'client_matter_references',
         'reference_type' => 'pr',

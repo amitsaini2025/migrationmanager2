@@ -67,6 +67,7 @@ Route::get('/clients/partner-eoi-data/{partnerId}', [ClientPersonalDetailsContro
 Route::get('/eoi-dashboard', [EoiDashboardController::class, 'index'])->name('eoi-dashboard');
 Route::get('/clients/sheets/eoi-roi', [EoiRoiSheetController::class, 'index'])->name('clients.sheets.eoi-roi');
 Route::get('/clients/sheets/eoi-roi/insights', [EoiRoiSheetController::class, 'insights'])->name('clients.sheets.eoi-roi.insights');
+Route::post('/clients/sheets/eoi-roi/columns', [EoiRoiSheetController::class, 'saveSheetColumns'])->name('clients.sheets.eoi-roi.columns');
 Route::post('/clients/sheets/eoi-roi/{eoiId}/toggle-pin', [EoiRoiSheetController::class, 'togglePin'])->name('clients.sheets.eoi-roi.toggle-pin');
 Route::post('/clients/sheets/eoi-roi/{eoiId}/comment', [EoiRoiSheetController::class, 'updateComment'])->name('clients.sheets.eoi-roi.comment');
 Route::post('/clients/sheets/eoi-roi/{eoiId}/sheet-field', [EoiRoiSheetController::class, 'updateSheetField'])->name('clients.sheets.eoi-roi.sheet-field');
@@ -81,6 +82,11 @@ Route::get('/clients/sheets/lmt/companies', [LmtSheetController::class, 'compani
 Route::get('/clients/sheets/lmt/companies/{company}/matters', [LmtSheetController::class, 'matters'])->name('clients.sheets.lmt.matters');
 Route::get('/clients/sheets/lmt/matters/{matter}', [LmtSheetController::class, 'show'])->name('clients.sheets.lmt.show');
 Route::post('/clients/sheets/lmt', [LmtSheetController::class, 'store'])->name('clients.sheets.lmt.store');
+
+Route::post('/clients/sheets/pr/sheet-field', [VisaTypeSheetController::class, 'updateVisaApplicationSheetField'])
+    ->name('clients.sheets.visa-application.sheet-field');
+Route::post('/clients/sheets/pr/columns', [VisaTypeSheetController::class, 'saveVisaApplicationSheetColumns'])
+    ->name('clients.sheets.visa-application.columns');
 
 Route::get('/clients/sheets/{visaType}', [VisaTypeSheetController::class, 'index'])
     ->where('visaType', CrmSheets::visaTypeRoutePattern())

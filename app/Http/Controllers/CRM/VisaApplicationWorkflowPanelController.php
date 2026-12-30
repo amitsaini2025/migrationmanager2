@@ -69,6 +69,7 @@ class VisaApplicationWorkflowPanelController extends Controller
             'resultDate' => 'nullable|date',
             'reviewDue' => 'nullable|date',
             'person_responsible' => 'nullable|integer',
+            'nextAction' => 'nullable|string|max:500',
         ]);
 
         VisaApplicationWorkflowPanel::saveFields($matter, $client, $validated);

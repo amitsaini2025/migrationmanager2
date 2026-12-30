@@ -157,6 +157,12 @@ class EoiRoiSheetController extends Controller
             $activeChip = 'active';
         }
         $sortBy = $this->resolvedSheetSort($request);
+        $sheetToggleableColumns = EoiRoiSheetPresenter::toggleableTableColumns();
+        $sheetVisibleColumns = session()->has('eoi_roi_sheet_column_preferences')
+            ? EoiRoiSheetPresenter::normalizeVisibleTableColumns(
+                (array) session('eoi_roi_sheet_column_preferences', [])
+            )
+            : array_keys($sheetToggleableColumns);
 
         return view('crm.clients.sheets.eoi-roi', compact(
             'rows',
@@ -171,8 +177,36 @@ class EoiRoiSheetController extends Controller
             'chips',
             'activeChip',
             'sortBy',
-            'clientFileCount'
+            'clientFileCount',
+            'sheetToggleableColumns',
+            'sheetVisibleColumns'
         ));
+    }
+
+    /**
+     * Remember which EOI/ROI sheet columns the user wants to see.
+     */
+    public function saveSheetColumns(Request $request): JsonResponse
+    {
+        if (! $this->hasModuleAccess('20') || ! $this->canAccessCrmSheet('eoi-roi')) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $allowed = implode(',', array_keys(EoiRoiSheetPresenter::toggleableTableColumns()));
+        $validated = $request->validate([
+            'visible_columns' => ['nullable', 'array'],
+            'visible_columns.*' => ['string', 'in:'.$allowed],
+        ]);
+
+        $visibleColumns = EoiRoiSheetPresenter::normalizeVisibleTableColumns(
+            $validated['visible_columns'] ?? []
+        );
+        session(['eoi_roi_sheet_column_preferences' => $visibleColumns]);
+
+        return response()->json([
+            'success' => true,
+            'visible_columns' => $visibleColumns,
+        ]);
     }
 
     /**

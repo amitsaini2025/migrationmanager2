@@ -156,6 +156,8 @@
         // Points subclass selector
         $('#points-subclass-selector').on('change', handleSubclassChange);
 
+        bindEoiEmailDropzone();
+
         // OLD: Map to Visa Documents buttons - REMOVED (now using compose modal)
         // $(document).on('click', '.eoi-map-doc-btn', function() {
             // const categoryName = $(this).data('visa-category');
@@ -1440,6 +1442,8 @@
         
         // Load visa documents for attachment selection
         loadEoiVisaDocuments(currentCompose.clientId, eoiNumber);
+
+        resetEoiExtraEmailFiles();
     };
 
     /**
@@ -1578,16 +1582,158 @@
         updateEoiAttachmentSummary();
     }
 
+    const EOI_EMAIL_ALLOWED_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'];
+    let eoiExtraEmailFiles = [];
+
+    function resetEoiExtraEmailFiles() {
+        eoiExtraEmailFiles = [];
+        $('#eoi-email-upload-input').val('');
+        renderEoiExtraEmailFiles();
+        updateEoiAttachmentSummary();
+    }
+
+    function eoiFileExtension(fileName) {
+        const parts = String(fileName || '').toLowerCase().split('.');
+        return parts.length > 1 ? parts.pop() : '';
+    }
+
+    function addEoiExtraEmailFiles(fileList) {
+        const incoming = Array.from(fileList || []);
+        if (incoming.length === 0) {
+            return;
+        }
+
+        const visaCount = $('.eoi-attachment-checkbox:checked').length;
+        incoming.forEach(function(file) {
+            const extension = eoiFileExtension(file.name);
+            if (EOI_EMAIL_ALLOWED_EXTENSIONS.indexOf(extension) === -1) {
+                showNotification(file.name + ' is not an allowed file type.', 'error');
+                return;
+            }
+
+            if (file.size > (25 * 1048576)) {
+                showNotification(file.name + ' exceeds the 25MB file limit.', 'error');
+                return;
+            }
+
+            const alreadyAdded = eoiExtraEmailFiles.some(function(existing) {
+                return existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified;
+            });
+            if (alreadyAdded) {
+                return;
+            }
+
+            if ((visaCount + eoiExtraEmailFiles.length) >= 10) {
+                showNotification('Maximum 10 attachments allowed. Please deselect some documents or remove uploaded files.', 'error');
+                return;
+            }
+
+            eoiExtraEmailFiles.push(file);
+        });
+
+        renderEoiExtraEmailFiles();
+        updateEoiAttachmentSummary();
+    }
+
+    function renderEoiExtraEmailFiles() {
+        const $list = $('#eoi-email-upload-list');
+        if (!$list.length) {
+            return;
+        }
+
+        if (eoiExtraEmailFiles.length === 0) {
+            $list.empty();
+            return;
+        }
+
+        const html = eoiExtraEmailFiles.map(function(file, index) {
+            const sizeMb = (file.size / 1048576).toFixed(2);
+            return '<div class="eoi-email-upload-item">' +
+                '<span>' + escapeHtml(file.name) + ' <small class="eoi-attachment-meta">(' + sizeMb + ' MB)</small></span>' +
+                '<button type="button" class="eoi-email-upload-remove" data-index="' + index + '">Remove</button>' +
+                '</div>';
+        }).join('');
+
+        $list.html(html);
+    }
+
+    function bindEoiEmailDropzone() {
+        const $dropzone = $('#eoi-email-dropzone');
+        const $input = $('#eoi-email-upload-input');
+        if (!$dropzone.length || !$input.length) {
+            return;
+        }
+
+        $dropzone.on('click', function(event) {
+            if ($(event.target).is('button, .eoi-email-upload-remove')) {
+                return;
+            }
+            $input.trigger('click');
+        });
+
+        $dropzone.on('keydown', function(event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                $input.trigger('click');
+            }
+        });
+
+        $input.on('click', function(event) {
+            event.stopPropagation();
+        });
+
+        $input.on('change', function() {
+            addEoiExtraEmailFiles(this.files);
+            $input.val('');
+        });
+
+        $dropzone.on('dragenter dragover', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            $dropzone.addClass('is-dragover');
+        });
+
+        $dropzone.on('dragleave dragend drop', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            $dropzone.removeClass('is-dragover');
+        });
+
+        $dropzone.on('drop', function(event) {
+            const files = event.originalEvent && event.originalEvent.dataTransfer
+                ? event.originalEvent.dataTransfer.files
+                : null;
+            addEoiExtraEmailFiles(files);
+        });
+
+        $(document).on('click', '.eoi-email-upload-remove', function() {
+            const index = parseInt($(this).data('index'), 10);
+            if (!Number.isNaN(index)) {
+                eoiExtraEmailFiles.splice(index, 1);
+                renderEoiExtraEmailFiles();
+                updateEoiAttachmentSummary();
+            }
+        });
+
+        $(document).on('change', '.eoi-attachment-checkbox', function() {
+            updateEoiAttachmentSummary();
+        });
+    }
+
     /**
      * Update attachment summary (count and size)
      */
     function updateEoiAttachmentSummary() {
         const checked = $('.eoi-attachment-checkbox:checked');
-        const count = checked.length;
+        const count = checked.length + eoiExtraEmailFiles.length;
         let totalSize = 0;
         
         checked.each(function() {
             totalSize += parseFloat($(this).data('size')) || 0;
+        });
+
+        eoiExtraEmailFiles.forEach(function(file) {
+            totalSize += (file.size / 1048576);
         });
         
         totalSize = totalSize.toFixed(2);
@@ -1625,19 +1771,24 @@
             return;
         }
         
-        if (documentIds.length > 10) {
-            showNotification('Maximum 10 attachments allowed. Please deselect some documents.', 'error');
+        eoiExtraEmailFiles.forEach(function(file) {
+            totalSize += (file.size / 1048576);
+        });
+        const attachmentCount = documentIds.length + eoiExtraEmailFiles.length;
+
+        if (attachmentCount > 10) {
+            showNotification('Maximum 10 attachments allowed. Please deselect some documents or remove uploaded files.', 'error');
             return;
         }
         
         if (totalSize > 25) {
-            showNotification(`Total attachment size (${totalSize.toFixed(2)} MB) exceeds 25MB limit. Please deselect some documents.`, 'error');
+            showNotification(`Total attachment size (${totalSize.toFixed(2)} MB) exceeds 25MB limit. Please deselect some documents or remove uploaded files.`, 'error');
             return;
         }
         
         // Confirm send
-        const confirmMsg = documentIds.length > 0 
-            ? `Send email with ${documentIds.length} attachment(s) (${totalSize.toFixed(2)} MB)?`
+        const confirmMsg = attachmentCount > 0 
+            ? `Send email with ${attachmentCount} attachment(s) (${totalSize.toFixed(2)} MB)?`
             : 'Send email without attachments?';
         
         if (!confirm(confirmMsg)) {
@@ -1648,19 +1799,33 @@
         const $btn = $('#btn-eoi-send-email');
         $btn.prop('disabled', true).html((typeof crmIconLegacy === 'function' ? crmIconLegacy('fas fa-spinner fa-spin') : '<i class="fas fa-spinner fa-spin"></i>') + ' Sending...');
         
+        const formData = new FormData();
+        formData.append('_token', $('meta[name="csrf-token"]').attr('content') || '');
+        formData.append('subject', subject);
+        if (body) {
+            formData.append('body', body);
+        }
+        documentIds.forEach(function(id) {
+            formData.append('document_ids[]', String(id));
+        });
+        eoiExtraEmailFiles.forEach(function(file) {
+            formData.append('extra_attachments[]', file);
+        });
+
         // Send AJAX request
         $.ajax({
             url: `/clients/${currentCompose.clientId}/eoi-roi/${currentCompose.eoiId}/send-email`,
             method: 'POST',
-            data: {
-                _token: $('meta[name="csrf-token"]').attr('content'),
-                subject: subject,
-                body: body || null,
-                document_ids: documentIds
+            data: formData,
+            processData: false,
+            contentType: false,
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
             },
             success: function(response) {
                 showNotification(response.message || 'Email sent successfully!', 'success');
                 $('#eoi-compose-modal').modal('hide');
+                resetEoiExtraEmailFiles();
                 
                 // Refresh EOI list to show updated status
                 state.workflowEoiId = currentCompose.eoiId;
@@ -1668,7 +1833,14 @@
                 loadWorkflowSection(currentCompose.eoiId);
             },
             error: function(xhr) {
-                const msg = xhr.responseJSON?.message || 'Failed to send email. Please try again.';
+                const errors = xhr.responseJSON && xhr.responseJSON.errors ? xhr.responseJSON.errors : null;
+                let msg = xhr.responseJSON?.message || 'Failed to send email. Please try again.';
+                if (errors) {
+                    const firstError = Object.values(errors)[0];
+                    if (Array.isArray(firstError) && firstError[0]) {
+                        msg = firstError[0];
+                    }
+                }
                 showNotification(msg, 'error');
             },
             complete: function() {

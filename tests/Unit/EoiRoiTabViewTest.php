@@ -59,4 +59,22 @@ class EoiRoiTabViewTest extends TestCase
         $this->assertStringContainsString('class="eoi-attachment-meta"', $js);
         $this->assertStringNotContainsString('<small class="text-muted">${doc.category}', $js);
     }
+
+    #[Test]
+    public function eoi_compose_modal_includes_email_only_drag_and_drop_upload(): void
+    {
+        $blade = (string) file_get_contents(base_path('resources/views/crm/clients/tabs/eoi_roi.blade.php'));
+        $js = (string) file_get_contents(base_path('public/js/clients/eoi-roi.js'));
+        $controller = (string) file_get_contents(base_path('app/Http/Controllers/CRM/ClientEoiRoiController.php'));
+
+        $this->assertStringContainsString('id="eoi-email-dropzone"', $blade);
+        $this->assertStringContainsString('Upload documents for this email only', $blade);
+        $this->assertStringContainsString('They are not saved to Visa Documents.', $blade);
+        $this->assertStringContainsString("formData.append('extra_attachments[]', file);", $js);
+        $this->assertStringContainsString('processData: false', $js);
+        $this->assertStringContainsString("'extra_attachments.*'", $controller);
+        $this->assertStringContainsString("'extensions:'", $controller);
+        $this->assertStringContainsString('EoiEmailUploadedAttachments::toMailAttachments', $controller);
+        $this->assertStringNotContainsString('Document::create', $controller);
+    }
 }

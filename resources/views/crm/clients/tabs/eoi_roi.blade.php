@@ -392,6 +392,15 @@
                                         @icon('fa-paperclip') Maximum 10 documents, 25MB total
                                         <span id="eoi-attachment-summary" class="ml-2"></span>
                                     </small>
+                                    <div class="mt-3">
+                                        <label for="eoi-email-upload-input">Upload documents for this email only</label>
+                                        <div id="eoi-email-dropzone" class="eoi-email-dropzone" tabindex="0" role="button" aria-controls="eoi-email-upload-input">
+                                            <input type="file" id="eoi-email-upload-input" class="eoi-email-upload-input" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png">
+                                            <div class="eoi-email-dropzone-title">Drag and drop files here, or click to browse</div>
+                                            <small class="eoi-attachment-meta">These files are attached to this email only. They are not saved to Visa Documents.</small>
+                                        </div>
+                                        <div id="eoi-email-upload-list" class="eoi-email-upload-list"></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -975,8 +984,55 @@
 
 /* Compose modal is light. Global .text-muted is forced white, so keep this popup readable. */
 #eoi-compose-modal .text-muted,
-#eoi-compose-modal #eoi-attachment-list .eoi-attachment-meta {
+#eoi-compose-modal #eoi-attachment-list .eoi-attachment-meta,
+#eoi-compose-modal .eoi-attachment-meta {
     color: #6c757d !important;
+}
+
+.eoi-email-dropzone {
+    border: 1px dashed #adb5bd;
+    border-radius: 6px;
+    background: #f8f9fa;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.eoi-email-dropzone.is-dragover {
+    border-color: #2f57ab;
+    background: #eef3fb;
+}
+
+.eoi-email-dropzone-title {
+    font-weight: 600;
+    color: #343a40;
+    margin-bottom: 4px;
+}
+
+.eoi-email-upload-input {
+    display: none;
+}
+
+.eoi-email-upload-list {
+    margin-top: 8px;
+}
+
+.eoi-email-upload-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid #e9ecef;
+    color: #343a40;
+}
+
+.eoi-email-upload-item button {
+    border: 0;
+    background: transparent;
+    color: #a32f1e;
+    font-weight: 600;
+    cursor: pointer;
 }
 </style>
 

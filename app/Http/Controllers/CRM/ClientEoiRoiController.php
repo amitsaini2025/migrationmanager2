@@ -23,6 +23,7 @@ use App\Services\Points2027Calculator;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
 use App\Support\EoiConfirmationSubject;
+use App\Support\EoiEmailUploadedAttachments;
 use App\Support\EoiRoiFormRules;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -533,12 +534,19 @@ class ClientEoiRoiController extends Controller
                 'body' => 'nullable|string|max:100000',
                 'document_ids' => 'nullable|array|max:10',
                 'document_ids.*' => 'integer|exists:documents,id',
+                'extra_attachments' => 'nullable|array|max:'.EoiEmailUploadedAttachments::MAX_FILES,
+                'extra_attachments.*' => [
+                    'file',
+                    'max:'.EoiEmailUploadedAttachments::MAX_FILE_KB,
+                    'extensions:'.implode(',', EoiEmailUploadedAttachments::ALLOWED_EXTENSIONS),
+                    'mimes:'.implode(',', EoiEmailUploadedAttachments::ALLOWED_EXTENSIONS),
+                ],
             ]);
 
             if ($validator->fails()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Validation failed',
+                    'message' => $validator->errors()->first() ?: 'Validation failed',
                     'errors' => $validator->errors(),
                 ], 422);
             }
@@ -559,6 +567,18 @@ class ClientEoiRoiController extends Controller
                 ], 400);
             }
 
+            $documentIds = $request->input('document_ids', []);
+            if (! is_array($documentIds)) {
+                $documentIds = [];
+            }
+            $uploadedFiles = EoiEmailUploadedAttachments::normalize($request->file('extra_attachments'));
+            if ((count($documentIds) + count($uploadedFiles)) > EoiEmailUploadedAttachments::MAX_FILES) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Maximum 10 attachments allowed. Please deselect some documents or remove uploaded files.',
+                ], 422);
+            }
+
             $isResend = ! empty($eoiReference->confirmation_email_sent_at);
 
             $subject = $request->input('subject');
@@ -574,24 +594,38 @@ class ClientEoiRoiController extends Controller
                 $eoiReference->client_confirmation_token = Str::random(64);
             }
 
-            $eoiReference->confirmation_email_sent_at = Carbon::now();
-            $eoiReference->client_confirmation_status = 'pending';
-            $eoiReference->save();
-
             // Get attachments from selected document IDs (NEW - replaces category-based logic)
-            $documentIds = $request->input('document_ids', []);
             $attachmentsData = $this->buildAttachmentsFromIds($client, $documentIds);
 
-            // Check total attachment size
-            if ($attachmentsData['total_size_mb'] > 25) {
+            try {
+                $uploadedAttachments = EoiEmailUploadedAttachments::toMailAttachments($uploadedFiles);
+            } catch (\RuntimeException $e) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Total attachment size ('.$attachmentsData['total_size_mb'].'MB) exceeds 25MB limit.',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            $totalSizeBytes = (int) $attachmentsData['total_size_bytes'] + $uploadedAttachments['total_size_bytes'];
+            $totalSizeMb = round($totalSizeBytes / 1048576, 2);
+
+            // Check total attachment size before marking the email as sent
+            if ($totalSizeBytes > EoiEmailUploadedAttachments::MAX_TOTAL_BYTES) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Total attachment size ('.$totalSizeMb.'MB) exceeds 25MB limit.',
                 ], 400);
             }
 
-            $attachments = $attachmentsData['attachments'];
+            $attachments = array_merge($attachmentsData['attachments'], $uploadedAttachments['attachments']);
             $attachmentLabels = $attachmentsData['labels'];
+            if ($uploadedAttachments['attachments'] !== []) {
+                $attachmentLabels[] = 'Uploaded';
+            }
+
+            $eoiReference->confirmation_email_sent_at = Carbon::now();
+            $eoiReference->client_confirmation_status = 'pending';
+            $eoiReference->save();
 
             // Use custom body if provided, otherwise use default view
             $body = $request->input('body');
@@ -630,7 +664,7 @@ class ClientEoiRoiController extends Controller
             $this->logActivity(
                 $client->id,
                 "EOI Confirmation Email {$action}",
-                "Confirmation email {$action} to {$client->email} for EOI #{$eoiReference->EOI_number} with ".count($documentIds).' attachment(s)',
+                "Confirmation email {$action} to {$client->email} for EOI #{$eoiReference->EOI_number} with ".count($attachments).' attachment(s)',
                 'email'
             );
 
@@ -880,12 +914,12 @@ class ClientEoiRoiController extends Controller
     /**
      * Build attachments from selected document IDs (replaces category-based logic for compose modal)
      *
-     * @return array{attachments: array, labels: array, total_size_mb: float}
+     * @return array{attachments: array, labels: array, total_size_mb: float, total_size_bytes: int}
      */
     protected function buildAttachmentsFromIds(Admin $client, array $documentIds): array
     {
         if (empty($documentIds)) {
-            return ['attachments' => [], 'labels' => [], 'total_size_mb' => 0];
+            return ['attachments' => [], 'labels' => [], 'total_size_mb' => 0, 'total_size_bytes' => 0];
         }
 
         // Fetch documents - validate they belong to this client
@@ -973,6 +1007,7 @@ class ClientEoiRoiController extends Controller
             'attachments' => $attachments,
             'labels' => $labelsUsed,
             'total_size_mb' => $totalSizeMb,
+            'total_size_bytes' => $totalSizeBytes,
         ];
     }
 

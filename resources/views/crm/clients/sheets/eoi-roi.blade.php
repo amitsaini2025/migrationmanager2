@@ -119,7 +119,7 @@
                     <form action="{{ route('clients.sheets.eoi-roi') }}" method="get" id="filterForm">
                         <input type="hidden" name="per_page" value="{{ $perPage }}">
                         <input type="hidden" name="chip" id="chip" value="{{ $activeChip }}">
-                        <div class="gsm-filter-bar">
+                        <div class="gsm-ga">
                             <label class="f" for="search">Search
                                 <input id="search" name="search" type="search" value="{{ request('search') }}" placeholder="Name, ID, EOI, occupation">
                             </label>
@@ -170,14 +170,13 @@
                             <label class="f" for="state">State
                                 <select id="state" name="state">
                                     <option value="">All states</option>
-                                    @foreach(['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA', 'FED', 'Offshore'] as $state)
-                                        <option value="{{ $state }}" {{ request('state') === $state || (is_array(request('state')) && in_array($state, request('state'))) ? 'selected' : '' }}>{{ $state }}</option>
+                                    @foreach(['ACT' => 'ACT', 'NSW' => 'NSW', 'NT' => 'NT', 'QLD' => 'QLD', 'SA' => 'SA', 'TAS' => 'TAS', 'VIC' => 'VIC', 'WA' => 'WA', 'FED' => 'Federal', 'Offshore' => 'Offshore'] as $stateValue => $stateLabel)
+                                        <option value="{{ $stateValue }}" {{ request('state') === $stateValue || (is_array(request('state')) && in_array($stateValue, request('state'))) ? 'selected' : '' }}>{{ $stateLabel }}</option>
                                     @endforeach
                                 </select>
                             </label>
                             <label class="f" for="sort_by">Sort by
                                 <select id="sort_by" name="sort_by">
-                                    <option value="submission" {{ $sortBy === 'submission' ? 'selected' : '' }}>Submission date</option>
                                     <option value="urgent" {{ $sortBy === 'urgent' ? 'selected' : '' }}>Most urgent</option>
                                     <option value="name" {{ $sortBy === 'name' ? 'selected' : '' }}>Client name</option>
                                     <option value="stage" {{ $sortBy === 'stage' ? 'selected' : '' }}>Stage</option>
@@ -192,7 +191,6 @@
                                     <button type="button" data-chip="{{ $chipKey }}" aria-pressed="{{ $activeChip === $chipKey ? 'true' : 'false' }}">{{ $chipLabel }}</button>
                                 @endforeach
                             </div>
-                            <a href="{{ route('clients.sheets.eoi-roi', ['per_page' => $perPage]) }}" class="btn" id="resetFilters">Reset</a>
                         </div>
                     </form>
                 </section>
@@ -200,6 +198,7 @@
                 <section class="gsm-card">
                     <div class="gsm-row" style="margin-bottom:12px">
                         <b>{{ \App\Support\EoiRoiSheetPresenter::listingCount((int) $clientFileCount, (int) $rows->total()) }}</b>
+                        <a href="{{ route('clients.sheets.eoi-roi', ['per_page' => $perPage]) }}" class="btn" id="resetFilters">Clear filters</a>
                         <span class="gsm-mut gsm-sm">Follow-up and next action can be edited in the sheet.</span>
                         <div class="gsm-right gsm-row per-page-control">
                             <div class="sheet-column-toggle">
@@ -256,7 +255,7 @@
                                 <tbody>
                                     @if($rows->isEmpty())
                                         <tr>
-                                            <td colspan="{{ $emptyColspan }}" class="text-center text-muted py-4">No EOI/ROI records found matching your criteria.</td>
+                                            <td colspan="{{ $emptyColspan }}" class="text-center text-muted py-4">No files match these filters.</td>
                                         </tr>
                                     @else
                                         @foreach($rows as $row)
@@ -267,6 +266,11 @@
                                                     'client_unique_matter_ref_no' => $row->matter_id,
                                                     'tab' => 'eoiroi'
                                                 ]);
+                                                $workflowPageUrl = route('clients.detail', [
+                                                    'client_id' => $encodedClientId,
+                                                    'client_unique_matter_ref_no' => $row->matter_id,
+                                                    'tab' => 'workflow'
+                                                ]);
                                                 $subclasses = json_decode($row->eoi_subclasses ?? '[]', true) ?? [];
                                                 $states = is_array($row->eoi_states ?? null) ? $row->eoi_states : (json_decode($row->eoi_states ?? '[]', true) ?: []);
                                                 if (empty($states) && !empty($row->EOI_state ?? null)) {
@@ -274,7 +278,7 @@
                                                 }
                                                 $roi = data_get($row, 'EOI_ROI') ?? data_get($row, 'eoi_roi');
                                                 $status = data_get($row, 'eoi_status');
-                                                $alert = $row->alert ?? ['label' => '', 'pill' => '', 'text' => ''];
+                                                $alert = $row->alert ?? ['label' => '', 'pill' => '', 'text' => '', 'extra' => 0];
                                                 $workflow = $row->workflow ?? ['label' => '—', 'pill' => ''];
                                                 $sheetComment = trim((string) ($row->sheet_comments ?? ''));
                                                 $clientName = trim(($row->first_name ?? '').' '.($row->last_name ?? ''));
@@ -304,24 +308,34 @@
                                                 <td data-sheet-col="alert" class="alert-cell {{ trim($sheetColClass('alert')) }}">
                                                     @if(!empty($alert['text']))
                                                         <span class="gsm-pill {{ $alert['pill'] }}">{{ $alert['label'] }}</span>
-                                                        <div class="gsm-sm">{{ $alert['text'] }}</div>
+                                                        <div class="gsm-sm">{{ $alert['text'] }}@if(($alert['extra'] ?? 0) > 0) <span class="gsm-mut">+{{ $alert['extra'] }} more</span>@endif</div>
                                                     @endif
                                                 </td>
                                                 <td data-sheet-col="eoi_ref" class="{{ trim($sheetColClass('eoi_ref')) }}">{{ \App\Support\EoiRoiSheetPresenter::eoiRefDisplay($row->EOI_number ?? null) }}</td>
                                                 <td data-sheet-col="subclasses" class="{{ trim($sheetColClass('subclasses')) }}">{{ !empty($subclasses) ? implode(', ', $subclasses) : '—' }}</td>
-                                                <td data-sheet-col="states" class="{{ trim($sheetColClass('states')) }}">{{ !empty($states) ? implode(', ', $states) : '—' }}</td>
+                                                <td data-sheet-col="states" class="{{ trim($sheetColClass('states')) }}">{{ \App\Support\EoiRoiSheetPresenter::statesDisplay($states) ?: '—' }}</td>
                                                 <td data-sheet-col="occupation" class="occ-cell {{ trim($sheetColClass('occupation')) }}">{{ $row->EOI_occupation ?: '—' }}</td>
-                                                <td data-sheet-col="points" class="{{ trim($sheetColClass('points')) }}"><b>{{ \App\Support\EoiRoiSheetPresenter::pointsDisplay($row->individual_points ?? null) }}</b></td>
+                                                <td data-sheet-col="points" class="{{ trim($sheetColClass('points')) }}">
+                                                    <b>{{ \App\Support\EoiRoiSheetPresenter::pointsDisplay($row->individual_points ?? null) }}</b>
+                                                    @if(!empty($row->calculated_points))
+                                                        <br><a class="gsm-pill r" style="text-decoration:none" href="{{ $eoiPageUrl }}">{{ \App\Support\EoiRoiSheetPresenter::calculatedPointsNote($row->calculated_points) }}</a>
+                                                    @endif
+                                                </td>
                                                 <td data-sheet-col="submission" class="{{ trim($sheetColClass('submission')) }}">{{ $row->EOI_submission_date ? \Carbon\Carbon::parse($row->EOI_submission_date)->format('d/m/Y') : '—' }}</td>
-                                                <td data-sheet-col="roi" class="roi-cell {{ trim($sheetColClass('roi')) }}">{{ \App\Support\EoiRoiSheetPresenter::roiDisplay($roi) }}</td>
+                                                <td data-sheet-col="roi" class="roi-cell {{ trim($sheetColClass('roi')) }}">{{ \App\Support\EoiRoiSheetPresenter::roiDisplay($roi, data_get($row, 'roi_required')) }}</td>
                                                 <td data-sheet-col="status" class="{{ trim($sheetColClass('status')) }}">
                                                     @if($status)
-                                                        <span class="gsm-pill {{ \App\Support\EoiRoiSheetPresenter::statusPill($status) }}">{{ ucfirst($status) }}</span>
+                                                        <span class="gsm-pill {{ \App\Support\EoiRoiSheetPresenter::statusPill($status) }}">{{ \App\Support\EoiRoiSheetPresenter::statusLabel($status) }}</span>
                                                     @else
                                                         —
                                                     @endif
                                                 </td>
-                                                <td data-sheet-col="workflow_stage" class="workflow-cell {{ trim($sheetColClass('workflow_stage')) }}"><a href="{{ $eoiPageUrl }}" class="lnk">{{ $workflow['label'] }}</a></td>
+                                                <td data-sheet-col="workflow_stage" class="workflow-cell {{ trim($sheetColClass('workflow_stage')) }}">
+                                                    <a href="{{ $workflowPageUrl }}" class="lnk">{{ $workflow['label'] }}</a>
+                                                    @if(!empty($row->not_eligible))
+                                                        <div><span class="gsm-pill r">Not eligible</span></div>
+                                                    @endif
+                                                </td>
                                                 <td data-sheet-col="handling_office" class="{{ trim($sheetColClass('handling_office')) }}">{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->handling_office_name ?? null) }}</td>
                                                 <td data-sheet-col="migration_agent" class="{{ trim($sheetColClass('migration_agent')) }}">{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->officer_agent_name ?? null) }}</td>
                                                 <td data-sheet-col="person_assisting" class="{{ trim($sheetColClass('person_assisting')) }}">{{ \App\Support\EoiRoiSheetPresenter::assigneeDisplay($row->person_assisting_name ?? null) }}</td>
@@ -373,6 +387,15 @@ jQuery(document).ready(function($) {
         $('#chip').val($(this).data('chip'));
         $('#stage').val('');
         $('#filterForm').submit();
+    });
+
+    $('#stage').on('change', function() {
+        var stageLabel = $(this).find('option:selected').text();
+        if (stageLabel === 'File Closed') {
+            $('#chip').val('closed');
+        } else if ($('#chip').val() === 'closed') {
+            $('#chip').val('active');
+        }
     });
 
     $('#filterForm select').on('change', function() {

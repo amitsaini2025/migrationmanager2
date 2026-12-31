@@ -74,10 +74,10 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString('comment-cell-editable', $blade);
         $this->assertStringNotContainsString('>Insights</a>', $blade);
         $this->assertStringContainsString('id="resetFilters"', $blade);
-        $this->assertStringContainsString('class="gsm-filter-bar"', $blade);
+        $this->assertStringContainsString('class="gsm-ga"', $blade);
         $this->assertStringContainsString('class="gsm-chips-row"', $blade);
-        $this->assertStringContainsString('id="resetFilters">Reset</a>', $blade);
-        $this->assertStringContainsString('>Reset</a>', $blade);
+        $this->assertStringContainsString('id="resetFilters">Clear filters</a>', $blade);
+        $this->assertStringContainsString('>Clear filters</a>', $blade);
         $this->assertTrue(strpos($blade, 'id="chips"') < strpos($blade, 'id="resetFilters"'));
         $this->assertStringContainsString('id="per_page"', $blade);
         $this->assertStringContainsString('per-page-control', $blade);
@@ -97,11 +97,12 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringNotContainsString('name="officer"', $blade);
         $this->assertStringContainsString('name="state"', $blade);
         $this->assertStringContainsString('name="sort_by"', $blade);
-        $this->assertStringContainsString('value="submission"', $blade);
-        $this->assertStringContainsString('>Submission date</option>', $blade);
+        $this->assertStringNotContainsString('>Submission date</option>', $blade);
         $this->assertStringContainsString('value="urgent"', $blade);
         $this->assertStringContainsString('>Most urgent</option>', $blade);
-        $this->assertTrue(strpos($blade, 'value="submission"') < strpos($blade, 'value="urgent"'));
+        $this->assertStringContainsString("'FED' => 'Federal'", $blade);
+        $this->assertStringContainsString('No files match these filters.', $blade);
+        $this->assertStringContainsString("'tab' => 'workflow'", $blade);
         $this->assertStringContainsString('id="chips"', $blade);
         $this->assertStringNotContainsString('name="office[]"', $blade);
         $this->assertStringNotContainsString('name="eoi_status"', $blade);
@@ -117,7 +118,7 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString('EoiRoiWorkflowStages::sheetFilterStages()', $controller);
         $this->assertStringContainsString("\$request->get('per_page', 10)", $controller);
         $this->assertStringContainsString('[10, 20, 25, 50, 100, 200]', $controller);
-        $this->assertStringContainsString("\$request->input('sort_by', 'submission')", $controller);
+        $this->assertStringContainsString("\$request->input('sort_by', 'urgent')", $controller);
         $this->assertStringContainsString("'urgent' => \$query->orderByRaw(\$followUpSql.' ASC NULLS LAST')", $controller);
         $this->assertStringContainsString('EOI_submission_date{$eoiQuote} DESC', $controller);
         $this->assertStringNotContainsString('id="csv"', $blade);

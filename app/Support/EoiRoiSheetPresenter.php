@@ -40,13 +40,13 @@ class EoiRoiSheetPresenter
     }
 
     /**
-     * @return array{label: string, pill: string, text: string}
+     * @return array{label: string, pill: string, text: string, extra: int}
      */
     public static function alert(?string $warningsText): array
     {
         $text = trim((string) $warningsText);
         if ($text === '') {
-            return ['label' => '', 'pill' => '', 'text' => ''];
+            return ['label' => '', 'pill' => '', 'text' => '', 'extra' => 0];
         }
 
         $urgent = (bool) preg_match('/expir|overdue|due today|loses/i', $text);
@@ -55,14 +55,128 @@ class EoiRoiSheetPresenter
             'label' => $urgent ? 'Urgent' : 'Soon',
             'pill' => $urgent ? 'r' : 'a',
             'text' => $text,
+            'extra' => 0,
         ];
     }
 
-    public static function roiDisplay(mixed $roi): string
+    /**
+     * @param  list<array{severity?: int, text?: string}>  $alerts
+     * @return array{label: string, pill: string, text: string, extra: int}
+     */
+    public static function alertFromList(array $alerts): array
+    {
+        if ($alerts === []) {
+            return ['label' => '', 'pill' => '', 'text' => '', 'extra' => 0];
+        }
+
+        $first = $alerts[0];
+        $severity = (int) ($first['severity'] ?? 0);
+
+        return [
+            'label' => match (true) {
+                $severity >= 3 => 'Urgent',
+                $severity === 2 => 'Soon',
+                default => 'Check',
+            },
+            'pill' => match (true) {
+                $severity >= 3 => 'r',
+                $severity === 2 => 'a',
+                default => 'b',
+            },
+            'text' => (string) ($first['text'] ?? ''),
+            'extra' => max(0, count($alerts) - 1),
+        ];
+    }
+
+    public static function roiDisplay(mixed $roi, mixed $roiRequired = null): string
     {
         $roi = trim((string) $roi);
+        $required = trim((string) $roiRequired);
+
+        if ($required === 'Required') {
+            return $roi !== '' ? $roi : 'Pending';
+        }
+
+        if ($required === 'Not required') {
+            return 'N/A';
+        }
 
         return $roi !== '' ? $roi : 'Not set';
+    }
+
+    public static function calculatedPointsNote(mixed $calculated): string
+    {
+        $calculated = trim((string) $calculated);
+
+        return $calculated !== '' ? 'Calculated '.$calculated : '';
+    }
+
+    public static function statusLabel(?string $status): string
+    {
+        $status = trim((string) $status);
+
+        return $status !== '' ? Str::ucfirst(Str::lower($status)) : '';
+    }
+
+    /**
+     * @param  list<mixed>|string|null  $states
+     */
+    public static function statesDisplay(mixed $states): string
+    {
+        if (is_string($states) && $states !== '') {
+            $decoded = json_decode($states, true);
+            $states = is_array($decoded) ? $decoded : [$states];
+        }
+
+        if (! is_array($states) || $states === []) {
+            return '';
+        }
+
+        $labels = [];
+        foreach ($states as $state) {
+            $value = trim((string) $state);
+            if ($value === '') {
+                continue;
+            }
+            $labels[] = strtoupper($value) === 'FED' ? 'Federal' : $value;
+        }
+
+        return implode(', ', $labels);
+    }
+
+    public static function workflowStageLabel(?string $stageName): string
+    {
+        $name = trim((string) $stageName);
+        if ($name === '') {
+            return '—';
+        }
+
+        $index = array_search($name, EoiRoiWorkflowStages::htmlStageNames(), true);
+        if ($index === false) {
+            return $name;
+        }
+
+        return ($index + 1).'. '.$name;
+    }
+
+    public static function isNotEligible(mixed $workflowData): bool
+    {
+        if (is_string($workflowData) && $workflowData !== '') {
+            $decoded = json_decode($workflowData, true);
+            $workflowData = is_array($decoded) ? $decoded : [];
+        }
+
+        if (! is_array($workflowData)) {
+            return false;
+        }
+
+        if (! empty($workflowData['not_eligible'])) {
+            return true;
+        }
+
+        $flag = $workflowData['ne'] ?? null;
+
+        return is_array($flag) ? $flag !== [] : filled($flag);
     }
 
     public static function eoiRefDisplay(mixed $number): string
@@ -160,7 +274,7 @@ class EoiRoiSheetPresenter
 
     public static function statusPill(?string $status): string
     {
-        return match ($status) {
+        return match (Str::lower((string) $status)) {
             'invited', 'nominated' => 'g',
             'submitted' => 'solid',
             'withdrawn', 'expired', 'rejected' => 'r',
@@ -195,6 +309,7 @@ class EoiRoiSheetPresenter
             'review' => 'Review or follow-up due',
             'points' => 'Points or verification',
             'invited' => 'Invited',
+            'ne' => 'Not eligible',
             'closed' => 'Closed',
         ];
     }

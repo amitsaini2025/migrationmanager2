@@ -100,7 +100,7 @@ class EoiRoiSheetAssigneeFilterTest extends TestCase
             'person_responsible' => '12',
             'person_assisting' => '13',
             'chip' => 'active',
-            'sort_by' => 'submission',
+            'sort_by' => 'urgent',
         ]);
 
         $this->assertSame(4, $method->invoke($controller, $request));

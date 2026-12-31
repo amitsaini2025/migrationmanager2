@@ -13,20 +13,20 @@ use Tests\TestCase;
 class EoiRoiSheetChipFilterTest extends TestCase
 {
     #[Test]
-    public function points_chip_quotes_mixed_case_eoi_point_once_for_postgres(): void
+    public function alert_chips_do_not_query_mixed_case_eoi_point_in_sql(): void
     {
-        $sql = $this->postgresSqlForChip('points');
+        foreach (['action', 'review', 'points'] as $chip) {
+            $sql = $this->postgresSqlForChip($chip);
 
-        $this->assertStringContainsString('"eoi"."EOI_point" is null', $sql);
-        $this->assertStringContainsString('"eoi"."EOI_point" = ?', $sql);
-        $this->assertStringNotContainsString('"""EOI_point"""', $sql);
-        $this->assertStringNotContainsString('"EOI_point"', str_replace('"eoi"."EOI_point"', '', $sql));
+            $this->assertStringNotContainsString('EOI_point', $sql, "Chip [{$chip}] should not filter on EOI_point in SQL.");
+            $this->assertStringNotContainsString('"""', $sql, "Chip [{$chip}] should not double-quote identifiers.");
+        }
     }
 
     #[Test]
     public function other_sheet_chips_do_not_query_eoi_point(): void
     {
-        foreach (['active', 'action', 'monitor', 'review', 'invited', 'closed'] as $chip) {
+        foreach (['active', 'monitor', 'invited', 'ne', 'closed'] as $chip) {
             $sql = $this->postgresSqlForChip($chip);
 
             $this->assertStringNotContainsString('EOI_point', $sql, "Chip [{$chip}] should not filter on EOI_point.");

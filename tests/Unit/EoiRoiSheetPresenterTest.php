@@ -74,6 +74,9 @@ class EoiRoiSheetPresenterTest extends TestCase
 
         $this->assertSame('Not set', EoiRoiSheetPresenter::roiDisplay(null));
         $this->assertSame('E-318424', EoiRoiSheetPresenter::roiDisplay('E-318424'));
+        $this->assertSame('Pending', EoiRoiSheetPresenter::roiDisplay('', 'Required'));
+        $this->assertSame('N/A', EoiRoiSheetPresenter::roiDisplay('', 'Not required'));
+        $this->assertSame('VIC-1', EoiRoiSheetPresenter::roiDisplay('VIC-1', 'Required'));
         $this->assertSame('No number', EoiRoiSheetPresenter::eoiRefDisplay(''));
         $this->assertSame('E0034671058', EoiRoiSheetPresenter::eoiRefDisplay('E0034671058'));
         $this->assertSame('–', EoiRoiSheetPresenter::pointsDisplay(null));
@@ -87,7 +90,7 @@ class EoiRoiSheetPresenterTest extends TestCase
         $this->assertSame('All active', EoiRoiSheetPresenter::chips()['active']);
         $this->assertArrayNotHasKey('all', EoiRoiSheetPresenter::chips());
         $this->assertSame(
-            ['All active', 'Needs action', 'Awaiting invitation', 'Review or follow-up due', 'Points or verification', 'Invited', 'Closed'],
+            ['All active', 'Needs action', 'Awaiting invitation', 'Review or follow-up due', 'Points or verification', 'Invited', 'Not eligible', 'Closed'],
             array_values(EoiRoiSheetPresenter::chips())
         );
         $this->assertContains('expired', EoiRoiSheetPresenter::closedStatuses());
@@ -111,5 +114,30 @@ class EoiRoiSheetPresenterTest extends TestCase
         $this->assertTrue(EoiRoiSheetPresenter::isTableColumnVisible('client', []));
         $this->assertFalse(EoiRoiSheetPresenter::isTableColumnVisible('alert', []));
         $this->assertTrue(EoiRoiSheetPresenter::isTableColumnVisible('alert', ['alert']));
+    }
+
+    #[Test]
+    public function html_sheet_display_helpers_match_the_reference_labels(): void
+    {
+        $this->assertSame('8. Awaiting Invitation & Monitoring', EoiRoiSheetPresenter::workflowStageLabel('Awaiting Invitation & Monitoring'));
+        $this->assertSame('Federal, VIC', EoiRoiSheetPresenter::statesDisplay(['FED', 'VIC']));
+        $this->assertSame('Submitted', EoiRoiSheetPresenter::statusLabel('submitted'));
+        $this->assertSame('Calculated 80 / 85', EoiRoiSheetPresenter::calculatedPointsNote('80 / 85'));
+        $this->assertTrue(EoiRoiSheetPresenter::isNotEligible(['ne' => ['reason' => 'Points below requirement']]));
+        $this->assertFalse(EoiRoiSheetPresenter::isNotEligible([]));
+
+        $alert = EoiRoiSheetPresenter::alertFromList([
+            ['severity' => 3, 'text' => 'Follow-up overdue'],
+            ['severity' => 2, 'text' => 'English test expires soon'],
+        ]);
+        $this->assertSame('Urgent', $alert['label']);
+        $this->assertSame('r', $alert['pill']);
+        $this->assertSame(1, $alert['extra']);
+
+        $check = EoiRoiSheetPresenter::alertFromList([
+            ['severity' => 1, 'text' => 'Australian study check'],
+        ]);
+        $this->assertSame('Check', $check['label']);
+        $this->assertSame('b', $check['pill']);
     }
 }

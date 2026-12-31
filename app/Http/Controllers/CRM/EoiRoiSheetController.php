@@ -8,11 +8,13 @@ use App\Models\ActivitiesLog;
 use App\Models\Admin;
 use App\Models\ClientEoiReference;
 use App\Models\Document;
+use App\Models\EoiWorkflowTask;
 use App\Models\Staff;
 use App\Models\VisaDocumentType;
 use App\Services\EmailConfigService;
 use App\Services\EoiClientConfirmationNotificationService;
 use App\Services\EoiRoiSheetFieldService;
+use App\Services\EoiRoiTabAlertService;
 use App\Services\EoiVerificationFingerprintService;
 use App\Services\ExpireSubmittedEoisService;
 use App\Services\PointsService;
@@ -28,6 +30,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -50,6 +53,7 @@ class EoiRoiSheetController extends Controller
         protected ExpireSubmittedEoisService $expireSubmittedEois,
         protected EoiRoiSheetFieldService $sheetFields,
         protected EoiVerificationFingerprintService $fingerprint,
+        protected EoiRoiTabAlertService $tabAlerts,
     ) {
         $this->pointsService = $pointsService;
         $this->emailConfigService = $emailConfigService;
@@ -87,13 +91,26 @@ class EoiRoiSheetController extends Controller
         // Apply filters
         $query = $this->applyFilters($query, $request);
 
-        $clientFileCount = (int) (clone $query)->distinct()->count('admins.id');
+        $chip = $this->resolvedSheetChip($request);
+        $alertChip = in_array($chip, ['action', 'review', 'points'], true);
 
-        // Apply sorting
-        $query = $this->applySorting($query, $request);
-
-        // Paginate
-        $rows = $query->paginate($perPage)->appends($request->except('page'));
+        if ($alertChip) {
+            $query = $this->applySorting($query, $request);
+            $filtered = $this->filterRowsByAlertChip($query->get(), $chip);
+            $clientFileCount = $filtered->pluck('client_id')->unique()->count();
+            $page = max(1, (int) $request->get('page', 1));
+            $rows = new LengthAwarePaginator(
+                $filtered->forPage($page, $perPage)->values(),
+                $filtered->count(),
+                $perPage,
+                $page,
+                ['path' => $request->url(), 'query' => $request->except('page')]
+            );
+        } else {
+            $clientFileCount = (int) (clone $query)->distinct()->count('admins.id');
+            $query = $this->applySorting($query, $request);
+            $rows = $query->paginate($perPage)->appends($request->except('page'));
+        }
 
         $eoiRecords = ClientEoiReference::query()
             ->with(['verifier:id,first_name,last_name'])
@@ -101,9 +118,9 @@ class EoiRoiSheetController extends Controller
             ->get()
             ->keyBy('id');
 
-        // Calculate partner points and warnings (for Comments column) for each row
-        $warningsCache = [];
-        $rows->getCollection()->transform(function ($row) use (&$warningsCache, $eoiRecords) {
+        $alertsByClient = $this->sheetAlertsForRows($rows->getCollection());
+        $pointsMismatchCache = [];
+        $rows->getCollection()->transform(function ($row) use ($eoiRecords, $alertsByClient, &$pointsMismatchCache) {
             $subclass = $this->getFirstSubclassFromRow($row);
             $row->partner_points = $this->calculatePartnerPoints($row->client_id, $subclass);
             $row->eoi_status = $this->expireSubmittedEois->effectiveStatus(
@@ -111,15 +128,29 @@ class EoiRoiSheetController extends Controller
                 data_get($row, 'EOI_submission_date')
             );
 
-            // Warnings (English expiry, age bracket, employment) for Comments column – cache by client + subclass
-            $cacheKey = $row->client_id.'_'.($subclass ?? '');
-            if (! isset($warningsCache[$cacheKey])) {
-                $warningsCache[$cacheKey] = $this->getWarningsTextForClient($row->client_id, $subclass);
+            $clientId = (int) $row->client_id;
+            $row->not_eligible = EoiRoiSheetPresenter::isNotEligible(data_get($row, 'eoi_workflow_data'));
+            $alerts = $alertsByClient[$clientId] ?? [];
+            if ($row->not_eligible) {
+                $alerts = array_values(array_filter(
+                    $alerts,
+                    fn (array $alert) => in_array($alert['key'] ?? '', ['follow', 'task'], true)
+                ));
             }
-            $row->warnings_text = $warningsCache[$cacheKey];
+            $row->alerts = $alerts;
+            $row->warnings_text = collect($alerts)->pluck('text')->filter()->implode(' | ');
             $row->eoi_record = $eoiRecords->get($row->eoi_id);
-            $row->alert = EoiRoiSheetPresenter::alert($row->warnings_text);
-            $row->workflow = EoiRoiSheetPresenter::workflow($row->eoi_record);
+            $row->alert = EoiRoiSheetPresenter::alertFromList($alerts);
+            $row->workflow = [
+                'key' => (string) (data_get($row, 'workflow_stage_id') ?? ''),
+                'label' => EoiRoiSheetPresenter::workflowStageLabel(data_get($row, 'stage_name')),
+                'pill' => '',
+            ];
+            $mismatchKey = $clientId.'_'.(string) ($row->eoi_id ?? '');
+            if (! array_key_exists($mismatchKey, $pointsMismatchCache)) {
+                $pointsMismatchCache[$mismatchKey] = $this->calculatedPointsMismatch($row, $row->eoi_record);
+            }
+            $row->calculated_points = $pointsMismatchCache[$mismatchKey];
             $row->officer_name = EoiRoiSheetPresenter::officerName(
                 data_get($row, 'officer_agent_name'),
                 data_get($row, 'officer_responsible_name')
@@ -235,6 +266,10 @@ class EoiRoiSheetController extends Controller
 
         // Get all matching records for insights
         $allRecords = $baseQuery->get();
+        $chip = $this->resolvedSheetChip($request);
+        if (in_array($chip, ['action', 'review', 'points'], true)) {
+            $allRecords = $this->filterRowsByAlertChip($allRecords, $chip);
+        }
 
         // Calculate insights metrics
         $insights = $this->calculateInsights($allRecords);
@@ -260,10 +295,12 @@ class EoiRoiSheetController extends Controller
         $hasMatterResponsible = Schema::hasColumn('client_matters', 'sel_person_responsible');
         $hasMatterAssisting = Schema::hasColumn('client_matters', 'sel_person_assisting');
         $hasMatterStage = Schema::hasColumn('client_matters', 'workflow_stage_id');
+        $hasWorkflowData = Schema::hasColumn('client_matters', 'eoi_workflow_data');
         $matterAgentSelect = $hasMatterAgent ? 'cm.sel_migration_agent' : 'NULL AS sel_migration_agent';
         $matterResponsibleSelect = $hasMatterResponsible ? 'cm.sel_person_responsible' : 'NULL AS sel_person_responsible';
         $matterAssistingSelect = $hasMatterAssisting ? 'cm.sel_person_assisting' : 'NULL AS sel_person_assisting';
         $matterStageSelect = $hasMatterStage ? 'cm.workflow_stage_id' : 'NULL AS workflow_stage_id';
+        $matterWorkflowDataSelect = $hasWorkflowData ? 'cm.eoi_workflow_data' : 'NULL AS eoi_workflow_data';
 
         $latestEoiMatterSql = "
             SELECT DISTINCT ON (cm.client_id)
@@ -275,7 +312,8 @@ class EoiRoiSheetController extends Controller
                 {$matterAgentSelect},
                 {$matterResponsibleSelect},
                 {$matterAssistingSelect},
-                {$matterStageSelect}
+                {$matterStageSelect},
+                {$matterWorkflowDataSelect}
             FROM client_matters cm
             INNER JOIN matters m ON m.id = cm.sel_matter_id
             WHERE cm.matter_status = 1
@@ -313,7 +351,12 @@ class EoiRoiSheetController extends Controller
             'latest_eoi_matter.sel_migration_agent as officer_agent_id',
             'latest_eoi_matter.sel_person_responsible as officer_responsible_id',
             'latest_eoi_matter.sel_person_assisting as person_assisting_id',
+            'latest_eoi_matter.workflow_stage_id',
+            'latest_eoi_matter.eoi_workflow_data',
         ];
+        if (Schema::hasColumn('client_eoi_references', 'roi_required')) {
+            $selects[] = 'eoi.roi_required';
+        }
         if (Schema::hasColumn('admins', 'followup_date')) {
             $selects[] = 'admins.followup_date as client_followup_date';
         }
@@ -352,6 +395,13 @@ class EoiRoiSheetController extends Controller
         if (Schema::hasTable('branches') && Schema::hasColumn('branches', 'office_name')) {
             $query->leftJoin('branches as handling_office', 'handling_office.id', '=', 'latest_eoi_matter.office_id')
                 ->addSelect('handling_office.office_name as handling_office_name');
+        }
+
+        if (Schema::hasTable('workflow_stages') && $hasMatterStage) {
+            $query->leftJoin('workflow_stages as eoi_stage', 'eoi_stage.id', '=', 'latest_eoi_matter.workflow_stage_id')
+                ->addSelect('eoi_stage.name as stage_name');
+        } else {
+            $query->addSelect(DB::raw('NULL as stage_name'));
         }
 
         if (Schema::hasTable('notes')) {
@@ -406,7 +456,12 @@ class EoiRoiSheetController extends Controller
             $states = is_array($request->input('state')) ? $request->input('state') : [$request->input('state')];
             $query->where(function ($q) use ($states) {
                 foreach ($states as $state) {
-                    $q->orWhereRaw('eoi.eoi_states::jsonb @> ?', [json_encode([$state])]);
+                    $aliases = strtoupper((string) $state) === 'FED' || strcasecmp((string) $state, 'Federal') === 0
+                        ? ['FED', 'Federal']
+                        : [(string) $state];
+                    foreach ($aliases as $alias) {
+                        $q->orWhereRaw('eoi.eoi_states::jsonb @> ?', [json_encode([$alias])]);
+                    }
                 }
             });
         }
@@ -421,9 +476,14 @@ class EoiRoiSheetController extends Controller
                     ->orWhereRaw("LOWER(CONCAT(COALESCE(admins.first_name, ''), ' ', COALESCE(admins.last_name, ''))) LIKE ?", [$searchLower])
                     ->orWhereRaw("LOWER(eoi.{$eoiQuote}EOI_number{$eoiQuote}) LIKE ?", [$searchLower])
                     ->orWhereRaw("LOWER(eoi.{$eoiQuote}EOI_occupation{$eoiQuote}) LIKE ?", [$searchLower])
+                    ->orWhereRaw("LOWER(eoi.{$eoiQuote}EOI_ROI{$eoiQuote}) LIKE ?", [$searchLower])
                     ->orWhereRaw('CAST(admins.id AS TEXT) LIKE ?', [$searchLower]);
                 if (Schema::hasColumn('admins', 'client_id')) {
                     $q->orWhereRaw('LOWER(CAST(admins.client_id AS TEXT)) LIKE ?', [$searchLower]);
+                }
+                if (Schema::hasTable('notes')) {
+                    $q->orWhereRaw('LOWER(COALESCE(latest_next_action.title, \'\')) LIKE ?', [$searchLower])
+                        ->orWhereRaw('LOWER(COALESCE(latest_next_action.description, \'\')) LIKE ?', [$searchLower]);
                 }
             });
         }
@@ -447,11 +507,7 @@ class EoiRoiSheetController extends Controller
             }
         }
 
-        $chip = (string) $request->input('chip', 'active');
-        if (! array_key_exists($chip, EoiRoiSheetPresenter::chips())) {
-            $chip = 'active';
-        }
-        $this->applyChipFilter($query, $chip);
+        $this->applyChipFilter($query, $this->resolvedSheetChip($request));
 
         return $query;
     }
@@ -609,9 +665,9 @@ class EoiRoiSheetController extends Controller
 
         match ($sortBy) {
             'name' => $query->orderBy('admins.first_name')->orderBy('admins.last_name'),
-            'stage' => $query->orderByRaw('COALESCE(eoi.staff_verified, false) ASC')
-                ->orderByRaw('eoi.confirmation_email_sent_at ASC NULLS FIRST')
-                ->orderBy('eoi.client_confirmation_status'),
+            'stage' => Schema::hasTable('workflow_stages')
+                ? $query->orderByRaw('COALESCE(eoi_stage.sort_order, eoi_stage.id, 999) ASC')
+                : $query->orderBy('latest_eoi_matter.workflow_stage_id'),
             'follow' => $query->orderByRaw($followUpSql.' ASC NULLS LAST'),
             'points' => $query->orderByRaw("eoi.{$eoiQuote}EOI_point{$eoiQuote} DESC NULLS LAST"),
             'urgent' => $query->orderByRaw($followUpSql.' ASC NULLS LAST')
@@ -630,9 +686,9 @@ class EoiRoiSheetController extends Controller
 
     protected function resolvedSheetSort(Request $request): string
     {
-        $sortBy = (string) $request->input('sort_by', 'submission');
+        $sortBy = (string) $request->input('sort_by', 'urgent');
         if (! in_array($sortBy, $this->sheetSortOptions(), true)) {
-            return 'submission';
+            return 'urgent';
         }
 
         return $sortBy;
@@ -655,37 +711,296 @@ class EoiRoiSheetController extends Controller
     protected function applyChipFilter(Builder $query, string $chip): void
     {
         $closed = EoiRoiSheetPresenter::closedStatuses();
-        $followUpSql = Schema::hasTable('notes')
-            ? 'COALESCE(latest_follow_up.action_date, admins.followup_date)'
-            : (Schema::hasColumn('admins', 'followup_date') ? 'admins.followup_date' : null);
+        $closedStageId = $this->sheetStageIdByName('File Closed');
+        $monitorStageId = $this->sheetStageIdByName('Awaiting Invitation & Monitoring');
 
         match ($chip) {
-            'active' => $query->where(function ($q) use ($closed) {
-                $q->whereNotIn('eoi.eoi_status', $closed)->orWhereNull('eoi.eoi_status');
-            }),
-            'action' => $query->where(function ($q) use ($followUpSql) {
-                if (Schema::hasColumn('client_eoi_references', 'staff_verified')) {
-                    $q->where('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
-                }
-                $q->orWhere('eoi.eoi_status', 'invited');
-                if ($followUpSql) {
-                    $q->orWhereRaw($followUpSql.'::date <= CURRENT_DATE');
-                }
-            }),
-            'monitor' => $query->where('eoi.eoi_status', 'submitted'),
-            'review' => $followUpSql
-                ? $query->whereRaw($followUpSql.'::date <= CURRENT_DATE')
-                : $query->whereRaw('1 = 0'),
-            'points' => $query->where(function ($q) {
-                $q->whereNull('eoi.EOI_point')->orWhere('eoi.EOI_point', '');
-                if (Schema::hasColumn('client_eoi_references', 'staff_verified')) {
-                    $q->orWhere('eoi.staff_verified', false)->orWhereNull('eoi.staff_verified');
-                }
-            }),
+            'active' => $closedStageId
+                ? $query->where(function ($q) use ($closedStageId) {
+                    $q->whereNull('latest_eoi_matter.workflow_stage_id')
+                        ->orWhere('latest_eoi_matter.workflow_stage_id', '!=', $closedStageId);
+                })
+                : $query->where(function ($q) use ($closed) {
+                    $q->whereNotIn('eoi.eoi_status', $closed)->orWhereNull('eoi.eoi_status');
+                }),
+            'monitor' => $monitorStageId
+                ? $query->where('latest_eoi_matter.workflow_stage_id', $monitorStageId)
+                : $query->where('eoi.eoi_status', 'submitted'),
             'invited' => $query->where('eoi.eoi_status', 'invited'),
-            'closed' => $query->whereIn('eoi.eoi_status', $closed),
+            'ne' => $this->applyNotEligibleFilter($query),
+            'closed' => $closedStageId
+                ? $query->where('latest_eoi_matter.workflow_stage_id', $closedStageId)
+                : $query->whereIn('eoi.eoi_status', $closed),
+            'action', 'review', 'points' => $closedStageId
+                ? $query->where(function ($q) use ($closedStageId) {
+                    $q->whereNull('latest_eoi_matter.workflow_stage_id')
+                        ->orWhere('latest_eoi_matter.workflow_stage_id', '!=', $closedStageId);
+                })
+                : $query->where(function ($q) use ($closed) {
+                    $q->whereNotIn('eoi.eoi_status', $closed)->orWhereNull('eoi.eoi_status');
+                }),
             default => null,
         };
+    }
+
+    protected function resolvedSheetChip(Request $request): string
+    {
+        $chip = (string) $request->input('chip', 'active');
+        if (! array_key_exists($chip, EoiRoiSheetPresenter::chips())) {
+            return 'active';
+        }
+
+        return $chip;
+    }
+
+    protected function sheetStageIdByName(string $name): ?int
+    {
+        foreach (EoiRoiWorkflowStages::sheetFilterStages() as $id => $label) {
+            if (strcasecmp((string) $label, $name) === 0) {
+                return (int) $id;
+            }
+        }
+
+        return null;
+    }
+
+    protected function applyNotEligibleFilter(Builder $query): void
+    {
+        if (! Schema::hasColumn('client_matters', 'eoi_workflow_data')) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $driver = Schema::getConnection()->getDriverName();
+        if ($driver === 'pgsql') {
+            $query->where(function ($q) {
+                $q->whereRaw("COALESCE(latest_eoi_matter.eoi_workflow_data::jsonb -> 'ne', 'null'::jsonb) <> 'null'::jsonb")
+                    ->orWhereRaw("LOWER(COALESCE(latest_eoi_matter.eoi_workflow_data::jsonb ->> 'not_eligible', '')) IN ('1', 'true', 'yes')");
+            });
+
+            return;
+        }
+
+        $query->where(function ($q) {
+            $q->whereRaw("json_extract(latest_eoi_matter.eoi_workflow_data, '$.ne') IS NOT NULL")
+                ->orWhereRaw("LOWER(COALESCE(json_extract(latest_eoi_matter.eoi_workflow_data, '$.not_eligible'), '')) IN ('1', 'true', 'yes')");
+        });
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return Collection<int, object>
+     */
+    protected function filterRowsByAlertChip(Collection $rows, string $chip): Collection
+    {
+        $alertsByClient = $this->sheetAlertsForRows($rows);
+
+        return $rows->filter(function ($row) use ($chip, $alertsByClient) {
+            $alerts = $alertsByClient[(int) $row->client_id] ?? [];
+            if (EoiRoiSheetPresenter::isNotEligible(data_get($row, 'eoi_workflow_data'))) {
+                $alerts = array_values(array_filter(
+                    $alerts,
+                    fn (array $alert) => in_array($alert['key'] ?? '', ['follow', 'task'], true)
+                ));
+            }
+
+            return match ($chip) {
+                'action' => collect($alerts)->contains(fn (array $alert) => (int) ($alert['severity'] ?? 0) >= 2),
+                'review' => collect($alerts)->contains(fn (array $alert) => in_array($alert['key'] ?? '', ['review', 'follow'], true)),
+                'points' => collect($alerts)->contains(fn (array $alert) => in_array($alert['key'] ?? '', ['points', 'verify'], true)),
+                default => true,
+            };
+        })->values();
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return array<int, list<array{severity: int, key: string, text: string, tab: string, date: string}>>
+     */
+    protected function sheetAlertsForRows(Collection $rows): array
+    {
+        $clientIds = $rows->pluck('client_id')->map(fn ($id) => (int) $id)->unique()->filter()->values()->all();
+        if ($clientIds === []) {
+            return [];
+        }
+
+        $clients = Admin::query()
+            ->whereIn('id', $clientIds)
+            ->with(['eoiReferences', 'qualifications', 'experiences', 'testScores', 'occupations', 'partner', 'clientMatters'])
+            ->get()
+            ->keyBy('id');
+
+        $tasksByMatter = $this->openSheetTasksByMatter(
+            $rows->pluck('matter_internal_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all()
+        );
+
+        $today = Carbon::today();
+        $alertsByClient = [];
+        foreach ($rows->unique('client_id') as $row) {
+            $clientId = (int) $row->client_id;
+            $client = $clients->get($clientId);
+            $alerts = [];
+            if ($client instanceof Admin) {
+                try {
+                    $alerts = $this->tabAlerts->forClient($client);
+                } catch (\Throwable) {
+                    $alerts = [];
+                }
+            }
+
+            $alerts = array_merge(
+                $alerts,
+                $this->sheetReviewAlerts($row, $today),
+                $this->sheetTaskAlerts($row, $tasksByMatter, $today)
+            );
+            usort($alerts, function (array $left, array $right) {
+                return [$right['severity'], $left['date'] ?: '9999-12-31']
+                    <=> [$left['severity'], $right['date'] ?: '9999-12-31'];
+            });
+            $alertsByClient[$clientId] = $alerts;
+        }
+
+        return $alertsByClient;
+    }
+
+    /**
+     * @param  list<int>  $matterIds
+     * @return array<int, list<EoiWorkflowTask>>
+     */
+    protected function openSheetTasksByMatter(array $matterIds): array
+    {
+        if ($matterIds === [] || ! Schema::hasTable('eoi_workflow_tasks')) {
+            return [];
+        }
+
+        return EoiWorkflowTask::query()
+            ->whereIn('client_matter_id', $matterIds)
+            ->where('is_done', false)
+            ->whereNotNull('due_date')
+            ->get()
+            ->groupBy(fn (EoiWorkflowTask $task) => (int) $task->client_matter_id)
+            ->map(fn (Collection $tasks) => $tasks->all())
+            ->all();
+    }
+
+    /**
+     * @return list<array{severity: int, key: string, text: string, tab: string, date: string}>
+     */
+    protected function sheetReviewAlerts(object $row, Carbon $today): array
+    {
+        $stageName = (string) (data_get($row, 'stage_name') ?? '');
+        if (strcasecmp($stageName, 'Awaiting Invitation & Monitoring') !== 0) {
+            return [];
+        }
+
+        $workflowData = data_get($row, 'eoi_workflow_data');
+        if (is_string($workflowData) && $workflowData !== '') {
+            $decoded = json_decode($workflowData, true);
+            $workflowData = is_array($decoded) ? $decoded : [];
+        }
+        if (! is_array($workflowData)) {
+            return [];
+        }
+
+        $nextReview = $workflowData['next_review'] ?? null;
+        if (! is_string($nextReview) || $nextReview === '') {
+            return [];
+        }
+
+        try {
+            $reviewDate = Carbon::parse($nextReview)->startOfDay();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $days = (int) $today->diffInDays($reviewDate, false);
+        if ($days > 7) {
+            return [];
+        }
+
+        $when = $days < 0
+            ? abs($days).' day'.(abs($days) === 1 ? '' : 's').' overdue'
+            : ($days === 0 ? 'today' : 'in '.$days.' day'.($days === 1 ? '' : 's'));
+
+        return [[
+            'severity' => $days <= 0 ? 3 : 2,
+            'key' => 'review',
+            'text' => '3-month review '.($days < 0 ? $when : 'due '.$when),
+            'tab' => 'workflow',
+            'date' => $reviewDate->toDateString(),
+        ]];
+    }
+
+    /**
+     * @param  array<int, list<EoiWorkflowTask>>  $tasksByMatter
+     * @return list<array{severity: int, key: string, text: string, tab: string, date: string}>
+     */
+    protected function sheetTaskAlerts(object $row, array $tasksByMatter, Carbon $today): array
+    {
+        $matterId = (int) (data_get($row, 'matter_internal_id') ?? 0);
+        $alerts = [];
+        foreach ($tasksByMatter[$matterId] ?? [] as $task) {
+            if (! $task->due_date) {
+                continue;
+            }
+            $days = (int) $today->diffInDays($task->due_date->copy()->startOfDay(), false);
+            if ($days > 7) {
+                continue;
+            }
+            $when = $days < 0
+                ? abs($days).' day'.(abs($days) === 1 ? '' : 's').' overdue'
+                : ($days === 0 ? 'due today' : 'due in '.$days.' day'.($days === 1 ? '' : 's'));
+            $alerts[] = [
+                'severity' => $days <= 0 ? 3 : 2,
+                'key' => 'task',
+                'text' => trim(($task->task_type ? $task->task_type.': ' : '').$task->title).', '.$when,
+                'tab' => 'workflow',
+                'date' => $task->due_date->toDateString(),
+            ];
+        }
+
+        return $alerts;
+    }
+
+    protected function calculatedPointsMismatch(object $row, mixed $eoi = null): ?string
+    {
+        $recorded = data_get($row, 'individual_points');
+        if ($recorded === null || $recorded === '') {
+            return null;
+        }
+
+        $eoi = $eoi instanceof ClientEoiReference
+            ? $eoi
+            : ClientEoiReference::query()->find((int) data_get($row, 'eoi_id'));
+        $client = Admin::query()->find((int) data_get($row, 'client_id'));
+        if (! $eoi || ! $client) {
+            return null;
+        }
+
+        $subclasses = $eoi->eoi_subclasses;
+        if (! is_array($subclasses) || $subclasses === []) {
+            $subclasses = filled($eoi->EOI_subclass) ? [(string) $eoi->EOI_subclass] : [];
+        }
+        if ($subclasses === []) {
+            return null;
+        }
+
+        try {
+            $calculated = [];
+            foreach ($subclasses as $subclass) {
+                $result = $this->pointsService->compute($client, (string) $subclass, 6);
+                $calculated[] = (int) ($result['total'] ?? 0);
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (in_array((int) $recorded, $calculated, true)) {
+            return null;
+        }
+
+        return implode(' / ', $calculated);
     }
 
     /**
@@ -814,7 +1129,7 @@ class EoiRoiSheetController extends Controller
     {
         $filters = ['state', 'search', 'stage', 'officer', 'handling_office', 'migration_agent', 'person_responsible', 'person_assisting'];
         $count = ($request->filled('chip') && $request->input('chip') !== 'active') ? 1 : 0;
-        if ($request->filled('sort_by') && $request->input('sort_by') !== 'submission') {
+        if ($request->filled('sort_by') && $request->input('sort_by') !== 'urgent') {
             $count++;
         }
 

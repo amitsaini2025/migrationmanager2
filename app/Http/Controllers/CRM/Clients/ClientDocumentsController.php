@@ -24,6 +24,7 @@ use App\Models\NominationDocumentType;
 use App\Models\PersonalDocumentType;
 use App\Models\Staff;
 use App\Models\VisaDocumentType;
+use App\Services\ClientPortalActionNoteService;
 use App\Services\DocumentBulkDownloadService;
 use App\Services\SystemEmailLogService;
 use App\Support\ClientDetailDocumentsTab;
@@ -2317,6 +2318,7 @@ class ClientDocumentsController extends Controller
                 'target_type' => 'required|in:personal,visa,nomination',
                 'target_id' => 'required|integer', // Category ID for both personal and visa
                 'target_matter_id' => 'nullable|integer', // Client matter id when moving to visa (e.g. Personal → Visa)
+                'source' => 'nullable|in:client_portal',
             ]);
 
             $documentId = $request->document_id;
@@ -2343,11 +2345,13 @@ class ClientDocumentsController extends Controller
                 return response()->json($response, 403);
             }
 
-            // Store old values for activity log
+            // Store old values for activity log and Client Portal Action rows
             $oldType = $document->doc_type;
+            $oldDocumentType = $document->type;
             $oldFolderName = $document->folder_name;
             $oldMatterId = $document->client_matter_id;
             $oldChecklistName = $document->checklist;
+            $oldCpListId = $document->cp_list_id;
 
             // Update document based on target type
             $targetName = '';
@@ -2492,6 +2496,18 @@ class ClientDocumentsController extends Controller
                     $subject,
                     $description,
                     'document'
+                );
+
+                $this->createClientPortalActionForMovedDocument(
+                    $request,
+                    (int) $document->client_id,
+                    $oldMatterId,
+                    $oldCpListId,
+                    is_string($oldChecklistName) ? $oldChecklistName : null,
+                    is_string($oldType) ? $oldType : null,
+                    is_string($oldDocumentType) ? $oldDocumentType : null,
+                    $targetType,
+                    $targetName
                 );
 
                 $response['status'] = true;
@@ -4599,6 +4615,95 @@ class ClientDocumentsController extends Controller
         }
 
         return response()->json($response);
+    }
+
+    /**
+     * Create Action-page Client Portal rows after a Client Portal Documents-tab move.
+     * Personal/Visa/Nomination tab moves omit source=client_portal and stay unchanged.
+     */
+    private function createClientPortalActionForMovedDocument(
+        Request $request,
+        int $clientId,
+        mixed $oldMatterId,
+        mixed $oldCpListId,
+        ?string $oldChecklistName,
+        ?string $oldDocType,
+        ?string $oldDocumentType,
+        string $targetType,
+        string $targetName
+    ): void {
+        if ($request->input('source') !== 'client_portal') {
+            return;
+        }
+
+        $isPortalDocument = ! empty($oldCpListId)
+            || $oldDocType === 'workflow_checklist'
+            || $oldDocumentType === 'workflow_checklist';
+
+        if (! $isPortalDocument) {
+            return;
+        }
+
+        $matterId = (int) ($oldMatterId ?? 0);
+        if ($clientId <= 0 || $matterId <= 0) {
+            return;
+        }
+
+        $clientMatter = ClientMatter::query()->find($matterId);
+        if (! $clientMatter || (int) $clientMatter->client_id !== $clientId) {
+            return;
+        }
+
+        try {
+            $checklistName = trim((string) ($oldChecklistName ?? ''));
+            if ($checklistName === '') {
+                $checklistName = 'Document';
+            }
+
+            if (! empty($oldCpListId)) {
+                $listName = DB::table('cp_doc_checklists')
+                    ->where('id', $oldCpListId)
+                    ->value('cp_checklist_name');
+                if (is_string($listName) && trim($listName) !== '') {
+                    $checklistName = trim($listName);
+                }
+            }
+
+            $matterNo = trim((string) ($clientMatter->client_unique_matter_no ?? ''));
+            if ($matterNo === '') {
+                $matterNo = 'ID: '.$clientMatter->id;
+            }
+
+            $destination = match ($targetType) {
+                'personal' => 'Personal',
+                'nomination' => 'Nomination',
+                default => 'Visa',
+            };
+
+            $description = 'Document "'.$checklistName.'" moved to '.$destination;
+            if ($targetName !== '') {
+                $description .= ' ('.$targetName.')';
+            }
+            $description .= ' for matter '.$matterNo;
+
+            $actorId = (int) (Auth::guard('admin')->id() ?? 0);
+
+            ClientPortalActionNoteService::createGroupedForMatter(
+                $clientId,
+                $matterId,
+                $description,
+                $actorId,
+                $clientMatter,
+                $actorId > 0 ? $actorId : null,
+                $actorId > 0 ? $actorId : null
+            );
+        } catch (\Exception $e) {
+            Log::warning('Client Portal document move: failed to create Action page entry', [
+                'client_id' => $clientId,
+                'matter_id' => $matterId,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

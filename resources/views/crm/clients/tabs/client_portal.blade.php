@@ -4061,6 +4061,7 @@ $('#moveDocumentSubmitBtn').on('click', function () {
             target_type: targetType,
             target_id: targetId,
             target_matter_id: targetType === 'visa' ? ($('#moveDocumentMatterId').val() || '') : '',
+            source: 'client_portal',
             _token: $('meta[name="csrf-token"]').attr('content')
         },
         success: function (response) {

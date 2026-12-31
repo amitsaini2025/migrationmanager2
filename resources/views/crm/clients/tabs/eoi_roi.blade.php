@@ -972,6 +972,12 @@
     font-size: 12px;
     color: #999;
 }
+
+/* Compose modal is light. Global .text-muted is forced white, so keep this popup readable. */
+#eoi-compose-modal .text-muted,
+#eoi-compose-modal #eoi-attachment-list .eoi-attachment-meta {
+    color: #6c757d !important;
+}
 </style>
 
 @push('scripts')

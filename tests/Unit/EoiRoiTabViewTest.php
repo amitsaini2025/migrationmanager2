@@ -44,4 +44,19 @@ class EoiRoiTabViewTest extends TestCase
         $this->assertStringContainsString('btn-resend-email', $js);
         $this->assertStringContainsString('btn-resolve-amendment', $js);
     }
+
+    #[Test]
+    public function eoi_compose_attachment_meta_stays_readable_on_the_light_modal(): void
+    {
+        $blade = (string) file_get_contents(base_path('resources/views/crm/clients/tabs/eoi_roi.blade.php'));
+        $js = (string) file_get_contents(base_path('public/js/clients/eoi-roi.js'));
+        $customCss = (string) file_get_contents(base_path('public/css/custom.css'));
+
+        $this->assertMatchesRegularExpression('/\.text-muted\s*\{[^}]*color:\s*#FFFFFF\s*!important;/s', $customCss);
+        $this->assertStringContainsString('#eoi-compose-modal .text-muted', $blade);
+        $this->assertStringContainsString('#eoi-compose-modal #eoi-attachment-list .eoi-attachment-meta', $blade);
+        $this->assertStringContainsString('color: #6c757d !important;', $blade);
+        $this->assertStringContainsString('class="eoi-attachment-meta"', $js);
+        $this->assertStringNotContainsString('<small class="text-muted">${doc.category}', $js);
+    }
 }

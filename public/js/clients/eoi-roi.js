@@ -1536,7 +1536,7 @@
                                    value="${doc.id}" data-size="${doc.file_size_mb}" id="doc-${doc.id}">
                             <label class="form-check-label" for="doc-${doc.id}">
                                 <strong>${doc.file_name}</strong>
-                                <br><small class="text-muted">${doc.category} • ${doc.file_size_mb} MB • ${typeof formatDisplayDateTime === 'function' ? (formatDisplayDateTime(doc.created_at) || doc.created_at || '') : (doc.created_at || '')}</small>
+                                <br><small class="eoi-attachment-meta">${doc.category} • ${doc.file_size_mb} MB • ${typeof formatDisplayDateTime === 'function' ? (formatDisplayDateTime(doc.created_at) || doc.created_at || '') : (doc.created_at || '')}</small>
                             </label>
                         </div>`;
                 totalDocs++;
@@ -1557,7 +1557,7 @@
                                    value="${doc.id}" data-size="${doc.file_size_mb}" id="doc-${doc.id}">
                             <label class="form-check-label" for="doc-${doc.id}">
                                 ${doc.file_name}
-                                <br><small class="text-muted">${doc.category} • ${doc.file_size_mb} MB • ${typeof formatDisplayDateTime === 'function' ? (formatDisplayDateTime(doc.created_at) || doc.created_at || '') : (doc.created_at || '')}</small>
+                                <br><small class="eoi-attachment-meta">${doc.category} • ${doc.file_size_mb} MB • ${typeof formatDisplayDateTime === 'function' ? (formatDisplayDateTime(doc.created_at) || doc.created_at || '') : (doc.created_at || '')}</small>
                             </label>
                         </div>`;
                 totalDocs++;

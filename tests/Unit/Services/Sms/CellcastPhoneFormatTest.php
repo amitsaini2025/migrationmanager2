@@ -114,7 +114,6 @@ class CellcastPhoneFormatTest extends TestCase
     private function format(string $phone): string
     {
         $method = new ReflectionMethod(CellcastProvider::class, 'formatPhoneNumber');
-        $method->setAccessible(true);
 
         return $method->invoke($this->provider, $phone);
     }

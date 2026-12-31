@@ -213,13 +213,13 @@ class ClientLeadListExportService
         bool $flushStream = false
     ): int {
         fprintf($out, chr(0xEF).chr(0xBB).chr(0xBF));
-        fputcsv($out, $headers);
+        fputcsv($out, $headers, escape: '\\');
 
         $exportedCount = $this->chunkRecords(
             $this->buildBatchQuery($query, $offset),
             $recordType,
             function (Admin $admin, array $batch) use ($out, $recordType, $flushStream) {
-                fputcsv($out, $this->buildRow($admin, $recordType, $batch));
+                fputcsv($out, $this->buildRow($admin, $recordType, $batch), escape: '\\');
 
                 if ($flushStream) {
                     if (ob_get_level() > 0) {
@@ -304,25 +304,25 @@ class ClientLeadListExportService
         ?int $batchNumber = null,
         ?int $batchTotal = null
     ): void {
-        fputcsv($out, []);
-        fputcsv($out, ['Export Summary']);
+        fputcsv($out, [], escape: '\\');
+        fputcsv($out, ['Export Summary'], escape: '\\');
         if ($batchNumber !== null && $batchTotal !== null) {
-            fputcsv($out, ['Export batch', $batchNumber.' of '.$batchTotal]);
-            fputcsv($out, ['Records in this file', $exportedCount]);
+            fputcsv($out, ['Export batch', $batchNumber.' of '.$batchTotal], escape: '\\');
+            fputcsv($out, ['Records in this file', $exportedCount], escape: '\\');
         }
-        fputcsv($out, ['Total matching records', $totalMatching]);
-        fputcsv($out, ['Total exported in this file', $exportedCount]);
+        fputcsv($out, ['Total matching records', $totalMatching], escape: '\\');
+        fputcsv($out, ['Total exported in this file', $exportedCount], escape: '\\');
         fputcsv($out, [
             'Export complete for this file',
             $exportedCount > 0 ? 'Yes' : 'No',
-        ]);
+        ], escape: '\\');
         if ($batchNumber !== null && $batchTotal !== null && $batchTotal > 1) {
             fputcsv($out, [
                 'All batches required',
                 'Yes ('.$batchTotal.' files in ZIP download)',
-            ]);
+            ], escape: '\\');
         }
-        fputcsv($out, ['Exported at', now()->format('Y-m-d H:i:s')]);
+        fputcsv($out, ['Exported at', now()->format('Y-m-d H:i:s')], escape: '\\');
     }
 
     /**

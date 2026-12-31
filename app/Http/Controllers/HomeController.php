@@ -43,8 +43,6 @@ class HomeController extends Controller
         header('Cache-Control: no-cache, must-revalidate');
         header('Content-type: image/png');
         imagepng($im);
-        // GdImage is freed when $im goes out of scope (imagedestroy() deprecated in PHP 8.4+)
-
     }
 
     public static function hextorgb($hexstring)

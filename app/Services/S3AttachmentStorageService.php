@@ -3,9 +3,8 @@
 namespace App\Services;
 
 use App\Models\EmailAccount;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 
 class S3AttachmentStorageService
 {
@@ -17,34 +16,34 @@ class S3AttachmentStorageService
     /**
      * Save attachment to S3
      */
-    public function saveAttachmentToS3(EmailAccount $account, string $messageId, string $filename, string $content, string $contentType = null): array
+    public function saveAttachmentToS3(EmailAccount $account, string $messageId, string $filename, string $content, ?string $contentType = null): array
     {
         try {
             $safeMessageId = $this->sanitizeMessageId($messageId);
             $safeFilename = $this->sanitizeFilename($filename);
-            
+
             // Create S3 path: email-attachments/{account_email}/{message_id}/{filename}
             $accountPath = $this->sanitizeEmailForPath($account->email);
-            $s3Path = self::BASE_S3_PATH . '/' . $accountPath . '/' . $safeMessageId . '/' . $safeFilename;
-            
+            $s3Path = self::BASE_S3_PATH.'/'.$accountPath.'/'.$safeMessageId.'/'.$safeFilename;
+
             // Save attachment to S3
             Storage::disk('s3')->put($s3Path, $content);
-            
+
             // Get file size
             $fileSize = Storage::disk('s3')->size($s3Path);
-            
+
             // Get S3 URL
             $region = config('filesystems.disks.s3.region');
             $bucket = config('filesystems.disks.s3.bucket');
             $s3Url = "https://{$bucket}.s3.{$region}.amazonaws.com/{$s3Path}";
-            
-            Log::info("Saved attachment to S3", [
+
+            Log::info('Saved attachment to S3', [
                 'account_id' => $account->id,
                 'account_email' => $account->email,
                 'message_id' => $messageId,
                 'filename' => $filename,
                 's3_path' => $s3Path,
-                'file_size' => $fileSize
+                'file_size' => $fileSize,
             ]);
 
             return [
@@ -55,20 +54,20 @@ class S3AttachmentStorageService
                 'original_filename' => $filename,
                 'file_size' => $fileSize,
                 'content_type' => $contentType,
-                'message_id' => $messageId
+                'message_id' => $messageId,
             ];
         } catch (\Exception $e) {
-            Log::error("Failed to save attachment to S3", [
+            Log::error('Failed to save attachment to S3', [
                 'account_id' => $account->id,
                 'account_email' => $account->email,
                 'message_id' => $messageId,
                 'filename' => $filename,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return [
                 'success' => false,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ];
         }
     }
@@ -82,13 +81,14 @@ class S3AttachmentStorageService
             if (Storage::disk('s3')->exists($s3Path)) {
                 return Storage::disk('s3')->get($s3Path);
             }
-            
+
             return null;
         } catch (\Exception $e) {
-            Log::error("Failed to get attachment from S3", [
+            Log::error('Failed to get attachment from S3', [
                 's3_path' => $s3Path,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
@@ -102,15 +102,17 @@ class S3AttachmentStorageService
             if (Storage::disk('s3')->exists($s3Path)) {
                 $region = config('filesystems.disks.s3.region');
                 $bucket = config('filesystems.disks.s3.bucket');
+
                 return "https://{$bucket}.s3.{$region}.amazonaws.com/{$s3Path}";
             }
-            
+
             return null;
         } catch (\Exception $e) {
-            Log::error("Failed to get S3 URL for attachment", [
+            Log::error('Failed to get S3 URL for attachment', [
                 's3_path' => $s3Path,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
@@ -123,18 +125,20 @@ class S3AttachmentStorageService
         try {
             if (Storage::disk('s3')->exists($s3Path)) {
                 Storage::disk('s3')->delete($s3Path);
-                Log::info("Deleted attachment from S3", [
-                    's3_path' => $s3Path
+                Log::info('Deleted attachment from S3', [
+                    's3_path' => $s3Path,
                 ]);
+
                 return true;
             }
-            
+
             return false;
         } catch (\Exception $e) {
-            Log::error("Failed to delete attachment from S3", [
+            Log::error('Failed to delete attachment from S3', [
                 's3_path' => $s3Path,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return false;
         }
     }
@@ -151,21 +155,22 @@ class S3AttachmentStorageService
                 $region = config('filesystems.disks.s3.region');
                 $bucket = config('filesystems.disks.s3.bucket');
                 $url = "https://{$bucket}.s3.{$region}.amazonaws.com/{$s3Path}";
-                
+
                 return [
                     'size' => $size,
                     'last_modified' => $lastModified,
                     'url' => $url,
-                    'exists' => true
+                    'exists' => true,
                 ];
             }
-            
+
             return null;
         } catch (\Exception $e) {
-            Log::error("Failed to get attachment info from S3", [
+            Log::error('Failed to get attachment info from S3', [
                 's3_path' => $s3Path,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }
@@ -178,10 +183,10 @@ class S3AttachmentStorageService
         try {
             $safeMessageId = $this->sanitizeMessageId($messageId);
             $accountPath = $this->sanitizeEmailForPath($account->email);
-            $messagePath = self::BASE_S3_PATH . '/' . $accountPath . '/' . $safeMessageId;
-            
+            $messagePath = self::BASE_S3_PATH.'/'.$accountPath.'/'.$safeMessageId;
+
             $files = Storage::disk('s3')->files($messagePath);
-            
+
             $attachments = [];
             foreach ($files as $file) {
                 $info = $this->getAttachmentInfo($file);
@@ -191,18 +196,19 @@ class S3AttachmentStorageService
                         'filename' => basename($file),
                         'size' => $info['size'],
                         'url' => $info['url'],
-                        'last_modified' => $info['last_modified']
+                        'last_modified' => $info['last_modified'],
                     ];
                 }
             }
-            
+
             return $attachments;
         } catch (\Exception $e) {
-            Log::error("Failed to list attachments for message", [
+            Log::error('Failed to list attachments for message', [
                 'account_id' => $account->id,
                 'message_id' => $messageId,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return [];
         }
     }
@@ -210,58 +216,58 @@ class S3AttachmentStorageService
     /**
      * Get storage statistics for attachments
      */
-    public function getAttachmentStorageStats(EmailAccount $account = null): array
+    public function getAttachmentStorageStats(?EmailAccount $account = null): array
     {
         try {
             $basePath = self::BASE_S3_PATH;
-            
+
             if ($account) {
                 $accountPath = $this->sanitizeEmailForPath($account->email);
-                $basePath = self::BASE_S3_PATH . '/' . $accountPath;
+                $basePath = self::BASE_S3_PATH.'/'.$accountPath;
             }
-            
+
             $files = Storage::disk('s3')->allFiles($basePath);
-            
+
             $totalSize = 0;
             $fileCount = 0;
             $accounts = [];
-            
+
             foreach ($files as $file) {
                 $size = Storage::disk('s3')->size($file);
                 $totalSize += $size;
                 $fileCount++;
-                
+
                 // Extract account info from path
                 $pathParts = explode('/', $file);
                 if (count($pathParts) >= 3) {
                     $accountEmail = str_replace(['_at_', '_dot_', '_plus_'], ['@', '.', '+'], $pathParts[2]);
-                    if (!isset($accounts[$accountEmail])) {
+                    if (! isset($accounts[$accountEmail])) {
                         $accounts[$accountEmail] = ['files' => 0, 'size' => 0];
                     }
                     $accounts[$accountEmail]['files']++;
                     $accounts[$accountEmail]['size'] += $size;
                 }
             }
-            
+
             return [
                 'total_files' => $fileCount,
                 'total_size' => $totalSize,
                 'total_size_mb' => round($totalSize / 1024 / 1024, 2),
                 'accounts' => $accounts,
-                'base_path' => $basePath
+                'base_path' => $basePath,
             ];
         } catch (\Exception $e) {
-            Log::error("Failed to get attachment storage stats", [
+            Log::error('Failed to get attachment storage stats', [
                 'account_id' => $account ? $account->id : null,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
-            
+
             return [
                 'total_files' => 0,
                 'total_size' => 0,
                 'total_size_mb' => 0,
                 'accounts' => [],
-                'base_path' => null
+                'base_path' => null,
             ];
         }
     }
@@ -289,19 +295,19 @@ class S3AttachmentStorageService
     {
         // Remove or replace dangerous characters
         $filename = preg_replace('/[^a-zA-Z0-9\-_\.]/', '_', $filename);
-        
+
         // Ensure filename is not empty
         if (empty($filename)) {
-            $filename = 'attachment_' . time();
+            $filename = 'attachment_'.time();
         }
-        
+
         // Limit filename length
         if (strlen($filename) > 255) {
             $extension = pathinfo($filename, PATHINFO_EXTENSION);
             $name = pathinfo($filename, PATHINFO_FILENAME);
-            $filename = substr($name, 0, 255 - strlen($extension) - 1) . '.' . $extension;
+            $filename = substr($name, 0, 255 - strlen($extension) - 1).'.'.$extension;
         }
-        
+
         return $filename;
     }
 
@@ -315,16 +321,18 @@ class S3AttachmentStorageService
                 // For now, return the public URL. In production, you might want to use AWS SDK to generate presigned URLs
                 $region = config('filesystems.disks.s3.region');
                 $bucket = config('filesystems.disks.s3.bucket');
+
                 return "https://{$bucket}.s3.{$region}.amazonaws.com/{$s3Path}";
             }
-            
+
             return null;
         } catch (\Exception $e) {
-            Log::error("Failed to generate presigned URL", [
+            Log::error('Failed to generate presigned URL', [
                 's3_path' => $s3Path,
                 'expiration_minutes' => $expirationMinutes,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
+
             return null;
         }
     }

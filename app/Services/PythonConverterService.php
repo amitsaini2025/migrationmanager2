@@ -2,13 +2,15 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Http\UploadedFile;
 
 class PythonConverterService
 {
     private $apiUrl;
+
     private $timeout;
 
     public function __construct()
@@ -34,7 +36,7 @@ class PythonConverterService
 
         // unix:///path → /path; unix://path → /path
         if ($path !== '' && $path[0] !== '/') {
-            $path = '/' . $path;
+            $path = '/'.$path;
         }
 
         return $path;
@@ -47,13 +49,13 @@ class PythonConverterService
      */
     private function buildEndpointUrl(string $path): string
     {
-        $path = '/' . ltrim($path, '/');
+        $path = '/'.ltrim($path, '/');
 
         if ($this->isUnixSocket()) {
-            return 'http://localhost' . $path;
+            return 'http://localhost'.$path;
         }
 
-        return $this->apiUrl . $path;
+        return $this->apiUrl.$path;
     }
 
     /**
@@ -75,14 +77,14 @@ class PythonConverterService
     /**
      * Convert a DOC/DOCX file to PDF using the Python API
      */
-    public function convertToPdf(UploadedFile $file, string $outputPath = null): array
+    public function convertToPdf(UploadedFile $file, ?string $outputPath = null): array
     {
         try {
             // Validate file
             $this->validateFile($file);
 
             // Check if Python API is available
-            if (!$this->isApiAvailable()) {
+            if (! $this->isApiAvailable()) {
                 throw new \Exception('Python conversion service is not available');
             }
 
@@ -108,7 +110,7 @@ class PythonConverterService
                         'pdf_data' => $pdfData,
                         'filename' => $data['filename'],
                         'method' => $data['method'],
-                        'message' => $data['message']
+                        'message' => $data['message'],
                     ];
                 } else {
                     throw new \Exception($data['error'] ?? 'Conversion failed');
@@ -122,12 +124,12 @@ class PythonConverterService
         } catch (\Exception $e) {
             Log::error('Python conversion failed', [
                 'error' => $e->getMessage(),
-                'file' => $file->getClientOriginalName()
+                'file' => $file->getClientOriginalName(),
             ]);
 
             return [
                 'success' => false,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ];
         }
     }
@@ -135,19 +137,19 @@ class PythonConverterService
     /**
      * Convert file and return PDF as download response
      */
-    public function convertAndDownload(UploadedFile $file): \Illuminate\Http\Response
+    public function convertAndDownload(UploadedFile $file): Response
     {
         $result = $this->convertToPdf($file);
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             throw new \Exception($result['error']);
         }
 
-        $filename = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.pdf';
+        $filename = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'.pdf';
 
         return response($result['pdf_data'])
             ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+            ->header('Content-Disposition', 'attachment; filename="'.$filename.'"');
     }
 
     /**
@@ -157,9 +159,11 @@ class PythonConverterService
     {
         try {
             $response = $this->getHttpClient()->get($this->buildEndpointUrl('/health'));
+
             return $response->successful() && $response->json('status') === 'healthy';
         } catch (\Exception $e) {
             Log::warning('Python API health check failed', ['error' => $e->getMessage()]);
+
             return false;
         }
     }
@@ -175,18 +179,18 @@ class PythonConverterService
             if ($response->successful()) {
                 return [
                     'available' => true,
-                    'status' => $response->json()
+                    'status' => $response->json(),
                 ];
             } else {
                 return [
                     'available' => false,
-                    'error' => 'API responded with error: ' . $response->status()
+                    'error' => 'API responded with error: '.$response->status(),
                 ];
             }
         } catch (\Exception $e) {
             return [
                 'available' => false,
-                'error' => 'API connection failed: ' . $e->getMessage()
+                'error' => 'API connection failed: '.$e->getMessage(),
             ];
         }
     }
@@ -199,13 +203,13 @@ class PythonConverterService
         $allowedExtensions = ['doc', 'docx'];
         $extension = strtolower($file->getClientOriginalExtension());
 
-        if (!in_array($extension, $allowedExtensions)) {
-            throw new \Exception("Unsupported file format. Allowed formats: " . implode(', ', $allowedExtensions));
+        if (! in_array($extension, $allowedExtensions)) {
+            throw new \Exception('Unsupported file format. Allowed formats: '.implode(', ', $allowedExtensions));
         }
 
         $maxSize = 50 * 1024 * 1024; // 50MB
         if ($file->getSize() > $maxSize) {
-            throw new \Exception("File too large. Maximum size is 50MB.");
+            throw new \Exception('File too large. Maximum size is 50MB.');
         }
     }
 
@@ -232,7 +236,7 @@ class PythonConverterService
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'error' => 'Test conversion failed: ' . $e->getMessage()
+                'error' => 'Test conversion failed: '.$e->getMessage(),
             ];
         }
     }

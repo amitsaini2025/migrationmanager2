@@ -141,9 +141,7 @@ class EmailAttachmentCompanyDocumentsTest extends TestCase
     {
         $controller = app(EmailUploadController::class);
         $normalize = new ReflectionMethod(EmailUploadController::class, 'normalizeAttachmentDocumentType');
-        $normalize->setAccessible(true);
         $allowed = new ReflectionMethod(EmailUploadController::class, 'attachmentDocumentDestinationAllowed');
-        $allowed->setAccessible(true);
 
         Assert::assertSame('personal', $normalize->invoke($controller, 'company'));
         Assert::assertSame('nomination', $normalize->invoke($controller, 'nomination'));

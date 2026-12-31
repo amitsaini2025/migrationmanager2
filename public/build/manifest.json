@@ -4,7 +4,7 @@
     "name": "rolldown-runtime"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Qga8NrAk.css",
+    "file": "assets/app-Czwg2b65.css",
     "name": "app",
     "names": [
       "app.css"
@@ -40,7 +40,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BTCcBYWa.js",
+    "file": "assets/app-DeSjX8bS.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -58,13 +58,13 @@
     "isEntry": true
   },
   "resources/js/layouts/crm-layout-shared.js": {
-    "file": "assets/crm-layout-shared-CmkhnuhR.js",
+    "file": "assets/crm-layout-shared-DzytRKrB.js",
     "name": "crm-layout-shared",
     "src": "resources/js/layouts/crm-layout-shared.js",
     "isEntry": true
   },
   "resources/js/lucide-init.js": {
-    "file": "assets/lucide-init-BWzAxt-i.js",
+    "file": "assets/lucide-init-BmNdNurj.js",
     "name": "lucide-init",
     "src": "resources/js/lucide-init.js",
     "isEntry": true,
@@ -76,7 +76,7 @@
     ]
   },
   "resources/js/vendor-libs.js": {
-    "file": "assets/vendor-libs-3v3nV7H9.js",
+    "file": "assets/vendor-libs-CgA5RskA.js",
     "name": "vendor-libs",
     "src": "resources/js/vendor-libs.js",
     "isEntry": true,
@@ -85,7 +85,7 @@
     ]
   },
   "resources/js/vendor-pdfmake.js": {
-    "file": "assets/vendor-pdfmake-BB_gk1Nu.js",
+    "file": "assets/vendor-pdfmake-B9dVC5C7.js",
     "name": "vendor-pdfmake",
     "src": "resources/js/vendor-pdfmake.js",
     "isEntry": true,

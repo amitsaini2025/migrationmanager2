@@ -39,7 +39,7 @@ A comprehensive Laravel-based Customer Relationship Management (CRM) system spec
 
 ## Technology Stack
 
-- **Backend**: Laravel 13.x (PHP 8.3+)
+- **Backend**: Laravel 13.x (PHP 8.5+)
 - **Frontend**: Bootstrap (via `app.min.css`), jQuery, DataTables, Tom Select (`mmSelect` bridge), Flatpickr, FullCalendar v7, Alpine.js, Tailwind CSS, Lucide icons (`IconHelper` / `@icon`)
 - **Charts**: Chart.js **4.4.0** (jsDelivr CDN, `chart.umd.min.js`) for leads analytics, e-signature dashboards, client insights, staff login analytics, and financial analytics — one version across these pages
 - **Build**: Vite 8.x (`laravel-vite-plugin` 3.x)
@@ -55,7 +55,7 @@ A comprehensive Laravel-based Customer Relationship Management (CRM) system spec
 
 ## Prerequisites
 
-- PHP 8.3 or higher (`^8.3` in Composer — any 8.3.x patch satisfies this)
+- PHP 8.5 or higher (`^8.5` in Composer — any 8.5.x patch satisfies this)
 - Composer
 - Node.js and npm
 - Python 3.x (for document conversion, optional)
@@ -606,7 +606,7 @@ This project is open-sourced software licensed under the [MIT license](https://o
 
 - **Dedicated Staff table**: CRM login uses `Staff` (`staff` table); `admins` holds clients/leads for the portal API. See `docs/PLAN_DEDICATED_STAFF_TABLE.md`.
 - **PostgreSQL**: Primary database is now PostgreSQL (default in config); MySQL supported for legacy migration.
-- **Laravel 13**: Upgraded from Laravel 12; requires PHP 8.3+.
+- **Laravel 13**: Upgraded from Laravel 12; requires PHP 8.5+.
 - **Vite 8**: Frontend build on Vite 8.x; Lucide icons in CRM layouts; FullCalendar, Flatpickr, Signature Pad, Alpine.js, Tailwind via npm/Vite and/or `public/` copy scripts.
 - **Matter-based tracking**: Legacy `applications` table removed; visa tracking is via `client_matters` (Matter model).
 - **Flatpickr**: All date/datetime pickers use Flatpickr; Bootstrap Datepicker and daterangepicker-style plugins are gone. Display formats vary by field (e.g. `Y-m-d` vs `d/m/Y` per screen).

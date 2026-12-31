@@ -28,7 +28,6 @@ class RecordChecklistEmailReminderNullMatterTest extends TestCase
         $controller = $this->makeController();
 
         $method = new ReflectionMethod(CRMUtilityController::class, 'recordChecklistEmailReminderIfRequested');
-        $method->setAccessible(true);
 
         $method->invoke($controller, [
             'checklist_reminder_type' => 'email',
@@ -43,7 +42,6 @@ class RecordChecklistEmailReminderNullMatterTest extends TestCase
         $controller = $this->makeController();
 
         $method = new ReflectionMethod(CRMUtilityController::class, 'recordChecklistEmailReminderIfRequested');
-        $method->setAccessible(true);
 
         $method->invoke($controller, [], 42, false);
 

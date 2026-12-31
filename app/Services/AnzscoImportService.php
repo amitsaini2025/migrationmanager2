@@ -11,30 +11,32 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 class AnzscoImportService
 {
     protected $errors = [];
+
     protected $warnings = [];
+
     protected $stats = [
         'total' => 0,
         'inserted' => 0,
         'updated' => 0,
         'skipped' => 0,
-        'errors' => 0
+        'errors' => 0,
     ];
 
     /**
      * Import data from CSV or Excel file
      *
-     * @param string $filePath
-     * @param array $columnMapping
-     * @param bool $updateExisting
+     * @param  string  $filePath
+     * @param  array  $columnMapping
+     * @param  bool  $updateExisting
      * @return array
      */
     public function import($filePath, $columnMapping, $updateExisting = true)
     {
         $this->resetStats();
-        
+
         try {
             $extension = pathinfo($filePath, PATHINFO_EXTENSION);
-            
+
             if (in_array(strtolower($extension), ['csv'])) {
                 $data = $this->parseCsv($filePath);
             } elseif (in_array(strtolower($extension), ['xlsx', 'xls'])) {
@@ -46,8 +48,9 @@ class AnzscoImportService
             return $this->processData($data, $columnMapping, $updateExisting);
 
         } catch (\Exception $e) {
-            Log::error('ANZSCO Import Error: ' . $e->getMessage());
+            Log::error('ANZSCO Import Error: '.$e->getMessage());
             $this->errors[] = $e->getMessage();
+
             return $this->getResults();
         }
     }
@@ -59,20 +62,20 @@ class AnzscoImportService
     {
         $data = [];
         $handle = fopen($filePath, 'r');
-        
+
         if ($handle !== false) {
             // Get headers from first row
-            $headers = fgetcsv($handle);
-            
+            $headers = fgetcsv($handle, escape: '\\');
+
             // Read data rows
-            while (($row = fgetcsv($handle)) !== false) {
+            while (($row = fgetcsv($handle, escape: '\\')) !== false) {
                 if (count($row) === count($headers)) {
                     $data[] = array_combine($headers, $row);
                 }
             }
             fclose($handle);
         }
-        
+
         return $data;
     }
 
@@ -82,15 +85,15 @@ class AnzscoImportService
     protected function parseExcel($filePath)
     {
         $data = [];
-        
+
         try {
             $spreadsheet = IOFactory::load($filePath);
             $worksheet = $spreadsheet->getActiveSheet();
             $rows = $worksheet->toArray();
-            
+
             if (count($rows) > 0) {
                 $headers = array_shift($rows); // First row as headers
-                
+
                 foreach ($rows as $row) {
                     if (count($row) === count($headers)) {
                         $data[] = array_combine($headers, $row);
@@ -98,9 +101,9 @@ class AnzscoImportService
                 }
             }
         } catch (\Exception $e) {
-            throw new \Exception("Error parsing Excel file: " . $e->getMessage());
+            throw new \Exception('Error parsing Excel file: '.$e->getMessage());
         }
-        
+
         return $data;
     }
 
@@ -110,27 +113,28 @@ class AnzscoImportService
     protected function processData($data, $columnMapping, $updateExisting)
     {
         $this->stats['total'] = count($data);
-        
+
         DB::beginTransaction();
-        
+
         try {
             foreach ($data as $index => $row) {
                 $rowNumber = $index + 2; // +2 because index starts at 0 and we skip header
-                
+
                 // Map columns according to user's mapping
                 $mappedData = $this->mapRowData($row, $columnMapping);
-                
+
                 // Validate the data
                 $validation = $this->validateRow($mappedData, $rowNumber);
-                
-                if (!$validation['valid']) {
+
+                if (! $validation['valid']) {
                     $this->stats['errors']++;
+
                     continue;
                 }
-                
+
                 // Check if occupation exists
                 $existing = AnzscoOccupation::where('anzsco_code', $mappedData['anzsco_code'])->first();
-                
+
                 if ($existing) {
                     if ($updateExisting) {
                         // MERGE list flags instead of replacing them
@@ -140,7 +144,7 @@ class AnzscoImportService
                         $mergedData['is_on_stsol'] = $existing->is_on_stsol || $mappedData['is_on_stsol'];
                         $mergedData['is_on_rol'] = $existing->is_on_rol || $mappedData['is_on_rol'];
                         $mergedData['is_on_csol'] = $existing->is_on_csol || $mappedData['is_on_csol'];
-                        
+
                         $existing->update($mergedData);
                         $this->stats['updated']++;
                     } else {
@@ -152,15 +156,15 @@ class AnzscoImportService
                     $this->stats['inserted']++;
                 }
             }
-            
+
             DB::commit();
-            
+
         } catch (\Exception $e) {
             DB::rollBack();
-            $this->errors[] = "Database error: " . $e->getMessage();
-            Log::error('ANZSCO Import DB Error: ' . $e->getMessage());
+            $this->errors[] = 'Database error: '.$e->getMessage();
+            Log::error('ANZSCO Import DB Error: '.$e->getMessage());
         }
-        
+
         return $this->getResults();
     }
 
@@ -175,32 +179,32 @@ class AnzscoImportService
             'is_on_rol' => false,
             'is_on_csol' => false,
             'assessment_validity_years' => 3, // Default
-            'is_active' => true
+            'is_active' => true,
         ];
-        
+
         foreach ($columnMapping as $dbColumn => $fileColumn) {
             if (isset($row[$fileColumn])) {
                 $value = $row[$fileColumn];
-                
+
                 // Handle boolean fields
                 if (in_array($dbColumn, ['is_on_mltssl', 'is_on_stsol', 'is_on_rol', 'is_on_csol', 'is_active'])) {
                     $mapped[$dbColumn] = $this->parseBoolean($value);
                 }
                 // Handle integer fields
                 elseif (in_array($dbColumn, ['skill_level'])) {
-                    $mapped[$dbColumn] = !empty($value) ? (int)$value : null;
+                    $mapped[$dbColumn] = ! empty($value) ? (int) $value : null;
                 }
                 // Handle assessment_validity_years with default
                 elseif ($dbColumn === 'assessment_validity_years') {
-                    $mapped[$dbColumn] = !empty($value) ? (int)$value : 3; // Default to 3 years
+                    $mapped[$dbColumn] = ! empty($value) ? (int) $value : 3; // Default to 3 years
                 }
                 // Handle string fields
                 else {
-                    $mapped[$dbColumn] = !empty($value) ? trim($value) : null;
+                    $mapped[$dbColumn] = ! empty($value) ? trim($value) : null;
                 }
             }
         }
-        
+
         return $mapped;
     }
 
@@ -209,9 +213,12 @@ class AnzscoImportService
      */
     protected function parseBoolean($value)
     {
-        if (is_bool($value)) return $value;
-        
+        if (is_bool($value)) {
+            return $value;
+        }
+
         $value = strtolower(trim($value));
+
         return in_array($value, ['1', 'yes', 'true', 'y', 'on', 'x']);
     }
 
@@ -227,14 +234,15 @@ class AnzscoImportService
             'assessing_authority' => 'nullable|string|max:255',
             'assessment_validity_years' => 'nullable|integer|min:1|max:10',
         ]);
-        
+
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $error) {
                 $this->errors[] = "Row {$rowNumber}: {$error}";
             }
+
             return ['valid' => false];
         }
-        
+
         return ['valid' => true];
     }
 
@@ -254,9 +262,9 @@ class AnzscoImportService
             'assessing_authority',
             'validity_years',
             'additional_info',
-            'alternate_titles'
+            'alternate_titles',
         ];
-        
+
         $sampleData = [
             [
                 '261313',
@@ -269,7 +277,7 @@ class AnzscoImportService
                 'ACS',
                 '3',
                 'ICT Professional',
-                'Developer, Programmer'
+                'Developer, Programmer',
             ],
             [
                 '351311',
@@ -282,21 +290,21 @@ class AnzscoImportService
                 'TRA',
                 '3',
                 'Trade qualification required',
-                'Cook, Head Chef'
-            ]
+                'Cook, Head Chef',
+            ],
         ];
-        
+
         $csv = fopen('php://temp', 'r+');
-        fputcsv($csv, $headers);
-        
+        fputcsv($csv, $headers, escape: '\\');
+
         foreach ($sampleData as $row) {
-            fputcsv($csv, $row);
+            fputcsv($csv, $row, escape: '\\');
         }
-        
+
         rewind($csv);
         $output = stream_get_contents($csv);
         fclose($csv);
-        
+
         return $output;
     }
 
@@ -312,7 +320,7 @@ class AnzscoImportService
             'inserted' => 0,
             'updated' => 0,
             'skipped' => 0,
-            'errors' => 0
+            'errors' => 0,
         ];
     }
 
@@ -325,7 +333,7 @@ class AnzscoImportService
             'success' => $this->stats['errors'] < $this->stats['total'],
             'stats' => $this->stats,
             'errors' => $this->errors,
-            'warnings' => $this->warnings
+            'warnings' => $this->warnings,
         ];
     }
 
@@ -353,4 +361,3 @@ class AnzscoImportService
         return $this->stats;
     }
 }
-

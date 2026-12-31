@@ -5,7 +5,7 @@
     "license": "MIT",
     "type": "project",
     "require": {
-        "php": "^8.3",
+        "php": "^8.5",
         "barryvdh/laravel-dompdf": "*",
         "ezyang/htmlpurifier": "^4.19",
         "firebase/php-jwt": "^7.0",

@@ -2,20 +2,20 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 
 class ImprovedPdfConverterService
 {
     private $pythonConverter;
+
     private $apiUrl;
+
     private $timeout;
 
     public function __construct()
     {
-        $this->pythonConverter = app(\App\Services\PythonConverterService::class);
+        $this->pythonConverter = app(PythonConverterService::class);
         $this->apiUrl = env('PYTHON_CONVERTER_URL', 'http://localhost:5000');
         $this->timeout = env('PYTHON_CONVERTER_TIMEOUT', 120);
     }
@@ -23,7 +23,7 @@ class ImprovedPdfConverterService
     /**
      * Convert Word document to PDF with high quality
      */
-    public function convertToHighQualityPdf(UploadedFile $file, string $outputPath = null): array
+    public function convertToHighQualityPdf(UploadedFile $file, ?string $outputPath = null): array
     {
         try {
             // Validate file
@@ -34,6 +34,7 @@ class ImprovedPdfConverterService
                 $result = $this->pythonConverter->convertToPdf($file);
                 if ($result['success']) {
                     Log::info('PDF converted successfully using Python converter');
+
                     return $this->processSuccessfulConversion($result, $outputPath);
                 }
             }
@@ -42,6 +43,7 @@ class ImprovedPdfConverterService
             $result = $this->convertWithLibreOffice($file, $outputPath);
             if ($result['success']) {
                 Log::info('PDF converted successfully using LibreOffice');
+
                 return $result;
             }
 
@@ -49,20 +51,20 @@ class ImprovedPdfConverterService
             $result = $this->convertWithOnlineService($file, $outputPath);
             if ($result['success']) {
                 Log::info('PDF converted successfully using online service');
+
                 return $result;
             }
 
             throw new \Exception('All conversion methods failed');
-
         } catch (\Exception $e) {
             Log::error('PDF conversion failed', [
                 'error' => $e->getMessage(),
-                'file' => $file->getClientOriginalName()
+                'file' => $file->getClientOriginalName(),
             ]);
 
             return [
                 'success' => false,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ];
         }
     }
@@ -70,16 +72,16 @@ class ImprovedPdfConverterService
     /**
      * Convert using LibreOffice with enhanced settings
      */
-    private function convertWithLibreOffice(UploadedFile $file, string $outputPath = null): array
+    private function convertWithLibreOffice(UploadedFile $file, ?string $outputPath = null): array
     {
         try {
             $wordPath = $file->store('temp');
-            $wordFullPath = storage_path('app/' . $wordPath);
+            $wordFullPath = storage_path('app/'.$wordPath);
             $pdfFullPath = preg_replace('/\.(docx|doc)$/i', '.pdf', $wordFullPath);
 
             // Create LibreOffice profile directory for better control
             $libreOfficeProfileDir = storage_path('app/libreoffice_profile');
-            if (!is_dir($libreOfficeProfileDir)) {
+            if (! is_dir($libreOfficeProfileDir)) {
                 mkdir($libreOfficeProfileDir, 0755, true);
             }
 
@@ -89,15 +91,15 @@ class ImprovedPdfConverterService
                 : 'libreoffice';
 
             // Enhanced conversion command with quality and layout preservation settings
-            $command = $libreOfficePath . ' --headless --convert-to pdf:writer_pdf_Export --outdir ' . escapeshellarg(dirname($wordFullPath)) . ' ' . escapeshellarg($wordFullPath);
-            
-            // Set environment variables for better quality
-            putenv('LIBREOFFICE_PROFILE_DIR=' . storage_path('app/libreoffice_profile'));
-            
-            exec($command . ' 2>&1', $output, $resultCode);
+            $command = $libreOfficePath.' --headless --convert-to pdf:writer_pdf_Export --outdir '.escapeshellarg(dirname($wordFullPath)).' '.escapeshellarg($wordFullPath);
 
-            if (!file_exists($pdfFullPath) || $resultCode !== 0) {
-                throw new \Exception('LibreOffice conversion failed: ' . implode("\n", $output));
+            // Set environment variables for better quality
+            putenv('LIBREOFFICE_PROFILE_DIR='.storage_path('app/libreoffice_profile'));
+
+            exec($command.' 2>&1', $output, $resultCode);
+
+            if (! file_exists($pdfFullPath) || $resultCode !== 0) {
+                throw new \Exception('LibreOffice conversion failed: '.implode("\n", $output));
             }
 
             $pdfData = file_get_contents($pdfFullPath);
@@ -114,9 +116,9 @@ class ImprovedPdfConverterService
             return [
                 'success' => true,
                 'pdf_data' => $pdfData,
-                'filename' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.pdf',
+                'filename' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'.pdf',
                 'method' => 'libreoffice',
-                'message' => 'Converted using LibreOffice with enhanced settings'
+                'message' => 'Converted using LibreOffice with enhanced settings',
             ];
 
         } catch (\Exception $e) {
@@ -130,7 +132,7 @@ class ImprovedPdfConverterService
 
             return [
                 'success' => false,
-                'error' => 'LibreOffice conversion failed: ' . $e->getMessage()
+                'error' => 'LibreOffice conversion failed: '.$e->getMessage(),
             ];
         }
     }
@@ -138,17 +140,16 @@ class ImprovedPdfConverterService
     /**
      * Convert using online service as fallback
      */
-    private function convertWithOnlineService(UploadedFile $file, string $outputPath = null): array
+    private function convertWithOnlineService(UploadedFile $file, ?string $outputPath = null): array
     {
         try {
             // This is a placeholder for online conversion service
             // You can integrate with services like CloudConvert, Zamzar, etc.
             throw new \Exception('Online conversion service not configured');
-
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'error' => 'Online conversion failed: ' . $e->getMessage()
+                'error' => 'Online conversion failed: '.$e->getMessage(),
             ];
         }
     }
@@ -156,7 +157,7 @@ class ImprovedPdfConverterService
     /**
      * Process successful conversion result
      */
-    private function processSuccessfulConversion(array $result, string $outputPath = null): array
+    private function processSuccessfulConversion(array $result, ?string $outputPath = null): array
     {
         if ($outputPath) {
             file_put_contents($outputPath, $result['pdf_data']);
@@ -173,13 +174,13 @@ class ImprovedPdfConverterService
         $allowedExtensions = ['doc', 'docx'];
         $extension = strtolower($file->getClientOriginalExtension());
 
-        if (!in_array($extension, $allowedExtensions)) {
-            throw new \Exception("Unsupported file format. Allowed formats: " . implode(', ', $allowedExtensions));
+        if (! in_array($extension, $allowedExtensions)) {
+            throw new \Exception('Unsupported file format. Allowed formats: '.implode(', ', $allowedExtensions));
         }
 
         $maxSize = 50 * 1024 * 1024; // 50MB
         if ($file->getSize() > $maxSize) {
-            throw new \Exception("File too large. Maximum size is 50MB.");
+            throw new \Exception('File too large. Maximum size is 50MB.');
         }
     }
 
@@ -191,12 +192,12 @@ class ImprovedPdfConverterService
         $status = [
             'python_converter' => $this->pythonConverter->isApiAvailable(),
             'libreoffice' => $this->isLibreOfficeAvailable(),
-            'online_service' => false // Configure as needed
+            'online_service' => false, // Configure as needed
         ];
 
         return [
             'available' => in_array(true, $status),
-            'services' => $status
+            'services' => $status,
         ];
     }
 
@@ -209,7 +210,8 @@ class ImprovedPdfConverterService
             ? '"C:\\Program Files\\LibreOffice\\program\\soffice.exe"'
             : 'libreoffice';
 
-        exec($libreOfficePath . ' --version 2>/dev/null', $output, $resultCode);
+        exec($libreOfficePath.' --version 2>/dev/null', $output, $resultCode);
+
         return $resultCode === 0;
     }
 }

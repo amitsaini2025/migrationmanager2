@@ -25,7 +25,6 @@ class SendChecklistIntentFlagTest extends TestCase
         );
 
         $method = new ReflectionMethod(CRMUtilityController::class, 'requestFlagIsTruthy');
-        $method->setAccessible(true);
 
         $this->assertSame($expected, $method->invoke($controller, $value));
     }

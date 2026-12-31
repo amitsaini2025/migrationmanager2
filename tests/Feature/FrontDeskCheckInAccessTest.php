@@ -62,7 +62,6 @@ class FrontDeskCheckInAccessTest extends TestCase
         $this->actingAs($this->restrictedStaff, 'admin');
 
         $method = new ReflectionMethod(FrontDeskCheckInController::class, 'authorised');
-        $method->setAccessible(true);
 
         $this->assertTrue($method->invoke(app(FrontDeskCheckInController::class)));
     }

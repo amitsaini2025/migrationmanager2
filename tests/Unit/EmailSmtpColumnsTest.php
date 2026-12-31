@@ -42,7 +42,6 @@ class EmailSmtpColumnsTest extends TestCase
         ]);
 
         $method = new ReflectionMethod(EmailConfigService::class, 'buildConfig');
-        $method->setAccessible(true);
         $config = $method->invoke(new EmailConfigService, $email);
 
         $this->assertSame([

@@ -127,7 +127,6 @@ class ClientEmailSaveIgnoresArchivedTest extends TestCase
     private function emailConflicts(string $email, int $clientId, ?int $emailId = null): bool
     {
         $method = new ReflectionMethod(ClientPersonalDetailsController::class, 'emailExistsOnAnotherUnarchivedClient');
-        $method->setAccessible(true);
 
         return (bool) $method->invoke(new ClientPersonalDetailsController, $email, $clientId, $emailId);
     }

@@ -53,7 +53,6 @@ class SignatureServiceFromAddressTest extends TestCase
         );
 
         $method = new ReflectionMethod(SignatureService::class, 'resolveFrom');
-        $method->setAccessible(true);
 
         $resolved = $method->invoke($service, null);
 
@@ -84,7 +83,6 @@ class SignatureServiceFromAddressTest extends TestCase
         );
 
         $method = new ReflectionMethod(SignatureService::class, 'resolveFrom');
-        $method->setAccessible(true);
 
         $resolved = $method->invoke($service, 'agent@bansalimmigration.com.au');
 

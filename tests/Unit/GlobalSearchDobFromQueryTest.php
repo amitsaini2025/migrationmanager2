@@ -47,7 +47,6 @@ class GlobalSearchDobFromQueryTest extends TestCase
     private function dobFromQuery(string $squery): string
     {
         $method = new ReflectionMethod(ClientsController::class, 'globalSearchDobFromQuery');
-        $method->setAccessible(true);
 
         /** @var string $dob */
         $dob = $method->invoke($this->app->make(ClientsController::class), $squery);

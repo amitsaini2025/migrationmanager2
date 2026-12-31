@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 
@@ -71,7 +72,7 @@ class ActivitySearchController extends Controller
      */
     private function applyKeywordFilter(Builder $query, string $keyword): void
     {
-        $pattern = '%' . mb_strtolower($keyword, 'UTF-8') . '%';
+        $pattern = '%'.mb_strtolower($keyword, 'UTF-8').'%';
         $query->where(function ($q) use ($pattern) {
             $q->whereRaw('LOWER(notes.title) LIKE ?', [$pattern])
                 ->orWhereRaw('LOWER(notes.description) LIKE ?', [$pattern]);
@@ -144,7 +145,7 @@ class ActivitySearchController extends Controller
     /**
      * Display the activity search page
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function index(Request $request)
     {
@@ -157,11 +158,11 @@ class ActivitySearchController extends Controller
             ->where('status', 1)
             ->orderBy('first_name', 'ASC')
             ->get()
-            ->map(function($staff) {
+            ->map(function ($staff) {
                 return [
                     'id' => $staff->id,
-                    'name' => $staff->first_name . ' ' . $staff->last_name,
-                    'email' => $staff->email
+                    'name' => $staff->first_name.' '.$staff->last_name,
+                    'email' => $staff->email,
                 ];
             });
 
@@ -238,7 +239,7 @@ class ActivitySearchController extends Controller
     /**
      * Export activities to CSV
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function export(Request $request)
     {
@@ -260,16 +261,16 @@ class ActivitySearchController extends Controller
             ->get();
 
         // Generate CSV
-        $filename = 'activity_search_' . date('Y-m-d_His') . '.csv';
-        
+        $filename = 'activity_search_'.date('Y-m-d_His').'.csv';
+
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
-        $callback = function() use ($activities) {
+        $callback = function () use ($activities) {
             $file = fopen('php://output', 'w');
-            
+
             // Add CSV headers
             fputcsv($file, [
                 'Action ID',
@@ -284,14 +285,14 @@ class ActivitySearchController extends Controller
                 'Status',
                 'Note',
                 'Description',
-                'Created At'
-            ]);
+                'Created At',
+            ], escape: '\\');
 
             // Add data rows
             foreach ($activities as $activity) {
-                $assignerName = $activity->creator_first_name . ' ' . $activity->creator_last_name;
-                $assigneeName = $activity->assignee_first_name ? ($activity->assignee_first_name . ' ' . $activity->assignee_last_name) : 'N/A';
-                $clientName = $activity->client_first_name . ' ' . $activity->client_last_name;
+                $assignerName = $activity->creator_first_name.' '.$activity->creator_last_name;
+                $assigneeName = $activity->assignee_first_name ? ($activity->assignee_first_name.' '.$activity->assignee_last_name) : 'N/A';
+                $clientName = $activity->client_first_name.' '.$activity->client_last_name;
                 $status = $activity->task_status == 1 ? 'Completed' : 'Incomplete';
                 $followupDate = $activity->followup_date
                     ? Carbon::parse($activity->followup_date)->format('Y-m-d H:i:s')
@@ -310,8 +311,8 @@ class ActivitySearchController extends Controller
                     $status,
                     $activity->subject ?? '',
                     strip_tags($activity->description ?? ''),
-                    $activity->created_at ? $activity->created_at->format('Y-m-d H:i:s') : ''
-                ]);
+                    $activity->created_at ? $activity->created_at->format('Y-m-d H:i:s') : '',
+                ], escape: '\\');
             }
 
             fclose($file);
@@ -323,7 +324,7 @@ class ActivitySearchController extends Controller
     /**
      * Search clients for autocomplete
      *
-     * @return \Illuminate\Http\JsonResponse
+     * @return JsonResponse
      */
     public function searchClients(Request $request)
     {
@@ -332,25 +333,25 @@ class ActivitySearchController extends Controller
         }
 
         $query = $request->get('q', '');
-        
+
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
         $clients = Admin::query()
             ->whereIn('type', ['client', 'lead'], 'and', false)
-            ->where(function($q) use ($query) {
+            ->where(function ($q) use ($query) {
                 $searchLower = strtolower($query);
-                $q->whereRaw('LOWER(first_name) LIKE ?', ['%' . $searchLower . '%'])
-                  ->orWhereRaw('LOWER(last_name) LIKE ?', ['%' . $searchLower . '%'])
-                  ->orWhereRaw('LOWER(email) LIKE ?', ['%' . $searchLower . '%']);
+                $q->whereRaw('LOWER(first_name) LIKE ?', ['%'.$searchLower.'%'])
+                    ->orWhereRaw('LOWER(last_name) LIKE ?', ['%'.$searchLower.'%'])
+                    ->orWhereRaw('LOWER(email) LIKE ?', ['%'.$searchLower.'%']);
             })
             ->limit(20)
             ->get()
-            ->map(function($client) {
+            ->map(function ($client) {
                 return [
                     'id' => $client->id,
-                    'text' => $client->first_name . ' ' . $client->last_name . ' (' . $client->email . ')'
+                    'text' => $client->first_name.' '.$client->last_name.' ('.$client->email.')',
                 ];
             });
 

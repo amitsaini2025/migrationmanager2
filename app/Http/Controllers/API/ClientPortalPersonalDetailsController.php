@@ -1241,6 +1241,7 @@ class ClientPortalPersonalDetailsController extends Controller
                 $personalFound = true;
             }
         }
+        unset($phone);
 
         // If no Personal type found, mark first as primary
         if (!$personalFound && !empty($phones)) {
@@ -1557,6 +1558,7 @@ class ClientPortalPersonalDetailsController extends Controller
                 $personalFound = true;
             }
         }
+        unset($email);
 
         // If no Personal type found, mark first as primary
         if (!$personalFound && !empty($emails)) {
@@ -2096,7 +2098,8 @@ class ClientPortalPersonalDetailsController extends Controller
                 $visa['visa_country'] = $countryPassport;
             }
         }
-        
+        unset($visa);
+
         return $mergedVisas;
     }
 

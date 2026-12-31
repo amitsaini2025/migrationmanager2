@@ -518,7 +518,7 @@ class Controller extends BaseController
             's' => $diff->s,
         ];
 
-        $string = [
+        $labels = [
             'y' => 'year',
             'm' => 'month',
             'w' => 'week',
@@ -527,19 +527,18 @@ class Controller extends BaseController
             'i' => 'minute',
             's' => 'second',
         ];
-        foreach ($string as $k => &$v) {
-            if (! empty($values[$k])) {
-                $v = $values[$k].' '.$v.($values[$k] > 1 ? 's' : '');
-            } else {
-                unset($string[$k]);
+        $parts = [];
+        foreach ($labels as $key => $label) {
+            if (! empty($values[$key])) {
+                $parts[$key] = $values[$key].' '.$label.($values[$key] > 1 ? 's' : '');
             }
         }
 
         if (! $full) {
-            $string = array_slice($string, 0, 1);
+            $parts = array_slice($parts, 0, 1);
         }
 
-        return $string ? implode(', ', $string).' ago' : 'just now';
+        return $parts ? implode(', ', $parts).' ago' : 'just now';
     }
 
     public function create_captcha($data = '', $img_path = '', $img_url = '', $font_path = '')
@@ -798,7 +797,6 @@ class Controller extends BaseController
         }
 
         $img = '<img '.($img_id === '' ? '' : 'id="'.$img_id.'"').' src="'.$img_url.$img_filename.'" style="width: '.$img_width.'; height: '.$img_height.'; border: 0;" alt="captcha" />';
-        imagedestroy($im);
 
         return ['word' => $word, 'time' => $now, 'image' => $img, 'filename' => $img_filename];
     }

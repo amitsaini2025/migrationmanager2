@@ -3,7 +3,6 @@
 namespace Tests\Unit;
 
 use App\Services\EoiDashboardService;
-use App\Services\ExpireSubmittedEoisService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use PHPUnit\Framework\Attributes\Test;
@@ -79,7 +78,7 @@ class EoiDashboardPaginationTest extends TestCase
      */
     private function paginate(array $items, string $pageName, Request $request): LengthAwarePaginator
     {
-        $service = new EoiDashboardService(new ExpireSubmittedEoisService);
+        $service = app(EoiDashboardService::class);
         $method = new ReflectionMethod(EoiDashboardService::class, 'paginateList');
 
         return $method->invoke($service, $items, $pageName, $request);

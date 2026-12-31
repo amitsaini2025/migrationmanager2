@@ -1,5 +1,5 @@
 @extends('layouts.crm_client_detail')
-@section('title', 'EOI Dashboard')
+@section('title', 'EOI / ROI Dashboard')
 
 @section('styles')
 <link rel="stylesheet" href="{{ asset('css/listing-pagination.css') }}">
@@ -14,7 +14,7 @@
 .gsm .b-main{background:linear-gradient(135deg,#667eea,#764ba2);border-color:transparent;color:#fff}
 .gsm a.lnk{color:#2f62d9;font-weight:600;text-decoration:none}.gsm a.lnk:hover{text-decoration:underline}
 .gsm-scroll{overflow-x:auto}.gsm table{width:100%;border-collapse:collapse}.gsm th{background:linear-gradient(135deg,#f8f9fa,#e9ecef);text-align:left;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:13px 11px;border-bottom:2px solid #dee2e6;white-space:nowrap}.gsm td{padding:12px 11px;border-bottom:1px solid #edf0f3;vertical-align:top}
-.gsm-pill{display:inline-block;border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:700;background:#e9ecef;color:#495057;white-space:nowrap}.gsm-pill.a{background:#fdf0cd;color:#7d5700}.gsm-pill.r{background:#f9dcd7;color:#a32f1e}
+.gsm-pill{display:inline-block;border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:700;background:#e9ecef;color:#495057;white-space:nowrap}.gsm-pill.a{background:#fdf0cd;color:#7d5700}.gsm-pill.r{background:#f9dcd7;color:#a32f1e}.gsm-pill.b{background:#dfe8fd;color:#2750b8}
 .gsm-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-bottom:20px}.gsm-figs a,.gsm-figs .gsm-fig{background:#fff;border:1px solid #e3e6eb;border-radius:8px;box-shadow:0 2px 8px #0000000f;padding:16px 18px;text-decoration:none;color:#5b646d;font-weight:500;display:block}.gsm-figs a:first-child,.gsm-figs .gsm-fig:first-child{background:linear-gradient(135deg,#4680f5,#2f57ab);color:#fff}.gsm-figs b{display:block;font-size:32px;line-height:1.15;color:#343a40}.gsm-figs a:first-child b,.gsm-figs .gsm-fig:first-child b{color:#fff}.gsm-figs .hot b{color:#b53a28}
 .gsm-two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}.gsm-bar{display:grid;grid-template-columns:minmax(0,200px) 1fr 26px;gap:10px;align-items:center;padding:6px 0;color:inherit;text-decoration:none}.gsm-bar:hover{color:#2f62d9}.gsm-bar i{display:block;height:15px;border-radius:3px;background:linear-gradient(90deg,#667eea,#764ba2)}.gsm-bar b{text-align:right}
 .gsm-pager{margin-top:16px}
@@ -37,20 +37,27 @@
         $params = ['client_id' => base64_encode(convert_uuencode((string) $row['client_id']))];
         if (! empty($row['matter_id'])) {
             $params['client_unique_matter_ref_no'] = $row['matter_id'];
-            $params['tab'] = 'eoiroi';
+            $params['tab'] = $row['tab'] ?? 'eoiroi';
         }
 
         return route('clients.detail', $params);
     };
-    $sheetUrl = function (string $chip) use ($canOpenSheet): ?string {
+    $sheetUrl = function (array $query) use ($canOpenSheet): ?string {
         if (! $canOpenSheet) {
             return null;
         }
 
-        return route('clients.sheets.eoi-roi', ['chip' => $chip]);
+        return route('clients.sheets.eoi-roi', $query);
     };
     $stageMax = max(1, collect($stages)->max('count') ?: 1);
     $officerMax = max(1, collect($officers)->max('count') ?: 1);
+    $priorityClass = function (string $priority): string {
+        return match ($priority) {
+            'Urgent' => 'r',
+            'Soon' => 'a',
+            default => 'b',
+        };
+    };
 @endphp
 <div class="listing-container">
     <section class="listing-section" style="padding-top: 16px;">
@@ -59,7 +66,7 @@
                 <div class="gsm-head">
                     <h1>
                         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0"/></svg>
-                        EOI Dashboard
+                        EOI / ROI Dashboard
                     </h1>
                     @if($canOpenSheet)
                         <a class="btn b-main gsm-right" href="{{ route('clients.sheets.eoi-roi') }}">Open EOI/ROI Sheet</a>
@@ -68,7 +75,7 @@
 
                 <div class="gsm-figs">
                     @foreach($figures as $figure)
-                        @php $href = $sheetUrl($figure['key']); @endphp
+                        @php $href = $sheetUrl($figure['sheet'] ?? ['chip' => $figure['key']]); @endphp
                         @if($href)
                             <a href="{{ $href }}" class="{{ ! empty($figure['hot']) && $figure['count'] ? 'hot' : '' }}">
                                 <b>{{ $figure['count'] }}</b>{{ $figure['label'] }}
@@ -87,7 +94,7 @@
                         <div class="gsm-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>Client</th><th>What is due</th><th>Officer</th><th>Priority</th></tr>
+                                    <tr><th>Client</th><th>What is due</th><th>Person responsible</th><th>Priority</th></tr>
                                 </thead>
                                 <tbody>
                                     @forelse($actions as $action)
@@ -98,9 +105,14 @@
                                                     <div class="gsm-sm gsm-mut">{{ $action['crm_client_ref'] }}</div>
                                                 @endif
                                             </td>
-                                            <td>{{ $action['what'] }}</td>
-                                            <td>{{ $action['officer'] }}</td>
-                                            <td><span class="gsm-pill {{ $action['priority'] === 'Urgent' ? 'r' : 'a' }}">{{ $action['priority'] }}</span></td>
+                                            <td>
+                                                {{ $action['what'] }}
+                                                @if(! empty($action['more']))
+                                                    <span class="gsm-sm gsm-mut">+{{ $action['more'] }} more</span>
+                                                @endif
+                                            </td>
+                                            <td>{{ $action['person_responsible'] }}</td>
+                                            <td><span class="gsm-pill {{ $priorityClass($action['priority']) }}">{{ $action['priority'] }}</span></td>
                                         </tr>
                                     @empty
                                         <tr><td colspan="4">Nothing is due.</td></tr>
@@ -118,7 +130,9 @@
                         <h2>Files by workflow stage</h2>
                         @foreach($stages as $stage)
                             @php
-                                $barHref = $canOpenSheet ? route('clients.sheets.eoi-roi', ['chip' => 'active', 'stage' => $stage['key']]) : null;
+                                $barHref = ($canOpenSheet && ctype_digit((string) $stage['key']))
+                                    ? route('clients.sheets.eoi-roi', ['chip' => 'active', 'stage' => $stage['key']])
+                                    : null;
                             @endphp
                             @if($barHref)
                                 <a class="gsm-bar" href="{{ $barHref }}">
@@ -165,15 +179,28 @@
                         @endif
                     </section>
                     <section class="gsm-card">
-                        <h2>Officer workload</h2>
+                        <h2>Workload by person responsible</h2>
                         @forelse($officers as $officer)
-                            <div class="gsm-bar">
-                                <span>{{ $officer['name'] }}</span>
-                                <span>@if($officer['count'])<i style="width:{{ ($officer['count'] / $officerMax) * 100 }}%"></i>@endif</span>
-                                <b>{{ $officer['count'] }}</b>
-                            </div>
+                            @php
+                                $officerHref = $canOpenSheet
+                                    ? route('clients.sheets.eoi-roi', ['chip' => 'active', 'person_responsible' => $officer['id']])
+                                    : null;
+                            @endphp
+                            @if($officerHref)
+                                <a class="gsm-bar" href="{{ $officerHref }}">
+                                    <span>{{ $officer['name'] }}</span>
+                                    <span>@if($officer['count'])<i style="width:{{ ($officer['count'] / $officerMax) * 100 }}%"></i>@endif</span>
+                                    <b>{{ $officer['count'] }}</b>
+                                </a>
+                            @else
+                                <div class="gsm-bar">
+                                    <span>{{ $officer['name'] }}</span>
+                                    <span>@if($officer['count'])<i style="width:{{ ($officer['count'] / $officerMax) * 100 }}%"></i>@endif</span>
+                                    <b>{{ $officer['count'] }}</b>
+                                </div>
+                            @endif
                         @empty
-                            <p class="gsm-mut">No active EOI files.</p>
+                            <p class="gsm-mut">No Person Responsible staff found.</p>
                         @endforelse
                     </section>
                 </div>

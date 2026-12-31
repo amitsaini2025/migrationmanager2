@@ -19,7 +19,10 @@ class EoiDashboardViewTest extends TestCase
         $this->assertStringContainsString('$actions->getPageName()', $blade);
         $this->assertStringContainsString('$dates->getPageName()', $blade);
         $this->assertStringContainsString('Files by workflow stage', $blade);
-        $this->assertStringContainsString('Officer workload', $blade);
+        $this->assertStringContainsString('Workload by person responsible', $blade);
+        $this->assertStringContainsString('Person responsible', $blade);
+        $this->assertStringContainsString('EOI / ROI Dashboard', $blade);
+        $this->assertStringNotContainsString('Officer workload', $blade);
         $this->assertStringContainsString("asset('css/listing-pagination.css')", $blade);
         $this->assertStringContainsString('gsm-pager card-footer', $blade);
         $this->assertStringContainsString('.gsm-pager .pagination li a', $blade);

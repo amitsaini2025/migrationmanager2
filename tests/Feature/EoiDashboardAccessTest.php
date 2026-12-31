@@ -85,11 +85,13 @@ class EoiDashboardAccessTest extends TestCase
         $this->actingAs($this->staffWithAccess, 'admin')
             ->get(route('eoi-dashboard'))
             ->assertOk()
-            ->assertSee('EOI Dashboard')
+            ->assertSee('EOI / ROI Dashboard')
             ->assertSee('Action list')
             ->assertSee('Dates coming up')
             ->assertSee('Files by workflow stage')
-            ->assertSee('Officer workload')
+            ->assertSee('Workload by person responsible')
+            ->assertSee('Person responsible')
+            ->assertDontSee('Officer workload')
             ->assertViewHas('actions', function ($actions) {
                 return $actions instanceof LengthAwarePaginator
                     && $actions->perPage() === 10
@@ -110,7 +112,7 @@ class EoiDashboardAccessTest extends TestCase
         $this->actingAs($this->staffWithAccess, 'admin')
             ->get(route('eoi-dashboard'))
             ->assertOk()
-            ->assertSee('EOI Dashboard');
+            ->assertSee('EOI / ROI Dashboard');
 
         $this->actingAs($this->staffWithoutAccess, 'admin')
             ->get(route('eoi-dashboard'))
@@ -133,7 +135,7 @@ class EoiDashboardAccessTest extends TestCase
         $this->actingAs($superAdmin, 'admin')
             ->get(route('eoi-dashboard'))
             ->assertOk()
-            ->assertSee('EOI Dashboard');
+            ->assertSee('EOI / ROI Dashboard');
     }
 
     #[Test]

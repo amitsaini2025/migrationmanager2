@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Admin;
 use App\Models\ClientEoiReference;
+use App\Models\EoiWorkflowTask;
 use App\Models\Staff;
-use App\Support\EoiRoiSheetPresenter;
+use App\Support\EoiRoiWorkflowStages;
 use App\Support\StaffClientVisibility;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
@@ -18,17 +20,22 @@ class EoiDashboardService
 {
     public function __construct(
         protected ExpireSubmittedEoisService $expireSubmittedEois,
+        protected EoiRoiTabAlertService $tabAlerts,
     ) {}
 
     private const LIST_PER_PAGE = 10;
 
+    private const CLOSED_STAGE = 'File Closed';
+
+    private const MONITOR_STAGE = 'Awaiting Invitation & Monitoring';
+
     /**
      * @return array{
-     *     figures: list<array{key: string, label: string, count: int, hot: bool}>,
+     *     figures: list<array{key: string, label: string, count: int, hot: bool, sheet: array<string, string>}>,
      *     actions: LengthAwarePaginator,
      *     stages: list<array{key: string, label: string, count: int}>,
      *     dates: LengthAwarePaginator,
-     *     officers: list<array{name: string, count: int}>,
+     *     officers: list<array{id: int|string, name: string, count: int}>,
      *     canOpenSheet: bool
      * }
      */
@@ -46,101 +53,123 @@ class EoiDashboardService
             // Keep the dashboard readable if expiry cannot run.
         }
 
-        $rows = $this->loadRows($staff);
-        $closed = EoiRoiSheetPresenter::closedStatuses();
+        $stageMap = $this->workflowStages();
+        $files = $this->filesFromRows($this->loadRows($staff));
         $today = Carbon::today();
+        $alertsByClient = $this->alertsForFiles($files, $today);
 
-        $active = $rows->filter(function ($row) use ($closed) {
-            $status = $row->eoi_status;
+        $active = $files->filter(fn (object $file) => ! $this->isClosedFile($file, $stageMap))->values();
 
-            return $status === null || $status === '' || ! in_array($status, $closed, true);
-        })->values();
-
+        $monitorStageId = $this->stageIdByName($stageMap, self::MONITOR_STAGE);
         $figures = [
-            ['key' => 'active', 'label' => 'Active EOI files', 'count' => $active->count(), 'hot' => false],
-            ['key' => 'monitor', 'label' => 'Awaiting invitation', 'count' => $active->where('eoi_status', ClientEoiReference::STATUS_SUBMITTED)->count(), 'hot' => false],
-            ['key' => 'invited', 'label' => 'Invited', 'count' => $active->where('eoi_status', ClientEoiReference::STATUS_INVITED)->count(), 'hot' => false],
-            ['key' => 'review', 'label' => 'Review or follow-up due', 'count' => $active->filter(fn ($row) => $this->followUpIsDue($row, $today))->count(), 'hot' => true],
-            ['key' => 'points', 'label' => 'Points or verification issue', 'count' => $active->filter(fn ($row) => $this->hasPointsOrVerificationIssue($row))->count(), 'hot' => true],
+            [
+                'key' => 'active',
+                'label' => 'Active EOI files',
+                'count' => $active->count(),
+                'hot' => false,
+                'sheet' => ['chip' => 'active'],
+            ],
+            [
+                'key' => 'monitor',
+                'label' => 'Awaiting invitation',
+                'count' => $active->filter(fn (object $file) => $this->fileIsOnStage($file, $monitorStageId, self::MONITOR_STAGE))->count(),
+                'hot' => false,
+                'sheet' => $monitorStageId
+                    ? ['chip' => 'active', 'stage' => (string) $monitorStageId]
+                    : ['chip' => 'monitor'],
+            ],
+            [
+                'key' => 'invited',
+                'label' => 'Invited',
+                'count' => $active->filter(fn (object $file) => (bool) $file->has_invited)->count(),
+                'hot' => false,
+                'sheet' => ['chip' => 'invited'],
+            ],
+            [
+                'key' => 'review',
+                'label' => 'Review or follow-up due',
+                'count' => $active->filter(fn (object $file) => $this->hasAlertKey($alertsByClient, (int) $file->client_id, ['review', 'follow']))->count(),
+                'hot' => true,
+                'sheet' => ['chip' => 'review'],
+            ],
+            [
+                'key' => 'points',
+                'label' => 'Points or verification issue',
+                'count' => $active->filter(fn (object $file) => $this->hasAlertKey($alertsByClient, (int) $file->client_id, ['points', 'verify']))->count(),
+                'hot' => true,
+                'sheet' => ['chip' => 'points'],
+            ],
         ];
 
         $actions = $active
-            ->map(fn ($row) => $this->actionForRow($row, $today))
+            ->map(fn (object $file) => $this->actionForFile($file, $alertsByClient[(int) $file->client_id] ?? []))
             ->filter()
             ->sortBy([
                 ['priority_rank', 'desc'],
                 ['sort_date', 'asc'],
             ])
-            ->unique('client_id')
             ->values()
             ->all();
 
         $stageCounts = [];
-        foreach (EoiRoiSheetPresenter::stages() as $key => $label) {
-            $stageCounts[$key] = ['key' => $key, 'label' => $label, 'count' => 0];
+        foreach ($stageMap as $stageId => $label) {
+            $stageCounts[] = [
+                'key' => (string) $stageId,
+                'label' => $label,
+                'count' => 0,
+            ];
         }
-        foreach ($rows as $row) {
-            $workflow = EoiRoiSheetPresenter::workflow($row);
-            $key = $workflow['key'];
-            if (! isset($stageCounts[$key])) {
-                $stageCounts[$key] = ['key' => $key, 'label' => $workflow['label'], 'count' => 0];
+        $stageIndex = [];
+        foreach ($stageCounts as $index => $stage) {
+            $stageIndex[$stage['key']] = $index;
+            $stageIndex[$this->normalize($stage['label'])] = $index;
+        }
+        foreach ($files as $file) {
+            $closed = $this->isClosedFile($file, $stageMap);
+            $lookup = $closed
+                ? (string) ($this->stageIdByName($stageMap, self::CLOSED_STAGE) ?? $this->normalize(self::CLOSED_STAGE))
+                : (string) ($file->workflow_stage_id ?: $this->normalize((string) $file->stage_name));
+            if (! isset($stageIndex[$lookup])) {
+                continue;
             }
-            $stageCounts[$key]['count']++;
+            $stageCounts[$stageIndex[$lookup]]['count']++;
         }
 
-        $dates = $this->upcomingDates($active, $today);
-
-        $officers = $active
-            ->groupBy(fn ($row) => EoiRoiSheetPresenter::officerName(
-                data_get($row, 'officer_agent_name'),
-                data_get($row, 'officer_responsible_name')
-            ))
-            ->map(fn (Collection $group, string $name) => [
-                'name' => $name,
-                'count' => $group->count(),
-            ])
-            ->sortByDesc('count')
-            ->values()
-            ->all();
+        $dates = $this->upcomingDates($active, $alertsByClient);
 
         return [
             'figures' => $figures,
             'actions' => $this->paginateList($actions, 'action_page', $request),
-            'stages' => array_values($stageCounts),
+            'stages' => $stageCounts,
             'dates' => $this->paginateList($dates, 'dates_page', $request),
-            'officers' => $officers,
+            'officers' => $this->workloadByPersonResponsible($active),
             'canOpenSheet' => $canOpenSheet,
         ];
     }
 
     /**
      * @return array{
-     *     figures: list<array{key: string, label: string, count: int, hot: bool}>,
+     *     figures: list<array{key: string, label: string, count: int, hot: bool, sheet: array<string, string>}>,
      *     actions: LengthAwarePaginator,
      *     stages: list<array{key: string, label: string, count: int}>,
      *     dates: LengthAwarePaginator,
-     *     officers: list<array{name: string, count: int}>,
+     *     officers: list<array{id: int|string, name: string, count: int}>,
      *     canOpenSheet: bool
      * }
      */
     private function emptyDashboard(bool $canOpenSheet, Request $request): array
     {
-        $figures = [];
-        foreach (EoiRoiSheetPresenter::chips() as $key => $label) {
-            if (in_array($key, ['action', 'closed'], true)) {
-                continue;
-            }
-            $figures[] = [
-                'key' => $key,
-                'label' => $label === 'All active' ? 'Active EOI files' : $label,
-                'count' => 0,
-                'hot' => in_array($key, ['review', 'points'], true),
-            ];
-        }
+        $figures = [
+            ['key' => 'active', 'label' => 'Active EOI files', 'count' => 0, 'hot' => false, 'sheet' => ['chip' => 'active']],
+            ['key' => 'monitor', 'label' => 'Awaiting invitation', 'count' => 0, 'hot' => false, 'sheet' => ['chip' => 'monitor']],
+            ['key' => 'invited', 'label' => 'Invited', 'count' => 0, 'hot' => false, 'sheet' => ['chip' => 'invited']],
+            ['key' => 'review', 'label' => 'Review or follow-up due', 'count' => 0, 'hot' => true, 'sheet' => ['chip' => 'review']],
+            ['key' => 'points', 'label' => 'Points or verification issue', 'count' => 0, 'hot' => true, 'sheet' => ['chip' => 'points']],
+        ];
 
         $stages = [];
-        foreach (EoiRoiSheetPresenter::stages() as $key => $label) {
-            $stages[] = ['key' => $key, 'label' => $label, 'count' => 0];
+        foreach ($this->workflowStages() as $key => $label) {
+            $stages[] = ['key' => (string) $key, 'label' => $label, 'count' => 0];
         }
 
         return [
@@ -194,25 +223,8 @@ class EoiDashboardService
                 'admins.client_id as crm_client_ref',
             ]);
 
-        if (Schema::hasColumn('client_eoi_references', 'EOI_point')) {
-            $query->addSelect('eoi.EOI_point as individual_points');
-        }
-        if (Schema::hasColumn('client_eoi_references', 'EOI_number')) {
-            $query->addSelect('eoi.EOI_number');
-        }
         if (Schema::hasColumn('client_eoi_references', 'EOI_submission_date')) {
             $query->addSelect('eoi.EOI_submission_date');
-        }
-        if (Schema::hasColumn('client_eoi_references', 'eoi_invitation_date')) {
-            $query->addSelect('eoi.eoi_invitation_date');
-        }
-        foreach (['staff_verified', 'confirmation_email_sent_at', 'client_confirmation_status'] as $column) {
-            if (Schema::hasColumn('client_eoi_references', $column)) {
-                $query->addSelect('eoi.'.$column);
-            }
-        }
-        if (Schema::hasColumn('admins', 'followup_date')) {
-            $query->addSelect('admins.followup_date as client_followup_date');
         }
         if (Schema::hasColumn('admins', 'is_archived')) {
             $query->where('admins.is_archived', 0);
@@ -242,19 +254,25 @@ class EoiDashboardService
         if (! Schema::hasTable('client_matters') || ! Schema::hasTable('matters')) {
             $query->addSelect([
                 DB::raw('NULL as matter_id'),
-                DB::raw('NULL as deadline'),
-                DB::raw('NULL as officer_agent_name'),
+                DB::raw('NULL as matter_internal_id'),
+                DB::raw('NULL as workflow_stage_id'),
+                DB::raw('NULL as stage_name'),
+                DB::raw('NULL as officer_responsible_id'),
                 DB::raw('NULL as officer_responsible_name'),
+                DB::raw('NULL as officer_responsible_role'),
+                DB::raw('NULL as eoi_workflow_data'),
             ]);
 
             return;
         }
 
         $driver = Schema::getConnection()->getDriverName();
-        $hasMatterAgent = Schema::hasColumn('client_matters', 'sel_migration_agent');
         $hasMatterResponsible = Schema::hasColumn('client_matters', 'sel_person_responsible');
-        $matterAgentSelect = $hasMatterAgent ? 'cm.sel_migration_agent' : 'NULL AS sel_migration_agent';
+        $hasMatterStage = Schema::hasColumn('client_matters', 'workflow_stage_id');
+        $hasWorkflowData = Schema::hasColumn('client_matters', 'eoi_workflow_data');
         $matterResponsibleSelect = $hasMatterResponsible ? 'cm.sel_person_responsible' : 'NULL AS sel_person_responsible';
+        $matterStageSelect = $hasMatterStage ? 'cm.workflow_stage_id' : 'NULL AS workflow_stage_id';
+        $matterWorkflowDataSelect = $hasWorkflowData ? 'cm.eoi_workflow_data' : 'NULL AS eoi_workflow_data';
 
         if ($driver === 'pgsql') {
             $latestEoiMatterSql = "
@@ -262,9 +280,9 @@ class EoiDashboardService
                     cm.client_id,
                     cm.client_unique_matter_no,
                     cm.id AS matter_id,
-                    cm.deadline,
-                    {$matterAgentSelect},
-                    {$matterResponsibleSelect}
+                    {$matterResponsibleSelect},
+                    {$matterStageSelect},
+                    {$matterWorkflowDataSelect}
                 FROM client_matters cm
                 INNER JOIN matters m ON m.id = cm.sel_matter_id
                 WHERE cm.matter_status = 1
@@ -282,9 +300,9 @@ class EoiDashboardService
                     cm.client_id,
                     cm.client_unique_matter_no,
                     cm.id AS matter_id,
-                    cm.deadline,
-                    {$matterAgentSelect},
-                    {$matterResponsibleSelect}
+                    {$matterResponsibleSelect},
+                    {$matterStageSelect},
+                    {$matterWorkflowDataSelect}
                 FROM client_matters cm
                 INNER JOIN matters m ON m.id = cm.sel_matter_id
                 INNER JOIN (
@@ -306,155 +324,255 @@ class EoiDashboardService
         $query->join(DB::raw('('.$latestEoiMatterSql.') AS latest_eoi_matter'), 'latest_eoi_matter.client_id', '=', 'admins.id')
             ->addSelect([
                 'latest_eoi_matter.client_unique_matter_no as matter_id',
-                'latest_eoi_matter.deadline',
+                'latest_eoi_matter.matter_id as matter_internal_id',
+                'latest_eoi_matter.workflow_stage_id',
+                'latest_eoi_matter.sel_person_responsible as officer_responsible_id',
+                'latest_eoi_matter.eoi_workflow_data',
             ])
             ->whereNotNull('latest_eoi_matter.matter_id');
 
+        $stageIds = array_keys(EoiRoiWorkflowStages::sheetFilterStages());
+        if ($stageIds !== [] && $hasMatterStage) {
+            $query->whereIn('latest_eoi_matter.workflow_stage_id', $stageIds);
+        }
+
+        if (Schema::hasTable('workflow_stages') && $hasMatterStage) {
+            $query->leftJoin('workflow_stages as eoi_stage', 'eoi_stage.id', '=', 'latest_eoi_matter.workflow_stage_id')
+                ->addSelect('eoi_stage.name as stage_name');
+        } else {
+            $query->addSelect(DB::raw('NULL as stage_name'));
+        }
+
         if (Schema::hasTable('staff')) {
-            $query->leftJoin('staff as officer_agent', 'officer_agent.id', '=', 'latest_eoi_matter.sel_migration_agent')
-                ->leftJoin('staff as officer_responsible', 'officer_responsible.id', '=', 'latest_eoi_matter.sel_person_responsible')
+            $query->leftJoin('staff as officer_responsible', 'officer_responsible.id', '=', 'latest_eoi_matter.sel_person_responsible')
                 ->addSelect([
-                    DB::raw("TRIM(CONCAT(COALESCE(officer_agent.first_name, ''), ' ', COALESCE(officer_agent.last_name, ''))) as officer_agent_name"),
                     DB::raw("TRIM(CONCAT(COALESCE(officer_responsible.first_name, ''), ' ', COALESCE(officer_responsible.last_name, ''))) as officer_responsible_name"),
+                    'officer_responsible.role as officer_responsible_role',
                 ]);
         } else {
             $query->addSelect([
-                DB::raw('NULL as officer_agent_name'),
                 DB::raw('NULL as officer_responsible_name'),
+                DB::raw('NULL as officer_responsible_role'),
             ]);
         }
     }
 
-    private function followUpIsDue(object $row, Carbon $today): bool
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return Collection<int, object>
+     */
+    private function filesFromRows(Collection $rows): Collection
     {
-        $date = data_get($row, 'client_followup_date');
-        if ($date === null || $date === '') {
-            return false;
-        }
+        return $rows
+            ->groupBy(fn ($row) => (int) $row->client_id)
+            ->map(function (Collection $group) {
+                $file = $group->first();
+                $file->has_invited = $group->contains(
+                    fn ($row) => ($row->eoi_status ?? null) === ClientEoiReference::STATUS_INVITED
+                );
+                $file->person_responsible = $this->personResponsibleName(
+                    data_get($file, 'officer_responsible_name')
+                );
 
-        try {
-            return Carbon::parse($date)->startOfDay()->lte($today);
-        } catch (\Throwable) {
-            return false;
-        }
-    }
-
-    private function hasPointsOrVerificationIssue(object $row): bool
-    {
-        $points = data_get($row, 'individual_points');
-        if ($points === null || $points === '') {
-            return true;
-        }
-
-        if (Schema::hasColumn('client_eoi_references', 'staff_verified')) {
-            return ! (bool) data_get($row, 'staff_verified');
-        }
-
-        return false;
+                return $file;
+            })
+            ->values();
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @param  Collection<int, object>  $files
+     * @return array<int, list<array{severity: int, key: string, text: string, tab: string, date: string}>>
      */
-    private function actionForRow(object $row, Carbon $today): ?array
+    private function alertsForFiles(Collection $files, Carbon $today): array
     {
-        $priority = null;
-        $what = null;
-        $sortDate = '9999-12-31';
-
-        if (($row->eoi_status ?? null) === ClientEoiReference::STATUS_INVITED) {
-            $priority = 'Urgent';
-            $what = 'Invitation recorded — prepare the next step';
-            $inviteDate = data_get($row, 'eoi_invitation_date');
-            if ($inviteDate) {
-                $sortDate = Carbon::parse($inviteDate)->toDateString();
-            }
-        } elseif ($this->followUpIsDue($row, $today)) {
-            $priority = 'Soon';
-            $what = 'Follow-up due';
-            $sortDate = Carbon::parse($row->client_followup_date)->toDateString();
-        } elseif ($this->hasPointsOrVerificationIssue($row)) {
-            $priority = 'Soon';
-            $what = ((data_get($row, 'individual_points') === null || data_get($row, 'individual_points') === '')
-                ? 'Points missing'
-                : 'Pending verification');
+        $clientIds = $files->pluck('client_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+        if ($clientIds === []) {
+            return [];
         }
 
-        if ($what === null) {
+        $clients = Admin::query()
+            ->whereIn('id', $clientIds)
+            ->with(['eoiReferences', 'qualifications', 'experiences', 'testScores', 'occupations', 'partner', 'clientMatters'])
+            ->get()
+            ->keyBy('id');
+
+        $tasksByMatter = $this->openTasksByMatter(
+            $files->pluck('matter_internal_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all()
+        );
+
+        $alertsByClient = [];
+        foreach ($files as $file) {
+            $clientId = (int) $file->client_id;
+            $client = $clients->get($clientId);
+            $alerts = [];
+            if ($client instanceof Admin) {
+                try {
+                    $alerts = $this->tabAlerts->forClient($client);
+                } catch (\Throwable) {
+                    $alerts = [];
+                }
+            }
+
+            $alerts = array_merge($alerts, $this->reviewAlerts($file, $today), $this->taskAlerts($file, $tasksByMatter, $today));
+            usort($alerts, function (array $left, array $right) {
+                return [$right['severity'], $left['date'] ?: '9999-12-31']
+                    <=> [$left['severity'], $right['date'] ?: '9999-12-31'];
+            });
+            $alertsByClient[$clientId] = $alerts;
+        }
+
+        return $alertsByClient;
+    }
+
+    /**
+     * @param  list<int>  $matterIds
+     * @return array<int, list<EoiWorkflowTask>>
+     */
+    private function openTasksByMatter(array $matterIds): array
+    {
+        if ($matterIds === [] || ! Schema::hasTable('eoi_workflow_tasks')) {
+            return [];
+        }
+
+        return EoiWorkflowTask::query()
+            ->whereIn('client_matter_id', $matterIds)
+            ->where('is_done', false)
+            ->whereNotNull('due_date')
+            ->get()
+            ->groupBy(fn (EoiWorkflowTask $task) => (int) $task->client_matter_id)
+            ->map(fn (Collection $tasks) => $tasks->all())
+            ->all();
+    }
+
+    /**
+     * @return list<array{severity: int, key: string, text: string, tab: string, date: string}>
+     */
+    private function reviewAlerts(object $file, Carbon $today): array
+    {
+        if (! $this->fileIsOnStage($file, null, self::MONITOR_STAGE)) {
+            return [];
+        }
+
+        $workflowData = $this->workflowData($file);
+        $nextReview = $workflowData['next_review'] ?? null;
+        if (! is_string($nextReview) || $nextReview === '') {
+            return [];
+        }
+
+        try {
+            $reviewDate = Carbon::parse($nextReview)->startOfDay();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $days = (int) $today->diffInDays($reviewDate, false);
+        if ($days > 7) {
+            return [];
+        }
+
+        $when = $days < 0
+            ? abs($days).' day'.(abs($days) === 1 ? '' : 's').' overdue'
+            : ($days === 0 ? 'today' : 'in '.$days.' day'.($days === 1 ? '' : 's'));
+
+        return [[
+            'severity' => $days <= 0 ? 3 : 2,
+            'key' => 'review',
+            'text' => '3-month review '.($days < 0 ? $when : 'due '.$when),
+            'tab' => 'workflow',
+            'date' => $reviewDate->toDateString(),
+        ]];
+    }
+
+    /**
+     * @param  array<int, list<EoiWorkflowTask>>  $tasksByMatter
+     * @return list<array{severity: int, key: string, text: string, tab: string, date: string}>
+     */
+    private function taskAlerts(object $file, array $tasksByMatter, Carbon $today): array
+    {
+        $matterId = (int) ($file->matter_internal_id ?? 0);
+        $alerts = [];
+        foreach ($tasksByMatter[$matterId] ?? [] as $task) {
+            if (! $task->due_date) {
+                continue;
+            }
+            $days = (int) $today->diffInDays($task->due_date->copy()->startOfDay(), false);
+            if ($days > 7) {
+                continue;
+            }
+            $when = $days < 0
+                ? abs($days).' day'.(abs($days) === 1 ? '' : 's').' overdue'
+                : ($days === 0 ? 'due today' : 'due in '.$days.' day'.($days === 1 ? '' : 's'));
+            $alerts[] = [
+                'severity' => $days <= 0 ? 3 : 2,
+                'key' => 'task',
+                'text' => trim(($task->task_type ? $task->task_type.': ' : '').$task->title).', '.$when,
+                'tab' => 'workflow',
+                'date' => $task->due_date->toDateString(),
+            ];
+        }
+
+        return $alerts;
+    }
+
+    /**
+     * @param  list<array{severity: int, key: string, text: string, tab: string, date: string}>  $alerts
+     * @return array<string, mixed>|null
+     */
+    private function actionForFile(object $file, array $alerts): ?array
+    {
+        $due = array_values(array_filter($alerts, fn (array $alert) => ($alert['severity'] ?? 0) >= 2));
+        if ($due === []) {
             return null;
         }
 
+        $first = $due[0];
+        $priority = $this->priorityLabel((int) $first['severity']);
+
         return [
-            'client_id' => (int) $row->client_id,
-            'client_name' => trim(($row->first_name ?? '').' '.($row->last_name ?? '')) ?: 'Unnamed client',
-            'crm_client_ref' => (string) ($row->crm_client_ref ?? ''),
-            'matter_id' => $row->matter_id ?? null,
-            'what' => $what,
-            'officer' => EoiRoiSheetPresenter::officerName(
-                data_get($row, 'officer_agent_name'),
-                data_get($row, 'officer_responsible_name')
-            ),
+            'client_id' => (int) $file->client_id,
+            'client_name' => trim(($file->first_name ?? '').' '.($file->last_name ?? '')) ?: 'Unnamed client',
+            'crm_client_ref' => (string) ($file->crm_client_ref ?? ''),
+            'matter_id' => $file->matter_id ?? null,
+            'tab' => $this->clientTab($first['tab'] ?? 'eoiroi'),
+            'what' => (string) $first['text'],
+            'more' => max(0, count($due) - 1),
+            'person_responsible' => (string) $file->person_responsible,
             'priority' => $priority,
-            'priority_rank' => $priority === 'Urgent' ? 3 : 2,
-            'sort_date' => $sortDate,
+            'priority_rank' => (int) $first['severity'],
+            'sort_date' => $first['date'] !== '' ? $first['date'] : '9999-12-31',
         ];
     }
 
     /**
      * @param  Collection<int, object>  $active
+     * @param  array<int, list<array{severity: int, key: string, text: string, tab: string, date: string}>>  $alertsByClient
      * @return list<array<string, mixed>>
      */
-    private function upcomingDates(Collection $active, Carbon $today): array
+    private function upcomingDates(Collection $active, array $alertsByClient): array
     {
-        $windowEnd = $today->copy()->addDays(120);
         $items = [];
-
-        foreach ($active as $row) {
-            $clientName = trim(($row->first_name ?? '').' '.($row->last_name ?? '')) ?: 'Unnamed client';
-            $base = [
-                'client_id' => (int) $row->client_id,
-                'client_name' => $clientName,
-                'matter_id' => $row->matter_id ?? null,
-            ];
-
-            foreach ([
-                'eoi_invitation_date' => 'Invitation date',
-                'client_followup_date' => 'Follow-up',
-                'deadline' => 'Matter deadline',
-            ] as $field => $label) {
-                $raw = data_get($row, $field);
-                if ($raw === null || $raw === '') {
+        foreach ($active as $file) {
+            foreach ($alertsByClient[(int) $file->client_id] ?? [] as $alert) {
+                if (! in_array($alert['key'], ['expiry', 'age', 'invite', 'deadline'], true)) {
+                    continue;
+                }
+                if (($alert['date'] ?? '') === '') {
                     continue;
                 }
                 try {
-                    $date = Carbon::parse($raw)->startOfDay();
+                    $date = Carbon::parse($alert['date'])->startOfDay();
                 } catch (\Throwable) {
                     continue;
                 }
-                if ($date->lt($today->copy()->subDays(14)) || $date->gt($windowEnd)) {
-                    continue;
-                }
-                $items[] = $base + [
+                $items[] = [
+                    'client_id' => (int) $file->client_id,
+                    'client_name' => trim(($file->first_name ?? '').' '.($file->last_name ?? '')) ?: 'Unnamed client',
+                    'matter_id' => $file->matter_id ?? null,
+                    'tab' => $this->clientTab($alert['tab'] ?? 'eoiroi'),
                     'date' => $date->toDateString(),
                     'date_display' => $date->format('d/m/Y'),
-                    'what' => $label,
+                    'what' => (string) $alert['text'],
                 ];
-            }
-
-            $submitted = data_get($row, 'EOI_submission_date');
-            if (($row->eoi_status ?? null) === ClientEoiReference::STATUS_SUBMITTED && $submitted) {
-                try {
-                    $expiry = Carbon::parse($submitted)->startOfDay()->addYears(2);
-                } catch (\Throwable) {
-                    $expiry = null;
-                }
-                if ($expiry && $expiry->lte($windowEnd)) {
-                    $items[] = $base + [
-                        'date' => $expiry->toDateString(),
-                        'date_display' => $expiry->format('d/m/Y'),
-                        'what' => 'EOI expires (2 years)',
-                    ];
-                }
             }
         }
 
@@ -466,5 +584,178 @@ class EoiDashboardService
         }
 
         return array_values($unique);
+    }
+
+    /**
+     * @param  Collection<int, object>  $active
+     * @return list<array{id: int|string, name: string, count: int}>
+     */
+    private function workloadByPersonResponsible(Collection $active): array
+    {
+        if (! Schema::hasTable('staff')) {
+            return [];
+        }
+
+        $personResponsibleIds = Staff::assignmentDropdownPersonResponsibleQuery()
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $counts = [];
+        $unassigned = 0;
+        foreach ($active as $file) {
+            $responsibleId = (int) ($file->officer_responsible_id ?? 0);
+            if ($responsibleId > 0 && in_array($responsibleId, $personResponsibleIds, true)) {
+                $counts[$responsibleId] = ($counts[$responsibleId] ?? 0) + 1;
+            } else {
+                $unassigned++;
+            }
+        }
+
+        $rows = Staff::assignmentDropdownPersonResponsibleQuery()
+            ->get(['id', 'first_name', 'last_name'])
+            ->map(function (Staff $staff) use ($counts) {
+                $name = trim(($staff->first_name ?? '').' '.($staff->last_name ?? ''));
+
+                return [
+                    'id' => (int) $staff->id,
+                    'name' => $name !== '' ? $name : 'Person responsible',
+                    'count' => (int) ($counts[(int) $staff->id] ?? 0),
+                ];
+            })
+            ->sortBy([
+                ['count', 'desc'],
+                ['name', 'asc'],
+            ])
+            ->values()
+            ->all();
+
+        if ($unassigned > 0) {
+            $rows[] = [
+                'id' => 'unassigned',
+                'name' => 'Unassigned',
+                'count' => $unassigned,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    private function workflowStages(): array
+    {
+        $stages = EoiRoiWorkflowStages::sheetFilterStages();
+        if ($stages !== []) {
+            return $stages;
+        }
+
+        $fallback = [];
+        foreach (EoiRoiWorkflowStages::htmlStageNames() as $index => $name) {
+            $fallback['html-'.$index] = $name;
+        }
+
+        return $fallback;
+    }
+
+    /**
+     * @param  array<int|string, string>  $stageMap
+     */
+    private function isClosedFile(object $file, array $stageMap): bool
+    {
+        $closedId = $this->stageIdByName($stageMap, self::CLOSED_STAGE);
+
+        if ($closedId && (int) ($file->workflow_stage_id ?? 0) === $closedId) {
+            return true;
+        }
+
+        return $this->normalize((string) ($file->stage_name ?? '')) === $this->normalize(self::CLOSED_STAGE);
+    }
+
+    /**
+     * @param  array<int|string, string>  $stageMap
+     */
+    private function stageIdByName(array $stageMap, string $name): ?int
+    {
+        foreach ($stageMap as $id => $label) {
+            if ($this->normalize($label) === $this->normalize($name) && ctype_digit((string) $id)) {
+                return (int) $id;
+            }
+        }
+
+        return null;
+    }
+
+    private function fileIsOnStage(object $file, ?int $stageId, string $stageName): bool
+    {
+        if ($stageId && (int) ($file->workflow_stage_id ?? 0) === $stageId) {
+            return true;
+        }
+
+        return $this->normalize((string) ($file->stage_name ?? '')) === $this->normalize($stageName);
+    }
+
+    /**
+     * @param  array<int, list<array{severity: int, key: string, text: string, tab: string, date: string}>>  $alertsByClient
+     * @param  list<string>  $keys
+     */
+    private function hasAlertKey(array $alertsByClient, int $clientId, array $keys): bool
+    {
+        foreach ($alertsByClient[$clientId] ?? [] as $alert) {
+            if (in_array($alert['key'] ?? '', $keys, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function personResponsibleName(mixed $name): string
+    {
+        $name = trim((string) $name);
+
+        return $name !== '' ? $name : 'Unassigned';
+    }
+
+    private function priorityLabel(int $severity): string
+    {
+        return match ($severity) {
+            3 => 'Urgent',
+            2 => 'Soon',
+            default => 'Check',
+        };
+    }
+
+    private function clientTab(string $tab): string
+    {
+        return match ($tab) {
+            'workflow' => 'workflow',
+            'personaldetails' => 'personaldetails',
+            default => 'eoiroi',
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function workflowData(object $file): array
+    {
+        $raw = $file->eoi_workflow_data ?? null;
+        if (is_array($raw)) {
+            return $raw;
+        }
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return [];
+    }
+
+    private function normalize(?string $value): string
+    {
+        return strtolower(trim((string) $value));
     }
 }

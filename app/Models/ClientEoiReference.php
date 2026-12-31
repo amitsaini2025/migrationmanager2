@@ -6,6 +6,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class ClientEoiReference extends Model
 {
@@ -24,6 +25,41 @@ class ClientEoiReference extends Model
     public const STATUS_WITHDRAWN = 'withdrawn';
 
     public const STATUS_EXPIRED = 'expired';
+
+    public const ROI_REQUIRED = 'Required';
+
+    public const ROI_NOT_REQUIRED = 'Not required';
+
+    public const ROI_OPTIONS = [self::ROI_REQUIRED, self::ROI_NOT_REQUIRED];
+
+    public const INVITATION_TYPES = ['Pre-invitation', 'Direct invitation'];
+
+    public const STATE_FEDERAL = 'FED';
+
+    public const STATE_OFFSHORE = 'Offshore';
+
+    public const AUSTRALIAN_STATES = ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'];
+
+    public const STATES = [...self::AUSTRALIAN_STATES, self::STATE_FEDERAL, self::STATE_OFFSHORE];
+
+    /**
+     * Workflow field key => EOI column shared by the EOI / ROI and Workflow tabs.
+     */
+    public const SHARED_WORKFLOW_COLUMNS = [
+        'roi_required' => 'roi_required',
+        'roi_date' => 'roi_submitted_date',
+        'invite_type' => 'invitation_type',
+        'deadline' => 'response_deadline',
+    ];
+
+    /**
+     * False until the migration adding the shared ROI and invitation columns has run.
+     */
+    public static function hasSharedWorkflowColumns(): bool
+    {
+        return once(fn () => Schema::hasTable('client_eoi_references')
+            && Schema::hasColumns('client_eoi_references', array_values(self::SHARED_WORKFLOW_COLUMNS)));
+    }
 
     /**
      * Allowed eoi_status values (includes expired for filters/validation).
@@ -63,6 +99,10 @@ class ClientEoiReference extends Model
         'eoi_invitation_date',
         'eoi_nomination_date',
         'eoi_status',
+        'roi_required',
+        'roi_submitted_date',
+        'invitation_type',
+        'response_deadline',
         'created_by',
         'updated_by',
         'is_pinned',
@@ -88,6 +128,8 @@ class ClientEoiReference extends Model
         'EOI_submission_date' => 'date',
         'eoi_invitation_date' => 'date',
         'eoi_nomination_date' => 'date',
+        'roi_submitted_date' => 'date',
+        'response_deadline' => 'date',
         'staff_verified' => 'boolean',
         'is_pinned' => 'boolean',
         'confirmation_date' => 'datetime',

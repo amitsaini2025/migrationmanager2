@@ -170,7 +170,7 @@
                             <label class="f" for="state">State
                                 <select id="state" name="state">
                                     <option value="">All states</option>
-                                    @foreach(['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA', 'FED'] as $state)
+                                    @foreach(['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA', 'FED', 'Offshore'] as $state)
                                         <option value="{{ $state }}" {{ request('state') === $state || (is_array(request('state')) && in_array($state, request('state'))) ? 'selected' : '' }}>{{ $state }}</option>
                                     @endforeach
                                 </select>

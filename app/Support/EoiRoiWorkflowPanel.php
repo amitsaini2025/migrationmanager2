@@ -288,6 +288,13 @@ class EoiRoiWorkflowPanel
             if (array_key_exists('invited', $values)) {
                 $eoi->eoi_invitation_date = $values['invited'] ?: null;
             }
+            if (ClientEoiReference::hasSharedWorkflowColumns()) {
+                foreach (ClientEoiReference::SHARED_WORKFLOW_COLUMNS as $extraKey => $column) {
+                    if (array_key_exists($extraKey, $values)) {
+                        $eoi->{$column} = self::cleanSharedValue($extraKey, $values[$extraKey]);
+                    }
+                }
+            }
             $eoi->save();
 
             $extra = is_array($eoiExtras[(string) $eoi->id] ?? null) ? $eoiExtras[(string) $eoi->id] : [];
@@ -304,6 +311,20 @@ class EoiRoiWorkflowPanel
         $matter->save();
     }
 
+    private static function cleanSharedValue(string $key, mixed $value): ?string
+    {
+        $value = is_string($value) ? trim($value) : '';
+        if ($value === '') {
+            return null;
+        }
+
+        return match ($key) {
+            'roi_required' => in_array($value, ClientEoiReference::ROI_OPTIONS, true) ? $value : null,
+            'invite_type' => in_array($value, ClientEoiReference::INVITATION_TYPES, true) ? $value : null,
+            default => rescue(fn () => Carbon::parse($value)->toDateString(), null, false),
+        };
+    }
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -314,13 +335,22 @@ class EoiRoiWorkflowPanel
         }
 
         $extras = is_array($workflowData['eois'] ?? null) ? $workflowData['eois'] : [];
+        $useSharedColumns = ClientEoiReference::hasSharedWorkflowColumns();
 
         return ClientEoiReference::query()
             ->where('client_id', $client->id)
             ->orderBy('id')
             ->get()
-            ->map(function (ClientEoiReference $eoi) use ($extras) {
+            ->map(function (ClientEoiReference $eoi) use ($extras, $useSharedColumns) {
                 $extra = is_array($extras[(string) $eoi->id] ?? null) ? $extras[(string) $eoi->id] : [];
+                if ($useSharedColumns) {
+                    $extra = [
+                        'roi_required' => $eoi->roi_required,
+                        'roi_date' => $eoi->roi_submitted_date?->toDateString(),
+                        'invite_type' => $eoi->invitation_type,
+                        'deadline' => $eoi->response_deadline?->toDateString(),
+                    ];
+                }
                 $subclasses = is_array($eoi->eoi_subclasses) && $eoi->eoi_subclasses !== []
                     ? $eoi->eoi_subclasses
                     : array_filter([(string) $eoi->EOI_subclass]);

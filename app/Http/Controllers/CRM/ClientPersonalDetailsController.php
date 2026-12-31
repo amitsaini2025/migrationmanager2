@@ -13,6 +13,7 @@ use App\Models\ClientAddress;
 use App\Models\ClientCharacter;
 use App\Models\ClientContact;
 use App\Models\ClientEmail;
+use App\Models\ClientEoiPointsInput;
 use App\Models\ClientEoiReference;
 use App\Models\ClientExperience;
 use App\Models\ClientMatter;
@@ -40,6 +41,7 @@ use App\Support\LmtMatterWriter;
 use App\Support\StaffClientVisibility;
 use App\Traits\LogsClientActivity;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -4981,6 +4983,11 @@ class ClientPersonalDetailsController extends Controller
                 ], 400);
             }
 
+            $partnerInputError = $this->mergePartnerPointsInputs($request, $client, false);
+            if ($partnerInputError) {
+                return $partnerInputError;
+            }
+
             // Get the selected partner's data from their actual profile
             $partnerClient = Admin::find($selectedPartnerId);
             if (! $partnerClient) {
@@ -5038,6 +5045,7 @@ class ClientPersonalDetailsController extends Controller
             }
 
             $spouseDetail->save();
+            $this->mergePartnerPointsInputs($request, $client);
 
             // Also create/update ClientPartner record to keep both tables in sync
             // This ensures the summary view displays correctly
@@ -5396,12 +5404,61 @@ class ClientPersonalDetailsController extends Controller
     }
 
     /**
+     * Save partner applying and qualification without changing other points inputs.
+     */
+    private function mergePartnerPointsInputs(Request $request, Admin $client, bool $save = true): ?JsonResponse
+    {
+        $values = [];
+
+        if ($request->exists('partner_applying')) {
+            $applying = $request->input('partner_applying');
+            if ($applying !== null && $applying !== '' && ! in_array($applying, ['Yes', 'No'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Partner applying must be Yes or No.',
+                ], 422);
+            }
+            $values['partner_applying'] = $applying ?: null;
+        }
+
+        if ($request->exists('partner_qualification')) {
+            $qualification = $request->input('partner_qualification');
+            if ($qualification !== null && $qualification !== '' && ! in_array($qualification, ClientEoiPointsInput::PARTNER_QUALIFICATIONS, true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Partner qualification is not valid.',
+                ], 422);
+            }
+            $values['partner_qualification'] = $qualification ?: null;
+        }
+
+        if ($save && $values !== []) {
+            ClientEoiPointsInput::mergeFor($client, $values, Auth::id());
+        }
+
+        return null;
+    }
+
+    /**
      * Save occupation information section
      */
     private function saveOccupationInfoSection($request, $client)
     {
         try {
             $requestData = $request->all();
+            $skilledFromProvided = array_key_exists('skilled_from', $requestData);
+            $skilledFrom = null;
+
+            if ($skilledFromProvided) {
+                try {
+                    $skilledFrom = ClientEoiPointsInput::parseSkilledFrom($requestData['skilled_from'] ?? null);
+                } catch (\InvalidArgumentException $e) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $e->getMessage(),
+                    ], 422);
+                }
+            }
 
             // Handle occupation deletion
             if (isset($requestData['delete_occupation_ids']) && is_array($requestData['delete_occupation_ids'])) {
@@ -5509,6 +5566,11 @@ class ClientPersonalDetailsController extends Controller
                 "Updated {$occupationCount} occupation record(s)",
                 'activity'
             );
+
+            if ($skilledFromProvided) {
+                ClientEoiPointsInput::mergeFor($client, ['skilled_from' => $skilledFrom], Auth::id());
+                (new PointsService)->clearCache($client->id);
+            }
 
             return response()->json([
                 'success' => true,

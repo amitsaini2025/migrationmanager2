@@ -34,6 +34,24 @@ class EoiRoiTabAlertServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_uses_saved_roi_choice_and_response_deadline(): void
+    {
+        $client = $this->clientWithEoi([
+            'EOI_number' => 'EOI123',
+            'eoi_status' => 'invited',
+            'eoi_subclasses' => ['190'],
+            'eoi_invitation_date' => now()->subDays(2)->toDateString(),
+            'response_deadline' => now()->addDays(10)->toDateString(),
+            'roi_required' => 'Not required',
+        ]);
+
+        $texts = array_column($this->service()->forClient($client), 'text');
+
+        $this->assertContains('EOI123: invitation response due in 10 days', $texts);
+        $this->assertNotContains('EOI123: ROI reference not recorded', $texts);
+    }
+
+    #[Test]
     public function fingerprint_detects_changed_points_after_verification(): void
     {
         $client = new Admin;

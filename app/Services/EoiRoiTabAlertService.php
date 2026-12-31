@@ -114,7 +114,20 @@ class EoiRoiTabAlertService
         $status = $this->expireSubmittedEois->effectiveStatus($eoi->eoi_status, $eoi->EOI_submission_date);
         $label = $eoi->EOI_number ?: ($eoi->formatted_states ?: 'EOI');
 
-        if ($status === ClientEoiReference::STATUS_INVITED && $eoi->eoi_invitation_date) {
+        if ($status === ClientEoiReference::STATUS_INVITED && $eoi->response_deadline) {
+            $days = (int) $today->diffInDays($eoi->response_deadline->copy()->startOfDay(), false);
+            $count = abs($days);
+            $span = $count.' day'.($count === 1 ? '' : 's');
+            $when = $days < 0 ? $span.' overdue' : ($days === 0 ? 'today' : 'in '.$span);
+            $this->push(
+                $alerts,
+                $days <= 14 ? 3 : 2,
+                'invite',
+                $label.': invitation response due '.$when,
+                'eoiroi',
+                $eoi->response_deadline->toDateString()
+            );
+        } elseif ($status === ClientEoiReference::STATUS_INVITED && $eoi->eoi_invitation_date) {
             $this->push(
                 $alerts,
                 2,
@@ -136,7 +149,9 @@ class EoiRoiTabAlertService
             }
 
             $subclasses = $this->subclassList($eoi);
-            $needsRoi = collect($subclasses)->contains(fn (string $subclass) => in_array($subclass, ['190', '491'], true));
+            $needsRoi = filled($eoi->roi_required)
+                ? $eoi->roi_required === ClientEoiReference::ROI_REQUIRED
+                : collect($subclasses)->contains(fn (string $subclass) => in_array($subclass, ['190', '491'], true));
             if ($needsRoi && blank($eoi->EOI_ROI)) {
                 $this->push($alerts, 2, 'roi', $label.': ROI reference not recorded', 'eoiroi');
             }

@@ -867,6 +867,17 @@
                         
                         <!-- Summary View -->
                         <div id="occupationInfoSummary" class="summary-view">
+                            @php
+                                $eoiPointsInputs = $eoiPointsInputs ?? ['skilled_from' => '', 'partner_applying' => '', 'partner_qualification' => ''];
+                                $skilledFromDisplay = ! empty($eoiPointsInputs['skilled_from'])
+                                    ? date('d/m/Y', strtotime($eoiPointsInputs['skilled_from']))
+                                    : 'Not set';
+                            @endphp
+                            <div class="summary-item" style="margin-bottom: 12px;">
+                                <span class="summary-label">Skilled from (optional):</span>
+                                <span class="summary-value">{{ $skilledFromDisplay }}</span>
+                                <small class="form-text text-muted">Work before this date is not counted.</small>
+                            </div>
                             @if($clientOccupations->count() > 0)
                                 <div style="margin-top: 15px;">
                                     @foreach($clientOccupations as $index => $occupation)
@@ -917,6 +928,23 @@
 
                         <!-- Edit View -->
                         <div id="occupationInfoEdit" class="edit-view" style="display: none;">
+                            @php
+                                $eoiPointsInputs = $eoiPointsInputs ?? ['skilled_from' => '', 'partner_applying' => '', 'partner_qualification' => ''];
+                                $skilledFromValue = ! empty($eoiPointsInputs['skilled_from'])
+                                    ? date('d/m/Y', strtotime($eoiPointsInputs['skilled_from']))
+                                    : '';
+                            @endphp
+                            <div class="form-group" style="margin-bottom: 16px;">
+                                <label for="skilled-from">Skilled from (optional)</label>
+                                <input type="text"
+                                       name="skilled_from"
+                                       id="skilled-from"
+                                       class="form-control date-picker date-picker-past-only"
+                                       placeholder="dd/mm/yyyy"
+                                       autocomplete="off"
+                                       value="{{ $skilledFromValue }}">
+                                <small class="form-text text-muted">Work before this date is not counted.</small>
+                            </div>
                             <div id="occupationContainer">
                                 @foreach($clientOccupations as $index => $occupation)
                                     <x-client-edit.occupation-field 
@@ -1438,7 +1466,29 @@
                                 $isMarriedOrDefacto = $fetchedData->marital_status && in_array($fetchedData->marital_status, ['Married', 'De Facto', 'Defacto']);
                             @endphp
                             
+                            @php
+                                $eoiPointsInputs = $eoiPointsInputs ?? ['skilled_from' => '', 'partner_applying' => '', 'partner_qualification' => ''];
+                                $linkedPartnerQualification = $linkedPartnerQualification ?? null;
+                            @endphp
                             @if($isMarriedOrDefacto)
+                                <div class="summary-grid" style="margin-bottom: 12px;">
+                                    <div class="summary-item">
+                                        <span class="summary-label">Partner applying?:</span>
+                                        <span class="summary-value">{{ $eoiPointsInputs['partner_applying'] !== '' ? $eoiPointsInputs['partner_applying'] : 'Not set (counted as Yes)' }}</span>
+                                    </div>
+                                    <div class="summary-item">
+                                        <span class="summary-label">Partner qualification (2027):</span>
+                                        <span class="summary-value">
+                                            @if($eoiPointsInputs['partner_qualification'] !== '')
+                                                {{ $eoiPointsInputs['partner_qualification'] }}
+                                            @elseif($linkedPartnerQualification)
+                                                {{ $linkedPartnerQualification }} (from partner record)
+                                            @else
+                                                Not recorded
+                                            @endif
+                                        </span>
+                                    </div>
+                                </div>
                                 @if($allPartners->count() > 0)
                                     @if($activePartners->count() > 0 && $partnerSpouseDetail)
                                     <div class="summary-grid">
@@ -1582,6 +1632,29 @@
                                 $isMarriedOrDefacto = $fetchedData->marital_status && in_array($fetchedData->marital_status, ['Married', 'De Facto', 'Defacto']);
                             @endphp
                             @if($isMarriedOrDefacto)
+                                @php
+                                    $eoiPointsInputs = $eoiPointsInputs ?? ['skilled_from' => '', 'partner_applying' => '', 'partner_qualification' => ''];
+                                    $linkedPartnerQualification = $linkedPartnerQualification ?? null;
+                                @endphp
+                                <div class="content-grid" style="margin-bottom: 16px;">
+                                    <div class="form-group">
+                                        <label for="partner_applying">Partner applying?</label>
+                                        <select id="partner_applying" name="partner_applying" class="form-control">
+                                            <option value="">Not set (counted as Yes)</option>
+                                            <option value="Yes" {{ $eoiPointsInputs['partner_applying'] === 'Yes' ? 'selected' : '' }}>Yes</option>
+                                            <option value="No" {{ $eoiPointsInputs['partner_applying'] === 'No' ? 'selected' : '' }}>No</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="partner_qualification">Partner qualification (2027)</label>
+                                        <select id="partner_qualification" name="partner_qualification" class="form-control">
+                                            <option value="">{{ $linkedPartnerQualification ? $linkedPartnerQualification.' (from partner record)' : 'Not recorded' }}</option>
+                                            @foreach(\App\Models\ClientEoiPointsInput::PARTNER_QUALIFICATIONS as $partnerQualification)
+                                                <option value="{{ $partnerQualification }}" {{ $eoiPointsInputs['partner_qualification'] === $partnerQualification ? 'selected' : '' }}>{{ $partnerQualification }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
                                 <div class="content-grid">
                                     <div class="form-group">
                                         <label for="selectedPartner">Select Partner for EOI Calculation</label>

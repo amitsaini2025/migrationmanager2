@@ -14,7 +14,19 @@
         lastWorkflowEoi: null,
         eoiRecords: [],
         currentPoints: null,
-        workflowContext: null
+        workflowContext: null,
+        editingEoi: null,
+        calculatedPoints: {},
+        calcRequestId: 0,
+        pointsRequestId: 0
+    };
+
+    const AUSTRALIAN_STATES = ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'];
+    const SHARED_WORKFLOW_FIELDS = {
+        roi_required: '#eoi-roi-required',
+        roi_submitted_date: '#eoi-roi-submitted-date',
+        invitation_type: '#eoi-invitation-type',
+        response_deadline: '#eoi-response-deadline'
     };
 
     // Initialize when DOM is ready
@@ -40,7 +52,7 @@
         }
 
         // Initialize components
-        initializeEoiStatesMmSelect();
+        initializeOccupationAutocomplete();
         initializeDatepickers();
         bindEventHandlers();
         
@@ -74,22 +86,6 @@
         }
         
         console.log('[EOI-ROI] Initialized, waiting for tab activation');
-    }
-
-    function initializeEoiStatesMmSelect() {
-        $('#eoi-states').mmSelect({
-            placeholder: 'Select state(s)',
-            allowClear: true,
-            width: '100%',
-            minimumResultsForSearch: Infinity,
-            dropdownAutoWidth: true,
-            tags: false,
-            tokenSeparators: [','],
-            closeOnSelect: false
-        });
-        
-        // Initialize occupation autocomplete
-        initializeOccupationAutocomplete();
     }
 
     function initializeDatepickers() {
@@ -136,6 +132,17 @@
 
         // Delete button
         $('#btn-delete-eoi').on('click', handleDelete);
+        $('#btn-confirm-delete-eoi').on('click', function() {
+            $('#eoi-delete-dialog')[0].close();
+            deleteSelectedEoi();
+        });
+        $('#btn-cancel-delete-eoi').on('click', function() {
+            $('#eoi-delete-dialog')[0].close();
+        });
+
+        // Calculated points helper
+        $('#eoi-roi-form').on('change', 'input[name="eoi_subclasses[]"]', syncCalculatedPoints);
+        $('#btn-use-calculated-points').on('click', useCalculatedPoints);
 
         // EOI reference link click
         $(document).on('click', '.eoi-ref-link', handleEoiRefClick);
@@ -247,8 +254,44 @@
         resetForm();
         $('#form-title').text('Add New EOI Record');
         $('#btn-delete-eoi').hide();
-        $('#eoi-roi-form-section').slideDown();
+        revealForm();
         state.selectedEoiId = null;
+        state.calculatedPoints = {};
+        syncCalculatedPoints();
+    }
+
+    function revealForm() {
+        $('#eoi-roi-form-section').stop(true, true).slideDown(function() {
+            this.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const numberInput = document.getElementById('eoi-number');
+            if (numberInput) {
+                numberInput.focus({ preventScroll: true });
+            }
+        });
+    }
+
+    function showFormError(message) {
+        $('#eoi-form-error').text(message || '');
+    }
+
+    function checkedValues(name) {
+        return $(`#eoi-roi-form input[name="${name}[]"]:checked`).map(function() {
+            return this.value;
+        }).get();
+    }
+
+    function sameValues(left, right) {
+        return left.slice().sort().join('|') === (right || []).map(String).sort().join('|');
+    }
+
+    // Refresh an already loaded EOI workflow tab so it shows the saved values
+    function refreshLoadedWorkflowTab() {
+        if (typeof window.refreshWorkflowTab === 'function'
+            && document.querySelector('#workflow-tab #workflow-v2-body[data-eoi-layout="1"]')) {
+            window.refreshWorkflowTab().catch(function(err) {
+                console.error('[EOI-ROI] Could not refresh workflow tab:', err);
+            });
+        }
     }
 
     // Hide form
@@ -261,9 +304,11 @@
     function resetForm() {
         $('#eoi-roi-form')[0].reset();
         $('#eoi-id').val('');
-        $('#eoi-states').val(null).trigger('change');
+        $('input[name="eoi_states[]"]').prop('checked', false);
         $('input[name="eoi_subclasses[]"]').prop('checked', false);
         clearOccupationSelection();
+        showFormError('');
+        state.editingEoi = null;
         state.selectedEoiId = null;
     }
 
@@ -291,7 +336,9 @@
                     populateForm(response.data);
                     $('#form-title').text('Edit EOI Record');
                     $('#btn-delete-eoi').show();
-                    $('#eoi-roi-form-section').slideDown();
+                    revealForm();
+                    state.calculatedPoints = {};
+                    syncCalculatedPoints();
                     state.selectedEoiId = eoiId;
                     state.workflowEoiId = eoiId;
                     
@@ -308,6 +355,8 @@
 
     // Populate form with data
     function populateForm(data) {
+        state.editingEoi = data;
+        showFormError('');
         $('#eoi-id').val(data.id);
         $('#eoi-number').val(data.eoi_number);
         
@@ -325,6 +374,7 @@
                 resolveOccupationFromDisplayText(data.occupation);
             }
         } else {
+            $('#eoi-occupation').val('');
             $('#eoi-anzsco-id').val('');
             $('#eoi-anzsco-code').val('');
         }
@@ -334,6 +384,9 @@
         $('#eoi-invitation-date').val(data.invitation_date);
         $('#eoi-nomination-date').val(data.nomination_date);
         $('#eoi-roi').val(data.roi);
+        Object.keys(SHARED_WORKFLOW_FIELDS).forEach(function(field) {
+            $(SHARED_WORKFLOW_FIELDS[field]).val(data[field] || '');
+        });
         $('#eoi-status').val(data.status);
         $('#eoi-password').val(data.password || '');
 
@@ -346,26 +399,52 @@
         }
 
         // Set states
-        if (data.eoi_states) {
-            $('#eoi-states').val(data.eoi_states).trigger('change');
-        }
+        const savedStates = data.eoi_states || [];
+        $('input[name="eoi_states[]"]').each(function() {
+            this.checked = savedStates.indexOf(this.value) !== -1;
+        });
     }
 
     // Handle form submission
     function handleFormSubmit(e) {
         e.preventDefault();
 
+        showFormError('');
+
         // Validate at least one subclass is selected
-        const checkedSubclasses = $('input[name="eoi_subclasses[]"]:checked');
+        const checkedSubclasses = checkedValues('eoi_subclasses');
         if (checkedSubclasses.length === 0) {
-            showNotification('Please select at least one subclass', 'error');
+            showFormError('Please select at least one subclass');
             return false;
         }
 
-        // Validate at least one state is selected
-        const selectedStates = $('#eoi-states').val();
-        if (!selectedStates || selectedStates.length === 0) {
-            showNotification('Please select at least one state', 'error');
+        // Mirrors EoiRoiFormRules on the server, including its exceptions for older records
+        const existing = state.editingEoi;
+        const selectedStates = checkedValues('eoi_states');
+        const status = $('#eoi-status').val() || 'draft';
+        const statusUnchanged = !!existing && existing.status === status;
+        const missing = [];
+
+        const needsState = checkedSubclasses.some(function(s) { return s === '190' || s === '491'; })
+            && !selectedStates.some(function(s) { return AUSTRALIAN_STATES.indexOf(s) !== -1; });
+        const selectionUnchanged = !!existing
+            && sameValues(checkedSubclasses, existing.eoi_subclasses)
+            && sameValues(selectedStates, existing.eoi_states);
+        if (needsState && !selectionUnchanged) {
+            missing.push('state');
+        }
+
+        if (status !== 'draft') {
+            if (!$('#eoi-number').val().trim() && !(statusUnchanged && !existing.eoi_number)) {
+                missing.push('EOI number');
+            }
+            if (!$('#eoi-submission-date').val().trim() && !(statusUnchanged && !existing.submission_date)) {
+                missing.push('submission date');
+            }
+        }
+
+        if (missing.length) {
+            showFormError('Please add: ' + missing.join(', ') + '.');
             return false;
         }
 
@@ -373,12 +452,21 @@
         const occupationInput = $('#eoi-occupation');
         const anzscoId = $('#eoi-anzsco-id').val();
         if (!occupationInput.val() || !anzscoId) {
-            showNotification('Please select a valid occupation from the dropdown', 'error');
+            showFormError('Please select a valid occupation from the dropdown');
             occupationInput.focus();
             return false;
         }
 
         const formData = new FormData($('#eoi-roi-form')[0]);
+
+        // Leave untouched shared fields alone so newer Workflow tab values are kept
+        if (existing) {
+            Object.keys(SHARED_WORKFLOW_FIELDS).forEach(function(field) {
+                if ((formData.get(field) || '') === (existing[field] || '')) {
+                    formData.delete(field);
+                }
+            });
+        }
         const url = `/clients/${state.clientId}/eoi-roi`;
 
         // Show loading
@@ -403,6 +491,7 @@
                     loadEoiRecords();
                     loadPoints(); // Refresh points
                     loadAlerts();
+                    refreshLoadedWorkflowTab();
                 }
             },
             error: function(xhr) {
@@ -410,8 +499,8 @@
                 let errorMsg = 'Error saving EOI record';
                 
                 if (xhr.responseJSON && xhr.responseJSON.errors) {
-                    const errors = Object.values(xhr.responseJSON.errors).flat();
-                    errorMsg = errors.join('<br>');
+                    showFormError(Object.values(xhr.responseJSON.errors).flat().join('\n'));
+                    return;
                 } else if (xhr.responseJSON && xhr.responseJSON.message) {
                     errorMsg = xhr.responseJSON.message;
                 }
@@ -433,7 +522,21 @@
             return;
         }
 
+        const dialog = document.getElementById('eoi-delete-dialog');
+        if (dialog && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+            return;
+        }
+
         if (!confirm('Are you sure you want to delete this EOI record? This action cannot be undone.')) {
+            return;
+        }
+
+        deleteSelectedEoi();
+    }
+
+    function deleteSelectedEoi() {
+        if (!state.selectedEoiId) {
             return;
         }
 
@@ -456,6 +559,7 @@
                     loadEoiRecords();
                     loadPoints();
                     loadAlerts();
+                    refreshLoadedWorkflowTab();
                 }
             },
             error: function(xhr) {
@@ -476,6 +580,7 @@
 
         const url = `/clients/${state.clientId}/eoi-roi/calculate-points?subclass=${subclass || ''}`;
         console.log('[EOI-ROI] Loading points from URL:', url);
+        const requestId = ++state.pointsRequestId;
 
         $('#points-summary-content').html('<div class="text-center text-muted">' + (typeof crmIconLegacy === 'function' ? crmIconLegacy('fas fa-spinner fa-spin') : '<i class="fas fa-spinner fa-spin"></i>') + ' Calculating points...</div>');
 
@@ -486,6 +591,9 @@
                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
             },
             success: function(response) {
+                if (requestId !== state.pointsRequestId) {
+                    return;
+                }
                 console.log('[EOI-ROI] Points calculation response:', response);
                 if (response.success) {
                     state.currentPoints = response.data;
@@ -496,6 +604,9 @@
                 }
             },
             error: function(xhr) {
+                if (requestId !== state.pointsRequestId) {
+                    return;
+                }
                 console.error('[EOI-ROI] Error calculating points:', xhr);
                 let errorMsg = 'Error calculating points';
                 if (xhr.responseJSON && xhr.responseJSON.message) {
@@ -674,6 +785,72 @@
     function refreshPoints() {
         loadPoints();
         loadAlerts();
+        state.calculatedPoints = {};
+        updateCalculatedPoints();
+    }
+
+    function fetchCalculatedPoints(subclass) {
+        if (!state.calculatedPoints[subclass]) {
+            const cache = state.calculatedPoints;
+            cache[subclass] = Promise.resolve($.ajax({
+                url: `/clients/${state.clientId}/eoi-roi/calculate-points?subclass=${encodeURIComponent(subclass)}`,
+                method: 'GET'
+            })).then(function(response) {
+                if (!response.success || !response.data) {
+                    throw new Error('Points calculation failed');
+                }
+                return response.data.total;
+            }).catch(function(err) {
+                delete cache[subclass];
+                throw err;
+            });
+        }
+        return state.calculatedPoints[subclass];
+    }
+
+    function syncCalculatedPoints() {
+        const first = checkedValues('eoi_subclasses')[0];
+        const selector = $('#points-subclass-selector');
+        if (first && selector.val() !== first) {
+            selector.val(first);
+            loadPoints(first);
+        }
+        updateCalculatedPoints();
+    }
+
+    function updateCalculatedPoints() {
+        const subclasses = checkedValues('eoi_subclasses');
+        const button = $('#btn-use-calculated-points');
+        const text = $('#eoi-calculated-points');
+        const requestId = ++state.calcRequestId;
+
+        button.prop('disabled', true).removeData('points');
+        if (!subclasses.length) {
+            text.text('Choose a subclass to calculate points');
+            return;
+        }
+
+        text.text('Calculating points...');
+        Promise.all(subclasses.map(fetchCalculatedPoints)).then(function(totals) {
+            if (requestId !== state.calcRequestId) {
+                return;
+            }
+            text.text(subclasses.map(function(subclass, i) {
+                return `Subclass ${subclass}: ${totals[i]} points`;
+            }).join(', '));
+            button.data('points', totals[0]).prop('disabled', false);
+        }).catch(function() {
+            if (requestId === state.calcRequestId) {
+                text.text('Calculated points are unavailable');
+            }
+        });
+    }
+
+    function useCalculatedPoints() {
+        const points = $(this).data('points');
+        if (points !== undefined && points !== null) {
+            $('#eoi-points').val(points);
+        }
     }
 
     // Handle subclass change

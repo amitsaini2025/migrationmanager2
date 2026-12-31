@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Admin;
 use App\Models\AnzscoOccupation;
+use App\Models\ClientEoiPointsInput;
+use App\Models\ClientQualification;
 use App\Models\ClientSpouseDetail;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -39,6 +41,9 @@ class PointsService
     const ENGLISH_PROFICIENT = 10;
 
     const ENGLISH_SUPERIOR = 20;
+
+    // Combined cap for Australian and overseas work experience
+    const WORK_EXPERIENCE_CAP = 20;
 
     // Nomination bonuses by subclass
     const NOMINATION_189 = 0;
@@ -129,11 +134,16 @@ class PointsService
         // 3. Employment points (separate AU and Overseas)
         $australianWorkData = $this->calculateAustralianWorkExperience($client, $invitationDate);
         $overseasWorkData = $this->calculateOverseasWorkExperience($client, $invitationDate);
+        $remainingWorkPoints = self::WORK_EXPERIENCE_CAP - $australianWorkData['points'];
+        if ($overseasWorkData['points'] > $remainingWorkPoints) {
+            $overseasWorkData['points'] = $remainingWorkPoints;
+            $overseasWorkData['detail'] .= ', work capped at '.self::WORK_EXPERIENCE_CAP;
+        }
         $breakdown['australian_work_experience'] = $australianWorkData;
         $breakdown['overseas_work_experience'] = $overseasWorkData;
 
         // 4. Education points
-        $educationData = $this->calculateEducationPoints($client);
+        $educationData = $this->calculateEducationPoints($client, $invitationDate);
         $breakdown['education'] = $educationData;
 
         // 5. Bonus points (separate categories)
@@ -155,6 +165,11 @@ class PointsService
 
         $future = $this->points2027Calculator->apply($client, $selectedSubclass, [
             'breakdown' => $breakdown,
+            'combined_work_years' => $this->calculateFTEYears(
+                ($client->experiences ?? collect())->where('relevant_experience', 1),
+                $invitationDate,
+                $this->skilledFrom($client)
+            ),
         ]);
 
         return [
@@ -340,7 +355,7 @@ class PointsService
         // Filter by relevant_experience = 1 and Australia
         $relevantExperiences = $experiences->where('relevant_experience', 1)->where('job_country', 'Australia');
 
-        $years = $this->calculateFTEYears($relevantExperiences, $referenceDate);
+        $years = $this->calculateFTEYears($relevantExperiences, $referenceDate, $this->skilledFrom($client));
         $points = $this->getEmploymentPoints($years, 'australian');
 
         return [
@@ -362,7 +377,7 @@ class PointsService
         // Filter by relevant_experience = 1 and not Australia
         $relevantExperiences = $experiences->where('relevant_experience', 1)->where('job_country', '!=', 'Australia');
 
-        $years = $this->calculateFTEYears($relevantExperiences, $referenceDate);
+        $years = $this->calculateFTEYears($relevantExperiences, $referenceDate, $this->skilledFrom($client));
         $points = $this->getEmploymentPoints($years, 'overseas');
 
         return [
@@ -372,15 +387,28 @@ class PointsService
         ];
     }
 
+    protected function skilledFrom(Admin $client): ?Carbon
+    {
+        $date = ClientEoiPointsInput::valuesFor($client)['skilled_from'];
+
+        return $date !== '' ? Carbon::parse($date) : null;
+    }
+
     /**
      * Calculate years from experience records
-     * Only counts experience within the last 10 years from the reference date.
+     * Only counts experience within the last 10 years from the reference date
+     * and from the date the client was assessed as skilled, when recorded.
+     * Overlapping periods are counted once.
      * Note: For EOI purposes, any employment 20+ hours/week counts as full-time
      */
-    protected function calculateFTEYears($experiences, Carbon $referenceDate): float
+    protected function calculateFTEYears($experiences, Carbon $referenceDate, ?Carbon $skilledFrom = null): float
     {
         $totalDays = 0;
+        $periods = [];
         $windowStart = $referenceDate->copy()->subYears(10);
+        if ($skilledFrom) {
+            $windowStart = $windowStart->max($skilledFrom);
+        }
 
         foreach ($experiences as $exp) {
             // Use actual field names from ClientExperience model
@@ -403,10 +431,23 @@ class PointsService
             $overlapEnd = $end->min($referenceDate);
 
             if ($overlapStart->lt($overlapEnd)) {
-                $days = $overlapStart->diffInDays($overlapEnd);
+                $periods[] = [$overlapStart, $overlapEnd];
+            }
+        }
+
+        usort($periods, fn (array $a, array $b) => $a[0]->getTimestamp() <=> $b[0]->getTimestamp());
+
+        $countedUntil = null;
+        foreach ($periods as [$periodStart, $periodEnd]) {
+            if ($countedUntil && $periodStart->lt($countedUntil)) {
+                $periodStart = $countedUntil;
+            }
+
+            if ($periodStart->lt($periodEnd)) {
                 // Count all work as full-time (20+ hours/week qualifies for EOI)
                 // No FTE multiplier needed - part-time, casual, full-time all count the same
-                $totalDays += $days;
+                $totalDays += $periodStart->diffInDays($periodEnd);
+                $countedUntil = $periodEnd;
             }
         }
 
@@ -450,7 +491,7 @@ class PointsService
     /**
      * Calculate education points
      */
-    protected function calculateEducationPoints(Admin $client): array
+    protected function calculateEducationPoints(Admin $client, ?Carbon $referenceDate = null): array
     {
         // Load qualifications
         $qualifications = $client->qualifications ?? collect();
@@ -463,12 +504,33 @@ class PointsService
             ];
         }
 
+        $qualifications = $qualifications->filter(function ($qual) use ($referenceDate) {
+            if (! ClientQualification::isFinished($qual, $referenceDate)) {
+                return false;
+            }
+
+            // Diploma and trade level qualifications must be Australian. Older records
+            // without a country keep counting.
+            $country = trim((string) ($qual->country ?? ''));
+
+            return $country === ''
+                || preg_match('/^austral/i', $country)
+                || $this->getQualificationPoints((string) $qual->level) !== 10;
+        });
+
+        if ($qualifications->isEmpty()) {
+            return [
+                'detail' => 'Not claimed',
+                'points' => 0,
+            ];
+        }
+
         // Find highest qualification
         $highest = $qualifications->sortByDesc(function ($qual) {
-            return $this->getQualificationLevel($qual->level);
+            return $this->getQualificationLevel((string) $qual->level);
         })->first();
 
-        $points = $this->getQualificationPoints($highest->level);
+        $points = $this->getQualificationPoints((string) $highest->level);
 
         return [
             'detail' => $highest->level ?? 'Unknown',
@@ -664,8 +726,17 @@ class PointsService
      */
     protected function calculatePartnerPoints(Admin $client, Carbon $referenceDate, ?string $subclass = null): array
     {
+        if (blank($client->marital_status)) {
+            return [
+                'detail' => 'Marital status missing',
+                'points' => 0,
+                'category' => 'missing',
+                'note' => 'Marital status: Not set',
+            ];
+        }
+
         // Check marital status - only Married/De Facto partners count for points
-        if (! $client->marital_status || ! in_array($client->marital_status, ['Married', 'De Facto', 'Defacto'])) {
+        if (! self::hasPartnerStatus($client->marital_status)) {
             return [
                 'detail' => 'Single (10 pts)',
                 'points' => 10,
@@ -679,9 +750,9 @@ class PointsService
 
         if (! $partner) {
             return [
-                'detail' => 'No partner information (10 pts)',
-                'points' => 10,
-                'category' => 'single',
+                'detail' => 'No partner information',
+                'points' => 0,
+                'category' => 'missing',
             ];
         }
 
@@ -691,6 +762,15 @@ class PointsService
                 'detail' => 'Partner is citizen/PR (10 pts)',
                 'points' => 10,
                 'category' => 'single_or_pr',
+            ];
+        }
+
+        // Only an explicit "No" removes points, so records saved before this option keep theirs.
+        if (ClientEoiPointsInput::valuesFor($client)['partner_applying'] === 'No') {
+            return [
+                'detail' => 'Partner not applying',
+                'points' => 0,
+                'category' => 'not_applying',
             ];
         }
 
@@ -762,6 +842,11 @@ class PointsService
             'points' => 5,
             'category' => 'english_partner',
         ];
+    }
+
+    public static function hasPartnerStatus(?string $maritalStatus): bool
+    {
+        return in_array(str_replace(' ', '', strtolower(trim((string) $maritalStatus))), ['married', 'defacto'], true);
     }
 
     /**

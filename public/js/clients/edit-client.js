@@ -4331,6 +4331,15 @@ window.savePartnerEoiInfo = function() {
     
     const formData = new FormData();
     formData.append('selected_partner_id', selectedPartnerId);
+
+    const partnerApplying = document.getElementById('partner_applying');
+    const partnerQualification = document.getElementById('partner_qualification');
+    if (partnerApplying) {
+        formData.append('partner_applying', partnerApplying.value);
+    }
+    if (partnerQualification) {
+        formData.append('partner_qualification', partnerQualification.value);
+    }
     
     saveSectionData('partnerEoiInfo', formData, function() {
         showNotification('Partner EOI information saved successfully!', 'success');
@@ -6207,6 +6216,12 @@ async function saveOccupationInfo() {
     expiryDateInputs.forEach((input, index) => {
         formData.append(`expiry_dates[${index}]`, convertDateForBackend(input.value));
     });
+
+    const skilledFromInput = form.querySelector('#skilled-from');
+    if (skilledFromInput) {
+        formData.delete('skilled_from');
+        formData.append('skilled_from', convertDateForBackend(skilledFromInput.value));
+    }
     
     try {
         const response = await fetch('/clients/save-section', {

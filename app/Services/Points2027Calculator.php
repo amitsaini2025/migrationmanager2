@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Admin;
+use App\Models\ClientEoiPointsInput;
+use App\Models\ClientQualification;
 use Carbon\Carbon;
 
 class Points2027Calculator
@@ -19,11 +21,16 @@ class Points2027Calculator
         $nominationApplies = in_array($subclass, ['190', '491', '491-Family'], true);
 
         foreach ($breakdown as $category => $info) {
+            $info = is_array($info) ? $info : [];
+            if ($category === 'australian_work_experience' && isset($current['combined_work_years'])) {
+                $info['combined_years'] = $current['combined_work_years'];
+            }
+
             $breakdown[$category]['points_2027'] = $this->pointsForCategory(
                 $client,
                 $subclass,
                 (string) $category,
-                is_array($info) ? $info : []
+                $info
             );
         }
 
@@ -108,7 +115,10 @@ class Points2027Calculator
     private function australianWorkPoints(Admin $client, array $info): int
     {
         $auYears = (float) ($info['years'] ?? 0);
-        $totalMonths = (int) round(($auYears + $this->overseasYears($client)) * 12);
+        $totalYears = isset($info['combined_years'])
+            ? (float) $info['combined_years']
+            : $auYears + $this->overseasYears($client);
+        $totalMonths = (int) round($totalYears * 12);
         if ($totalMonths < 24) {
             return 0;
         }
@@ -196,8 +206,25 @@ class Points2027Calculator
             return 20;
         }
 
+        if (in_array($category, ['missing', 'not_applying'], true)) {
+            return 0;
+        }
+
         $partner = $client->partner;
         if (! $partner) {
+            return 0;
+        }
+
+        $partnerAge = 99;
+        if (! empty($partner->dob)) {
+            try {
+                $partnerAge = Carbon::parse($partner->dob)->age;
+            } catch (\Throwable) {
+                $partnerAge = 99;
+            }
+        }
+
+        if ($partnerAge >= 45) {
             return 0;
         }
 
@@ -219,25 +246,44 @@ class Points2027Calculator
             $englishPoints = str_contains($level, 'superior') ? 10 : (str_contains($level, 'proficient') ? 5 : 0);
         }
 
-        $partnerAge = 99;
-        if (! empty($partner->dob)) {
-            try {
-                $partnerAge = Carbon::parse($partner->dob)->age;
-            } catch (\Throwable) {
-                $partnerAge = 99;
+        $qualPoints = match ($this->partnerQualification($client, $partner)) {
+            'Doctorate' => 10,
+            'Bachelor or higher' => 5,
+            default => 0,
+        };
+
+        return min(20, $qualPoints + $englishPoints);
+    }
+
+    /**
+     * The qualification chosen on the client edit page, otherwise the highest
+     * finished qualification on the linked partner's client record.
+     */
+    public function partnerQualification(Admin $client, object $partner, bool $useChosen = true): ?string
+    {
+        if ($useChosen) {
+            $chosen = ClientEoiPointsInput::valuesFor($client)['partner_qualification'];
+            if ($chosen !== '') {
+                return $chosen;
             }
         }
 
-        if ($partnerAge >= 45) {
-            return min(20, $englishPoints);
+        $related = ! empty($partner->related_client_id) ? $partner->relatedClient : null;
+        $levels = collect($related?->qualifications ?? [])
+            ->filter(fn ($qual) => filled($qual->level) && ClientQualification::isFinished($qual))
+            ->map(fn ($qual) => (string) $qual->level);
+
+        if ($levels->isEmpty()) {
+            return null;
+        }
+        if ($levels->contains(fn (string $level) => preg_match('/Doctor|PhD/i', $level))) {
+            return 'Doctorate';
+        }
+        if ($levels->contains(fn (string $level) => preg_match('/Master|Bachelor|Graduate (Diploma|Certificate)/i', $level))) {
+            return 'Bachelor or higher';
         }
 
-        $qualPoints = 0;
-        if (($partner->spouse_has_skill_assessment ?? 0) == 1) {
-            $qualPoints = 5;
-        }
-
-        return min(20, $qualPoints + $englishPoints);
+        return 'Other';
     }
 
     private function skillLevel(Admin $client): ?int

@@ -7,6 +7,7 @@ use App\Models\ClientAddress;
 use App\Models\ClientCharacter;
 use App\Models\ClientContact;
 use App\Models\ClientEmail;
+use App\Models\ClientEoiPointsInput;
 use App\Models\ClientEoiReference;
 use App\Models\ClientExperience;
 use App\Models\ClientMatter;
@@ -68,6 +69,8 @@ class ClientEditService
             'clientCharacters' => $this->getCharacters($clientId),
             'clientPartners' => $this->getRelationships($clientId),
             'clientEoiReferences' => $this->getEoiReferences($clientId),
+            'eoiPointsInputs' => ClientEoiPointsInput::valuesFor($clientData),
+            'linkedPartnerQualification' => $this->linkedPartnerQualification($clientData),
 
             // Dropdown data - loaded ONCE to prevent N+1 queries
             'visaTypes' => $this->getVisaTypes(),
@@ -284,6 +287,18 @@ class ClientEditService
     protected function getEoiReferences(int $clientId)
     {
         return ClientEoiReference::where('client_id', $clientId)->get() ?? [];
+    }
+
+    protected function linkedPartnerQualification(Admin $client): ?string
+    {
+        $partner = $client->partner;
+        if (! $partner) {
+            return null;
+        }
+
+        $partner->loadMissing('relatedClient.qualifications');
+
+        return (new Points2027Calculator)->partnerQualification($client, $partner, false);
     }
 
     /**

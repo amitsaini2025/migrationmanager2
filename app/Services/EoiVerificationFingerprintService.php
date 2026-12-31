@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Admin;
+use App\Models\ClientEoiPointsInput;
 use App\Models\ClientEoiReference;
 use Illuminate\Support\Facades\Schema;
 
@@ -31,6 +32,12 @@ class EoiVerificationFingerprintService
                 'points' => (string) ($eoi->EOI_point ?? ''),
             ],
         ];
+
+        // Added only when set, so hashes stored before these inputs existed stay valid.
+        $inputs = array_filter(ClientEoiPointsInput::valuesFor($client), fn (string $value) => $value !== '');
+        if ($inputs !== []) {
+            $payload['points_inputs'] = $inputs;
+        }
 
         return hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '');
     }

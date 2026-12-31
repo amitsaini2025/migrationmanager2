@@ -17,6 +17,8 @@ class EoiRoiTabViewTest extends TestCase
         $this->assertStringContainsString('Workflow & Client Confirmation', $blade);
         $this->assertStringContainsString('id="workflow-section-compact"', $blade);
         $this->assertStringContainsString('Points Summary', $blade);
+        $this->assertStringNotContainsString('points-inputs-form', $blade);
+        $this->assertStringContainsString('Calculate for Subclass:', $blade);
         $this->assertTrue(
             strpos($blade, 'id="workflow-section-compact"') < strpos($blade, 'id="points-summary-section"'),
             'Workflow section should appear above Points Summary.'

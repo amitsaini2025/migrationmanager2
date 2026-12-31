@@ -53,8 +53,8 @@
                 <div class="row">
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label for="eoi-number">EOI Number <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="eoi-number" name="eoi_number" required>
+                            <label for="eoi-number">EOI Number (required once submitted)</label>
+                            <input type="text" class="form-control" id="eoi-number" name="eoi_number" maxlength="50">
                         </div>
                     </div>
                     
@@ -96,20 +96,15 @@
 
                     <div class="col-md-6">
                         <div class="form-group">
-                            <label>State(s) <span class="text-danger">*</span></label>
-                            <select class="form-control mm-select-multiple" id="eoi-states" name="eoi_states[]" 
-                                    multiple="multiple" required style="min-width: 200px;">
-                                <option value="ACT">ACT</option>
-                                <option value="NSW">NSW</option>
-                                <option value="NT">NT</option>
-                                <option value="QLD">QLD</option>
-                                <option value="SA">SA</option>
-                                <option value="TAS">TAS</option>
-                                <option value="VIC">VIC</option>
-                                <option value="WA">WA</option>
-                                <option value="FED">FED (Federal)</option>
-                            </select>
-                            <small class="form-text text-muted">Select all applicable states</small>
+                            <label>State(s) <span class="text-danger">*</span>, Federal or Offshore</label>
+                            <div class="checkbox-group" id="eoi-states" role="group" aria-label="State(s), Federal or Offshore">
+                                @foreach(\App\Models\ClientEoiReference::STATES as $eoiState)
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" name="eoi_states[]" value="{{ $eoiState }}"> {{ $eoiState === 'FED' ? 'Federal' : $eoiState }}
+                                    </label>
+                                @endforeach
+                            </div>
+                            <small class="form-text text-muted">190 and 491 need a state. Tick Offshore as well if it is an offshore EOI.</small>
                         </div>
                     </div>
                 </div>
@@ -120,6 +115,10 @@
                             <label for="eoi-points">Points</label>
                             <input type="number" class="form-control" id="eoi-points" name="eoi_points" 
                                    min="0" max="200">
+                            <div class="eoi-calc-points text-muted">
+                                <button type="button" class="btn btn-link p-0" id="btn-use-calculated-points" disabled>Use calculated</button>
+                                <span id="eoi-calculated-points">Choose a subclass to calculate points</span>
+                            </div>
                         </div>
                     </div>
 
@@ -150,17 +149,13 @@
                 <div class="row">
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label for="eoi-invitation-date">Invitation Date</label>
-                            <input type="text" class="form-control eoi-datepicker" id="eoi-invitation-date" 
-                                   name="eoi_invitation_date" placeholder="dd/mm/yyyy">
-                        </div>
-                    </div>
-
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="eoi-nomination-date">Nomination Date</label>
-                            <input type="text" class="form-control eoi-datepicker" id="eoi-nomination-date" 
-                                   name="eoi_nomination_date" placeholder="dd/mm/yyyy">
+                            <label for="eoi-roi-required">ROI Required?</label>
+                            <select class="form-control" id="eoi-roi-required" name="roi_required">
+                                <option value="">Select…</option>
+                                @foreach(\App\Models\ClientEoiReference::ROI_OPTIONS as $roiOption)
+                                    <option value="{{ $roiOption }}">{{ $roiOption }}</option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
 
@@ -170,10 +165,56 @@
                             <input type="text" class="form-control" id="eoi-roi" name="eoi_roi">
                         </div>
                     </div>
+
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="eoi-roi-submitted-date">ROI Submission Date</label>
+                            <input type="text" class="form-control eoi-datepicker" id="eoi-roi-submitted-date"
+                                   name="roi_submitted_date" placeholder="dd/mm/yyyy">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="eoi-invitation-type">Invitation Type</label>
+                            <select class="form-control" id="eoi-invitation-type" name="invitation_type">
+                                <option value="">Select…</option>
+                                @foreach(\App\Models\ClientEoiReference::INVITATION_TYPES as $invitationType)
+                                    <option value="{{ $invitationType }}">{{ $invitationType }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="eoi-invitation-date">Invitation Date</label>
+                            <input type="text" class="form-control eoi-datepicker" id="eoi-invitation-date"
+                                   name="eoi_invitation_date" placeholder="dd/mm/yyyy">
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="eoi-response-deadline">Response Deadline</label>
+                            <input type="text" class="form-control eoi-datepicker" id="eoi-response-deadline"
+                                   name="response_deadline" placeholder="dd/mm/yyyy">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="eoi-nomination-date">Nomination Date</label>
+                            <input type="text" class="form-control eoi-datepicker" id="eoi-nomination-date"
+                                   name="eoi_nomination_date" placeholder="dd/mm/yyyy">
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label for="eoi-password">EOI Portal Password</label>
                             <div class="input-group">
@@ -189,12 +230,14 @@
                             <small class="form-text text-muted">Password will be encrypted</small>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                </div>
+
+                <div class="row">
+                    <div class="col-12">
                         <div class="form-group">
-                            <label class="d-block">Document Attachments</label>
-                            <div class="alert alert-info mt-2 mb-0">
+                            <div class="alert alert-info mb-0">
                                 @icon('fa-info-circle')
-                                <strong>Attaching Documents:</strong> When you send the confirmation email to the client, you'll be able to select which visa documents to attach from a list. No pre-mapping required!
+                                <strong>Attaching documents:</strong> choose the visa documents when you send the confirmation email to the client.
                             </div>
                             <div class="eoi-map-help mt-2">
                                 <button type="button" class="btn btn-link btn-sm p-0 text-info" data-bs-toggle="collapse" data-bs-target="#eoi-map-help-collapse" aria-expanded="false">
@@ -216,6 +259,8 @@
                     </div>
                 </div>
 
+                <p id="eoi-form-error" role="alert"></p>
+
                 <div class="form-actions">
                     <button type="submit" class="btn btn-success" id="btn-save-eoi">
                         @icon('fa-save') Save EOI
@@ -230,6 +275,12 @@
                 </div>
             </form>
         </div>
+
+        <dialog id="eoi-delete-dialog" class="eoi-delete-dialog" aria-label="Delete EOI entry">
+            <p>Delete this EOI entry? This cannot be undone.</p>
+            <button type="button" class="btn btn-danger" id="btn-confirm-delete-eoi">Delete entry</button>
+            <button type="button" class="btn btn-secondary" id="btn-cancel-delete-eoi" autofocus>Cancel</button>
+        </dialog>
 
         {{-- Workflow & Client Confirmation --}}
         <div class="eoi-roi-section" id="workflow-section-compact" style="display:none;">
@@ -461,29 +512,61 @@
     text-decoration: underline;
 }
 
-/* Tom Select (#eoi-states multi) */
-#eoi-states + .ts-wrapper {
-    width: 100% !important;
-}
-#eoi-states + .ts-wrapper .ts-control {
-    min-height: 38px !important;
-    padding: 6px 8px !important;
-    border: 1px solid #ced4da !important;
-    border-radius: 0.25rem !important;
-    background-color: #fff !important;
-}
-#eoi-states + .ts-wrapper .item {
-    background-color: #e3f2fd;
-    border: 1px solid #2196f3;
-    border-radius: 4px;
-    color: #1976d2;
-    font-size: 14px;
-    padding: 4px 8px;
-    margin: 2px 4px 2px 0;
-}
-
 .checkbox-inline {
     margin-right: 15px;
+}
+
+#eoi-roi-form-section {
+    scroll-margin-top: 110px;
+}
+
+#eoi-roi-form .checkbox-inline {
+    white-space: nowrap;
+}
+
+.eoi-calc-points {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin-top: 6px;
+    font-size: 13px;
+}
+
+.eoi-calc-points .btn-link {
+    font-size: 13px;
+    font-weight: 600;
+    border: 0;
+}
+
+#eoi-form-error {
+    color: #a32f1e;
+    font-weight: 600;
+    margin: 12px 0 0;
+    white-space: pre-line;
+}
+
+#eoi-form-error:empty {
+    display: none;
+}
+
+.eoi-delete-dialog {
+    border: 0;
+    border-radius: 10px;
+    padding: 24px;
+    width: min(460px, 92vw);
+    margin: auto;
+    background: #fff;
+    color: #343a40;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.33);
+}
+
+.eoi-delete-dialog::backdrop {
+    background: rgba(26, 32, 48, 0.53);
+}
+
+.eoi-delete-dialog p {
+    margin: 0 0 16px;
 }
 
 /* Map to Visa Documents buttons – solid colours for visibility on light background */

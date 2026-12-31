@@ -7,6 +7,7 @@ use App\Mail\EoiConfirmationMail;
 use App\Models\ActivitiesLog;
 use App\Models\Admin;
 use App\Models\AnzscoOccupation;
+use App\Models\ClientEoiPointsInput;
 use App\Models\ClientEoiReference;
 use App\Models\ClientExperience;
 use App\Models\ClientQualification;
@@ -18,9 +19,11 @@ use App\Services\EmailConfigService;
 use App\Services\EoiRoiTabAlertService;
 use App\Services\EoiVerificationFingerprintService;
 use App\Services\ExpireSubmittedEoisService;
+use App\Services\Points2027Calculator;
 use App\Services\PointsService;
 use App\Services\SystemEmailLogService;
 use App\Support\EoiConfirmationSubject;
+use App\Support\EoiRoiFormRules;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -137,7 +140,11 @@ class ClientEoiRoiController extends Controller
             // Role/assignee checks removed to allow all staff to save EOI records
 
             // Validate input
-            $validator = $this->validateEoiData($request);
+            $existingId = filter_var($request->input('id'), FILTER_VALIDATE_INT);
+            $existing = $existingId
+                ? ClientEoiReference::where('id', $existingId)->where('client_id', $client->id)->first()
+                : null;
+            $validator = $this->validateEoiData($request, $existing);
 
             if ($validator->fails()) {
                 return response()->json([
@@ -167,9 +174,25 @@ class ClientEoiRoiController extends Controller
             }
 
             // Normalize dates from dd/mm/yyyy to Y-m-d
-            $eoi->EOI_number = $validated['eoi_number'];
+            $eoi->EOI_number = $validated['eoi_number'] ?? null;
             $eoi->eoi_subclasses = $validated['eoi_subclasses'];
-            $eoi->eoi_states = $validated['eoi_states'];
+            $states = EoiRoiFormRules::orderedStates($validated['eoi_states'] ?? [], $eoi);
+            $eoi->eoi_states = $states;
+            if ($states === []) {
+                $eoi->EOI_state = null;
+            }
+            if (ClientEoiReference::hasSharedWorkflowColumns()) {
+                foreach (['roi_required', 'invitation_type'] as $field) {
+                    if (array_key_exists($field, $validated)) {
+                        $eoi->{$field} = $validated[$field];
+                    }
+                }
+                foreach (['roi_submitted_date', 'response_deadline'] as $field) {
+                    if (array_key_exists($field, $validated)) {
+                        $eoi->{$field} = $this->normalizeDate($validated[$field]);
+                    }
+                }
+            }
             $eoi->EOI_occupation = $validated['eoi_occupation'] ?? null;
             $eoi->anzsco_occupation_id = $validated['anzsco_occupation_id'] ?? null;
             $eoi->EOI_point = $validated['eoi_points'] ?? null;
@@ -300,6 +323,7 @@ class ClientEoiRoiController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => $result,
+                'inputs' => $this->pointsInputsFor($client),
             ]);
         } catch (\Exception $e) {
             Log::error('Error calculating points', [
@@ -313,6 +337,55 @@ class ClientEoiRoiController extends Controller
                 'message' => 'Failed to calculate points: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Save the optional inputs shown in the Points Summary.
+     *
+     * POST /clients/{client}/eoi-roi/points-inputs
+     */
+    public function savePointsInputs(Request $request, Admin $client): JsonResponse
+    {
+        $validated = $request->validate([
+            'skilled_from' => 'nullable|date_format:Y-m-d|before_or_equal:today',
+            'partner_applying' => ['nullable', Rule::in(['Yes', 'No'])],
+            'partner_qualification' => ['nullable', Rule::in(ClientEoiPointsInput::PARTNER_QUALIFICATIONS)],
+        ], [
+            'skilled_from.before_or_equal' => 'The skilled from date cannot be in the future.',
+        ]);
+
+        if (! ClientEoiPointsInput::available()) {
+            return response()->json(['success' => false, 'message' => 'These details cannot be saved yet.'], 503);
+        }
+
+        ClientEoiPointsInput::mergeFor($client, $validated, auth('admin')->id());
+        $this->pointsService->clearCache($client->id);
+        $this->logActivity($client->id, 'EOI Points Details Updated', 'Optional points details were updated in the EOI / ROI tab.', 'eoi_updated');
+
+        return response()->json(['success' => true, 'message' => 'Points details saved']);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function pointsInputsFor(Admin $client): ?array
+    {
+        if (! ClientEoiPointsInput::available()) {
+            return null;
+        }
+
+        $partner = $client->partner;
+        $showPartner = $partner
+            && PointsService::hasPartnerStatus($client->marital_status)
+            && ($partner->is_citizen ?? 0) != 1
+            && ($partner->has_pr ?? 0) != 1;
+
+        return ClientEoiPointsInput::valuesFor($client) + [
+            'show_partner' => (bool) $showPartner,
+            'linked_partner_qualification' => $showPartner
+                ? app(Points2027Calculator::class)->partnerQualification($client, $partner, false)
+                : null,
+        ];
     }
 
     /**
@@ -1081,15 +1154,19 @@ class ClientEoiRoiController extends Controller
     /**
      * Validate EOI data
      */
-    protected function validateEoiData(Request $request)
+    protected function validateEoiData(Request $request, ?ClientEoiReference $existing = null)
     {
-        return Validator::make($request->all(), [
+        $validator = Validator::make($request->all(), [
             'id' => 'nullable|integer|exists:client_eoi_references,id',
-            'eoi_number' => 'required|string|max:50',
+            'eoi_number' => 'nullable|string|max:50',
             'eoi_subclasses' => 'required|array|min:1',
             'eoi_subclasses.*' => ['required', 'string', Rule::in(['189', '190', '491', '491-Family'])],
-            'eoi_states' => 'required|array|min:1',
-            'eoi_states.*' => ['required', 'string', Rule::in(['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA', 'FED'])],
+            'eoi_states' => 'nullable|array',
+            'eoi_states.*' => ['required', 'string', Rule::in(ClientEoiReference::STATES)],
+            'roi_required' => ['nullable', 'string', Rule::in(ClientEoiReference::ROI_OPTIONS)],
+            'roi_submitted_date' => 'nullable|string',
+            'invitation_type' => ['nullable', 'string', Rule::in(ClientEoiReference::INVITATION_TYPES)],
+            'response_deadline' => 'nullable|string',
             'eoi_occupation' => 'nullable|string|max:100',
             'anzsco_occupation_id' => 'nullable|integer|exists:anzsco_occupations,id',
             'eoi_points' => 'nullable|integer|min:0|max:200',
@@ -1103,6 +1180,37 @@ class ClientEoiRoiController extends Controller
             'eoi_subclasses.*.in' => 'Each subclass must be 189, 190, 491, or 491-Family',
             'eoi_states.*.in' => 'Each state must be a valid Australian state/territory code',
         ]);
+
+        return $validator->after(function ($validator) use ($request, $existing) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $input = $request->only(['eoi_number', 'eoi_subclasses', 'eoi_states', 'eoi_status']);
+            foreach (['eoi_submission_date', 'roi_submitted_date', 'response_deadline'] as $field) {
+                $input[$field] = $this->normalizeDate($request->input($field));
+                if (filled($request->input($field)) && $input[$field] === null && $field !== 'eoi_submission_date') {
+                    $validator->errors()->add($field, 'Please enter a valid '.str_replace('_', ' ', $field).'.');
+                }
+            }
+
+            foreach (EoiRoiFormRules::errors($input, $existing) as $field => $message) {
+                $validator->errors()->add($field, $message);
+            }
+
+            $number = $input['eoi_number'] ?? null;
+            if (EoiRoiFormRules::numberChanged($number, $existing)) {
+                $column = DB::connection()->getQueryGrammar()->wrap('EOI_number');
+                $taken = ClientEoiReference::query()
+                    ->whereRaw("LOWER(TRIM({$column})) = ?", [mb_strtolower(trim($number))])
+                    ->when($existing, fn ($query) => $query->whereKeyNot($existing->id))
+                    ->exists();
+
+                if ($taken) {
+                    $validator->errors()->add('eoi_number', 'This EOI number is already recorded.');
+                }
+            }
+        });
     }
 
     protected function loadFingerprintContext(Admin $client): void
@@ -1166,6 +1274,10 @@ class ClientEoiRoiController extends Controller
             'invitation_date' => $eoi->eoi_invitation_date?->format('d/m/Y'),
             'nomination_date' => $eoi->eoi_nomination_date?->format('d/m/Y'),
             'roi' => $eoi->EOI_ROI,
+            'roi_required' => $eoi->roi_required,
+            'roi_submitted_date' => $eoi->roi_submitted_date?->format('d/m/Y'),
+            'invitation_type' => $eoi->invitation_type,
+            'response_deadline' => $eoi->response_deadline?->format('d/m/Y'),
             'status' => $this->expireSubmittedEois->effectiveStatus($eoi->eoi_status, $eoi->EOI_submission_date),
             'has_password' => ! empty($eoi->EOI_password),
             'created_at' => $eoi->created_at?->format('d/m/Y H:i'),

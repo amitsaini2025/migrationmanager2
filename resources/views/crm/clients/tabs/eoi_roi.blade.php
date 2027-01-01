@@ -548,6 +548,10 @@
     border: 0;
 }
 
+#eoi-calculated-points {
+    color: #495057;
+}
+
 #eoi-form-error {
     color: #a32f1e;
     font-weight: 600;

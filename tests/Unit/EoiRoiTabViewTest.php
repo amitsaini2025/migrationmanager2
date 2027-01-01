@@ -46,6 +46,20 @@ class EoiRoiTabViewTest extends TestCase
     }
 
     #[Test]
+    public function calculated_points_text_stays_readable_on_the_white_eoi_form(): void
+    {
+        $blade = (string) file_get_contents(base_path('resources/views/crm/clients/tabs/eoi_roi.blade.php'));
+        $customCss = (string) file_get_contents(base_path('public/css/custom.css'));
+
+        $this->assertMatchesRegularExpression('/\.text-muted\s*\{[^}]*color:\s*#FFFFFF\s*!important;/s', $customCss);
+        $this->assertStringContainsString('id="eoi-calculated-points"', $blade);
+        $this->assertStringContainsString('class="eoi-calc-points text-muted"', $blade);
+        $this->assertMatchesRegularExpression('/#eoi-calculated-points\s*\{[^}]*color:\s*#495057;/s', $blade);
+        $this->assertStringContainsString('Use calculated', $blade);
+        $this->assertStringContainsString('btn-use-calculated-points', $blade);
+    }
+
+    #[Test]
     public function eoi_compose_attachment_meta_stays_readable_on_the_light_modal(): void
     {
         $blade = (string) file_get_contents(base_path('resources/views/crm/clients/tabs/eoi_roi.blade.php'));

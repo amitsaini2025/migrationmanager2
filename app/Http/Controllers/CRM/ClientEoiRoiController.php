@@ -544,6 +544,8 @@ class ClientEoiRoiController extends Controller
             ]);
 
             if ($validator->fails()) {
+                $this->logEoiExtraAttachmentValidationFailure($client, $eoiReference, $request, $validator->errors()->toArray(), $validator->errors()->first());
+
                 return response()->json([
                     'success' => false,
                     'message' => $validator->errors()->first() ?: 'Validation failed',
@@ -600,6 +602,17 @@ class ClientEoiRoiController extends Controller
             try {
                 $uploadedAttachments = EoiEmailUploadedAttachments::toMailAttachments($uploadedFiles);
             } catch (\RuntimeException $e) {
+                Log::error('EOI confirmation email extra attachment upload failed', [
+                    'client_id' => $client->id,
+                    'eoi_id' => $eoiReference->id,
+                    'message' => $e->getMessage(),
+                    'files' => EoiEmailUploadedAttachments::uploadDiagnostics($uploadedFiles),
+                    'upload_max_filesize' => ini_get('upload_max_filesize'),
+                    'post_max_size' => ini_get('post_max_size'),
+                    'upload_tmp_dir' => ini_get('upload_tmp_dir'),
+                    'content_length' => $request->server('CONTENT_LENGTH'),
+                ]);
+
                 return response()->json([
                     'success' => false,
                     'message' => $e->getMessage(),
@@ -684,6 +697,41 @@ class ClientEoiRoiController extends Controller
 
             return response()->json(['success' => false, 'message' => 'Error sending confirmation email: '.$e->getMessage()], 500);
         }
+    }
+
+    /**
+     * @param  array<string, list<string>>  $errors
+     */
+    protected function logEoiExtraAttachmentValidationFailure(
+        Admin $client,
+        ClientEoiReference $eoiReference,
+        Request $request,
+        array $errors,
+        ?string $message
+    ): void {
+        $hasExtraAttachmentError = false;
+        foreach (array_keys($errors) as $key) {
+            if (str_starts_with((string) $key, 'extra_attachments')) {
+                $hasExtraAttachmentError = true;
+                break;
+            }
+        }
+
+        if (! $hasExtraAttachmentError) {
+            return;
+        }
+
+        Log::error('EOI confirmation email extra attachment upload failed', [
+            'client_id' => $client->id,
+            'eoi_id' => $eoiReference->id,
+            'message' => $message ?: 'Validation failed',
+            'errors' => $errors,
+            'files' => EoiEmailUploadedAttachments::uploadDiagnostics($request->file('extra_attachments')),
+            'upload_max_filesize' => ini_get('upload_max_filesize'),
+            'post_max_size' => ini_get('post_max_size'),
+            'upload_tmp_dir' => ini_get('upload_tmp_dir'),
+            'content_length' => $request->server('CONTENT_LENGTH'),
+        ]);
     }
 
     /**

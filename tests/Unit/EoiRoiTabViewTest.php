@@ -89,6 +89,8 @@ class EoiRoiTabViewTest extends TestCase
         $this->assertStringContainsString("'extra_attachments.*'", $controller);
         $this->assertStringContainsString("'extensions:'", $controller);
         $this->assertStringContainsString('EoiEmailUploadedAttachments::toMailAttachments', $controller);
+        $this->assertStringContainsString('EOI confirmation email extra attachment upload failed', $controller);
+        $this->assertStringContainsString('EoiEmailUploadedAttachments::uploadDiagnostics', $controller);
         $this->assertStringNotContainsString('Document::create', $controller);
     }
 }

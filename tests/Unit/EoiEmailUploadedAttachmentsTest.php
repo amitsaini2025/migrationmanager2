@@ -39,4 +39,22 @@ class EoiEmailUploadedAttachmentsTest extends TestCase
 
         $this->assertSame('evil__.pdf', EoiEmailUploadedAttachments::safeFilename($file));
     }
+
+    #[Test]
+    public function it_builds_upload_diagnostics_without_file_contents(): void
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'eoi');
+        file_put_contents($tmp, 'secret-bytes');
+        $file = new UploadedFile($tmp, 'TEST2600026_Vipul_signed.pdf', 'application/pdf', UPLOAD_ERR_INI_SIZE, true);
+
+        $diagnostics = EoiEmailUploadedAttachments::uploadDiagnostics([$file]);
+
+        $this->assertCount(1, $diagnostics);
+        $this->assertSame('TEST2600026_Vipul_signed.pdf', $diagnostics[0]['name']);
+        $this->assertSame(UPLOAD_ERR_INI_SIZE, $diagnostics[0]['error']);
+        $this->assertNotSame('', $diagnostics[0]['error_message']);
+        $this->assertFalse($diagnostics[0]['valid']);
+        $this->assertArrayNotHasKey('data', $diagnostics[0]);
+        $this->assertStringNotContainsString('secret-bytes', json_encode($diagnostics));
+    }
 }

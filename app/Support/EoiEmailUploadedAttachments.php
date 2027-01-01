@@ -82,4 +82,33 @@ class EoiEmailUploadedAttachments
 
         return $safe !== '' ? $safe : 'attachment';
     }
+
+    /**
+     * Safe upload diagnostics for logs. File contents are never included.
+     *
+     * @return list<array{name: string, size: int|null, error: int, error_message: string, valid: bool}>
+     */
+    public static function uploadDiagnostics(mixed $files): array
+    {
+        $diagnostics = [];
+
+        foreach (self::normalize($files) as $file) {
+            $size = null;
+            try {
+                $size = $file->getSize();
+            } catch (\Throwable) {
+                $size = null;
+            }
+
+            $diagnostics[] = [
+                'name' => $file->getClientOriginalName(),
+                'size' => is_int($size) ? $size : null,
+                'error' => $file->getError(),
+                'error_message' => $file->getErrorMessage(),
+                'valid' => $file->isValid(),
+            ];
+        }
+
+        return $diagnostics;
+    }
 }

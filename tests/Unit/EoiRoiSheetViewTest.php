@@ -83,6 +83,11 @@ class EoiRoiSheetViewTest extends TestCase
         $this->assertStringContainsString('per-page-control', $blade);
         $this->assertStringContainsString('[10, 20, 25, 50, 100, 200]', $blade);
         $this->assertStringNotContainsString('Show more', $blade);
+        $this->assertStringContainsString('class="eoi-alert-more"', $blade);
+        $this->assertStringContainsString('class="eoi-alert-extra"', $blade);
+        $this->assertStringContainsString('.eoi-alert-more', $blade);
+        $this->assertStringContainsString('aria-expanded', $blade);
+        $this->assertStringContainsString("'less'", $blade);
         $this->assertStringContainsString('id="filterForm"', $blade);
         $this->assertStringContainsString('name="search"', $blade);
         $this->assertStringContainsString('name="stage"', $blade);

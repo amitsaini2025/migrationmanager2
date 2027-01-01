@@ -63,6 +63,10 @@
 #eoi-roi-sheet-table .client-cell .sheet-comment-edit{min-width:0;width:100%}
 #eoi-roi-sheet-table .alert-cell{min-width:96px;max-width:118px}
 #eoi-roi-sheet-table .alert-cell .gsm-sm{min-width:0;max-width:110px;white-space:normal;word-break:break-word}
+#eoi-roi-sheet-table .eoi-alert-more{min-height:0;padding:0;border:0;background:none;color:#2f62d9;font:inherit;font-weight:600;cursor:pointer;display:inline}
+#eoi-roi-sheet-table .eoi-alert-more:hover{text-decoration:underline;filter:none}
+#eoi-roi-sheet-table .eoi-alert-extra{margin-top:4px}
+#eoi-roi-sheet-table .eoi-alert-extra .gsm-sm{margin-top:2px}
 #eoi-roi-sheet-table .occ-cell{min-width:108px;max-width:128px;white-space:normal;word-break:break-word}
 #eoi-roi-sheet-table .roi-cell{min-width:64px;max-width:84px;white-space:normal;word-break:break-word}
 #eoi-roi-sheet-table .workflow-cell{min-width:108px;max-width:128px}
@@ -307,8 +311,23 @@
                                                 </td>
                                                 <td data-sheet-col="alert" class="alert-cell {{ trim($sheetColClass('alert')) }}">
                                                     @if(!empty($alert['text']))
+                                                        @php
+                                                            $rowAlerts = is_array($row->alerts ?? null) ? $row->alerts : [];
+                                                            $extraAlerts = array_values(array_filter(
+                                                                array_slice($rowAlerts, 1),
+                                                                fn ($extraAlert) => trim((string) ($extraAlert['text'] ?? '')) !== ''
+                                                            ));
+                                                            $extraCount = count($extraAlerts);
+                                                        @endphp
                                                         <span class="gsm-pill {{ $alert['pill'] }}">{{ $alert['label'] }}</span>
-                                                        <div class="gsm-sm">{{ $alert['text'] }}@if(($alert['extra'] ?? 0) > 0) <span class="gsm-mut">+{{ $alert['extra'] }} more</span>@endif</div>
+                                                        <div class="gsm-sm">{{ $alert['text'] }}@if($extraCount > 0) <button type="button" class="eoi-alert-more" data-extra="{{ $extraCount }}" aria-expanded="false">+{{ $extraCount }} more</button>@endif</div>
+                                                        @if($extraCount > 0)
+                                                            <div class="eoi-alert-extra" hidden>
+                                                                @foreach($extraAlerts as $extraAlert)
+                                                                    <div class="gsm-sm">{{ $extraAlert['text'] }}</div>
+                                                                @endforeach
+                                                            </div>
+                                                        @endif
                                                     @endif
                                                 </td>
                                                 <td data-sheet-col="eoi_ref" class="{{ trim($sheetColClass('eoi_ref')) }}">{{ \App\Support\EoiRoiSheetPresenter::eoiRefDisplay($row->EOI_number ?? null) }}</td>
@@ -507,6 +526,17 @@ jQuery(document).ready(function($) {
     });
 
     applySheetColumnVisibility();
+
+    $(document).on('click', '.eoi-alert-more', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $button = $(this);
+        var $extra = $button.closest('.alert-cell').find('.eoi-alert-extra');
+        var expanded = $button.attr('aria-expanded') === 'true';
+        $extra.prop('hidden', expanded);
+        $button.attr('aria-expanded', expanded ? 'false' : 'true');
+        $button.text(expanded ? ('+' + String($button.data('extra') || $extra.children().length) + ' more') : 'less');
+    });
 
     function syncClientSheetFields(clientId, field, value) {
         $('.sheet-field[data-client-id="' + clientId + '"][data-field="' + field + '"]').val(value);

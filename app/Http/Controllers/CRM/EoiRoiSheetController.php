@@ -614,6 +614,8 @@ class EoiRoiSheetController extends Controller
     {
         $eoiQuote = '"';
 
+        $this->applySearchNameRanking($query, $request);
+
         // First priority: pinned items (is_pinned DESC) - only when column exists
         if (Schema::hasColumn('client_eoi_references', 'is_pinned')) {
             $query->orderByRaw('CASE WHEN COALESCE(eoi.is_pinned, false) = true THEN 1 ELSE 0 END DESC');
@@ -654,6 +656,39 @@ class EoiRoiSheetController extends Controller
         $query->orderByRaw($actualSortField.' '.$dir);
 
         return $query;
+    }
+
+    /**
+     * When searching, put client-name matches ahead of next-action or EOI-field matches.
+     *
+     * @param  Builder  $query
+     */
+    protected function applySearchNameRanking($query, Request $request): void
+    {
+        if (! $request->filled('search')) {
+            return;
+        }
+
+        $search = mb_strtolower(trim((string) $request->input('search')));
+        if ($search === '') {
+            return;
+        }
+
+        $fullNameSql = "LOWER(CONCAT(COALESCE(admins.first_name, ''), ' ', COALESCE(admins.last_name, '')))";
+        $firstNameSql = 'LOWER(COALESCE(admins.first_name, \'\'))';
+        $lastNameSql = 'LOWER(COALESCE(admins.last_name, \'\'))';
+        $startsWith = $search.'%';
+        $contains = '%'.$search.'%';
+
+        $query->orderByRaw(
+            'CASE'
+            .' WHEN '.$fullNameSql.' = ? THEN 0'
+            .' WHEN '.$firstNameSql.' = ? OR '.$lastNameSql.' = ? THEN 1'
+            .' WHEN '.$firstNameSql.' LIKE ? OR '.$lastNameSql.' LIKE ? OR '.$fullNameSql.' LIKE ? THEN 2'
+            .' WHEN '.$firstNameSql.' LIKE ? OR '.$lastNameSql.' LIKE ? OR '.$fullNameSql.' LIKE ? THEN 3'
+            .' ELSE 4 END ASC',
+            [$search, $search, $search, $startsWith, $startsWith, $startsWith, $contains, $contains, $contains]
+        );
     }
 
     protected function applySheetSort(Builder $query, string $sortBy): void

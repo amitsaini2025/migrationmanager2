@@ -24,6 +24,7 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\CleanUtf8Data',
         '\App\Console\Commands\BackfillEoiRoiData',
         '\App\Console\Commands\BackfillEoiAmendmentActions',
+        '\App\Console\Commands\SyncEoiPointsFromCurrentTotal',
         '\App\Console\Commands\ExpireSubmittedEois',
         '\App\Console\Commands\BackfillCpDocChecklistPortalSource',
         // '\App\Console\Commands\VisaExpireReminderEmail',

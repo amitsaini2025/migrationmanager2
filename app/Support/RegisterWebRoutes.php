@@ -21,6 +21,7 @@ use App\Http\Controllers\CRM\Leads\LeadController;
 use App\Http\Controllers\CRM\Leads\LeadConversionController;
 use App\Http\Controllers\CRM\Leads\LeadMigrateInviteController;
 use App\Http\Controllers\CRM\OutlookAddinController;
+use App\Http\Controllers\CRM\PhpInfoController;
 use App\Http\Controllers\CRM\ReportController;
 use App\Http\Controllers\CRM\ReverbMessagingLabController;
 use App\Http\Controllers\CRM\StaffLoginAnalyticsController;
@@ -234,6 +235,7 @@ final class RegisterWebRoutes
         $this->router->middleware(['auth:admin'])->group(function () {
 
             /* ---------- Dashboard Routes ---------- */
+            $this->router->get('/phpinfo', PhpInfoController::class)->name('phpinfo');
             $this->router->get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
             $this->router->get('/dashboard/calendar-events', [DashboardController::class, 'calendarEvents'])->name('dashboard.calendar-events');
             $this->router->get('/dashboard/matters-fragment', [DashboardController::class, 'mattersFragment'])->name('dashboard.matters-fragment');

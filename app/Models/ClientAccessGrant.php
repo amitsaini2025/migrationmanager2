@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BranchOffice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -40,6 +41,13 @@ class ClientAccessGrant extends Model
         'revoked_at' => 'datetime',
         'quick_extension_count' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (ClientAccessGrant $grant) {
+            BranchOffice::assignMelbourneIfOfficeUndefined($grant);
+        });
+    }
 
     public function staff(): BelongsTo
     {

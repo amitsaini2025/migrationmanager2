@@ -4,11 +4,9 @@
             "url": "https://mcp.context7.com/mcp"
         },
         "graphify": {
-            "command": "C:\\Users\\ajay\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+            "command": "C:/Users/ajay/.local/bin/graphify-mcp.exe",
             "args": [
-                "-m",
-                "graphify.serve",
-                "graphify-out/graph.json"
+                "C:/xampp/htdocs/migrationmanager2/graphify-out/graph.json"
             ]
         },
         "laravel-boost": {

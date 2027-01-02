@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BranchOffice;
 use App\Support\CrmSheets;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -105,6 +106,13 @@ class Staff extends Authenticatable
     // ============================================================
     // RELATIONSHIPS
     // ============================================================
+
+    protected static function booted(): void
+    {
+        static::saving(function (Staff $staff) {
+            BranchOffice::assignMelbourneIfOfficeUndefined($staff);
+        });
+    }
 
     /**
      * Get the office/branch this staff member belongs to.

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\VisaSheetService;
+use App\Support\BranchOffice;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,6 +24,13 @@ class ClientMatter extends Model
      * The table associated with the model.
      */
     protected $table = 'client_matters';
+
+    protected static function booted(): void
+    {
+        static::saving(function (ClientMatter $matter) {
+            BranchOffice::assignMelbourneIfOfficeUndefined($matter);
+        });
+    }
 
     /**
      * The attributes that should be cast.

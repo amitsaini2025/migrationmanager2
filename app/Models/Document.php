@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Support\BranchOffice;
 use App\Support\StaffClientVisibility;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 use Kyslik\ColumnSortable\Sortable;
 use Symfony\Component\Mime\MimeTypes;
 
@@ -53,6 +55,25 @@ class Document extends Model
         'hubdoc_sent' => 'boolean',
         'hubdoc_sent_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Document $document) {
+            if (
+                ($document->office_id === null || (int) $document->office_id <= 0)
+                && $document->client_matter_id
+                && Schema::hasTable('client_matters')
+                && Schema::hasColumn('client_matters', 'office_id')
+            ) {
+                $matterOfficeId = ClientMatter::query()->whereKey($document->client_matter_id)->value('office_id');
+                if ($matterOfficeId) {
+                    $document->office_id = $matterOfficeId;
+                }
+            }
+
+            BranchOffice::assignMelbourneIfOfficeUndefined($document);
+        });
+    }
 
     public $sortable = [
         'id',

@@ -24,19 +24,22 @@ Use this list to keep track. Tick an item only when it is done on the live CRM.
 - [ ] Apply the December branch-prep migrations on each live database
 - [ ] Clean incomplete files on the live CRM
 - [ ] Lock Adelaide accounting run-off details: wall date, who can post to the old book, and how run-off fees appear on the monthly report
-- [ ] Choose Melbourne and Adelaide principals
+- [ ] Choose Melbourne, Adelaide, and Sydney principals
 - [ ] Set up Adelaide as its own firm: staff, teams, mailbox, SMS, templates, portal, invoice header
+- [ ] Set up Sydney as its own firm: staff, teams, mailbox, SMS, templates, portal, invoice header
 - [ ] Split dual-branch clients
 - [x] Move India and Remote records to Melbourne, then close those branches. Production was already done. Local `bansallaw_crm_local` was closed on 2 January 2027.
 - [ ] Switch on branch walls
 - [ ] Freeze monthly reports and decide the platform fee
 - [ ] Build transfer inbox
 - [ ] Build basic-detail import
-- [ ] Open Sydney when its date is set
+- [x] Sydney office record exists on live, as of 2 January 2027. It is not yet an independent CRM.
 
 ### Local copy note, 2 January 2027
 
-The working local CRM database `bansallaw_crm_local` is not the production snapshot. On 2 January 2027, India staff and the India access grant were moved to Melbourne, and the India branch was closed. Remote was not present on this local copy. Only Melbourne remains. The December branch-prep migrations are still pending there. Cleanup counts in this file remain the earlier live snapshot until they are refreshed from production.
+The working local CRM database `bansallaw_crm_local` is not the production snapshot. On 2 January 2027, India staff and the India access grant were moved to Melbourne, and the India branch was closed. Remote was not present on this local copy. Only Melbourne remains locally. The December branch-prep migrations were applied locally the same day. Empty local staff, lead, client, matter, document, and access-grant offices were moved to Melbourne. Arun Bansal was added as local Melbourne staff and set as Melbourne principal MARA agent. One local client, Ravneet Rattan, still has no matter.
+
+Live CRM on 2 January 2027 has three branches: Sydney, Adelaide, and Melbourne. India and Remote are closed on live. Principal MARA agent is still N/A on all three live branches. Cleanup counts in this file remain the earlier live snapshot until they are refreshed from production.
 
 ---
 
@@ -51,14 +54,15 @@ Each branch works independently.
 - The platform owner receives a monthly earnings report for each branch and invoices that branch.
 - Melbourne and Adelaide run as independent CRMs on the **same server and the same database**. Independence is enforced by branch walls in the software.
 
-Valid working branches:
+Valid working branches on live, as of 2 January 2027:
 
-| Branch | ID |
-|--------|----|
+| Branch | Live snapshot ID |
+|--------|------------------|
 | Melbourne | 6 |
 | Adelaide | 7 |
+| Sydney | office record exists |
 
-Sydney is planned for NSW and Canberra and is not live yet. India (ID 8) and Remote (ID 9) will be closed. Only valid branches will work.
+Sydney is open as a branch record for NSW and Canberra. It is not yet an independent CRM. India (ID 8) and Remote (ID 9) are closed. Only valid branches will work.
 
 These IDs are from the live snapshot. A local or restored database may use different IDs. Match branches by name when checking a non-live copy.
 
@@ -167,7 +171,7 @@ If the other branch requests one of those current Melbourne leads, it is **autom
 
 ### Close India and Remote
 
-India and Remote are closed on production, and on local `bansallaw_crm_local` as of 2 January 2027. After Adelaide is opened, only Melbourne and Adelaide operate as working branches.
+India and Remote are closed on production, and on local `bansallaw_crm_local` as of 2 January 2027. Live working branches are Melbourne, Adelaide, and Sydney.
 
 At the time of the December 2026 note:
 
@@ -188,7 +192,7 @@ Public enquiry, check-in, and booking forms can use address as a default hint:
 
 These ranges are not strict yet. The branch is more likely to follow who the client called. Staff can still set or change the branch. If the address is out of range, the form asks the person to choose a branch.
 
-Sydney is a planned branch for NSW and Canberra. It is not a live working branch until it is opened. Until then, only Melbourne and Adelaide operate.
+Sydney is open on live as a branch record for NSW and Canberra. Until walls go up, Melbourne, Adelaide, and Sydney still share one CRM.
 
 Until isolation, public enquiry still writes new leads to Melbourne.
 
@@ -562,7 +566,7 @@ Once a branch edits a template, that copy belongs to the branch.
 | Client transfer | Owner branch completes the transfer checklist and closes the matter, then transfers. |
 | Client transfer checklist | Draft list: cost agreement, invoices, money transfer, client notified, and related close-out items. Can be updated later. |
 | After transfer | Source keeps a frozen **Transferred** record. Destination works from the frozen copy. |
-| Valid branches | Only Melbourne and Adelaide remain working branches. India and Remote will be closed. |
+| Valid branches | Melbourne, Adelaide, and Sydney are the live working branches. India and Remote are closed. |
 | India and Remote close-out | Their records first move to Melbourne. Later they can be updated one by one. |
 | Transfer start | A date will be set first. Transfers begin from that date. Account settlement on client transfer is confirmed then. |
 | Current clients | Branch lives on each matter. A client can have matters in different branches until isolation. Dual-branch clients are split so each branch keeps its own matters. |
@@ -585,7 +589,7 @@ Once a branch edits a template, that copy belongs to the branch.
 | Clients with no matter branch | Matters with no office, and clients with no matter, are assigned manually. Dual-branch clients are split before isolation. |
 | Public intake range | VIC → Melbourne, SA → Adelaide, NSW and Canberra → Sydney. Not strict yet. More likely based on who the client called. |
 | Transfer matching | More than one match: principal chooses the file. No match: requesting branch is told only not found. |
-| Sydney | Planned branch for NSW and Canberra. Not live until opened. |
+| Sydney | Open on live as a branch record for NSW and Canberra. Not yet an independent CRM. |
 | Create branch today | Saves the office record only. Does not open an independent CRM. |
 | Create branch later | Can automatically open an empty independent CRM. Staff, mailbox, SMS, portal, and accounts credentials are still set by hand. |
 
@@ -599,7 +603,7 @@ Tackle these one by one:
 2. **Earnings base, GST, and platform fee:** generate monthly reports first, then decide.
 3. **Transfer start date and account settlement:** set the date first, then confirm how unpaid invoices or leftover trust money are settled before transfers begin.
 4. **Go-live date:** start as soon as the no-disruption prep is done and isolation can be switched on safely.
-5. **Sydney open date:** planned for NSW and Canberra, not live yet.
+5. **Sydney independence date:** the office record is already on live. Confirm when Sydney should run as its own CRM.
 6. **Adelaide run-off wall date**, who can post to the old book, and how run-off fees appear on the monthly report.
 7. **Basic-detail import:** confirm whether family names are included.
 
@@ -741,7 +745,7 @@ This phase added the admin tools needed to finish branch data, without switching
 - Branch create/edit uses **Principal MARA agent**.
 - Monthly report is in Admin Console, review only.
 - Incomplete files is in Admin Console, next to Offices.
-- Sydney is not a live working branch yet. Offices can already be created from Admin Console.
+- Live has three branch records: Sydney, Adelaide, and Melbourne. Creating a branch still does not open an independent CRM.
 - Creating a branch still does not provision mail, portal, numbering, or walls.
 
 ### 10.1 Lead branch field, client branch from matters
@@ -821,16 +825,17 @@ It sits in Admin Console, next to Offices and Incomplete files. This report is f
 
 ### 10.5 Sydney readiness
 
-Use the existing Create Branch screen.
+Sydney already exists on live as a branch record.
 
-After Sydney exists:
+Now:
 
 - It appears in branch dropdowns
 - Incomplete files can assign records to Sydney
 - Monthly report includes Sydney
 - Principal can be selected once a Sydney MARA agent is on staff
+- Sydney still shares the current CRM until walls go up
 
-Do not switch on isolation when Sydney is created.
+Do not switch on isolation just because Sydney exists.
 
 ### 10.6 Out of scope for this phase
 

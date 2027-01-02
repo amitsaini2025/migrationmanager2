@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BranchOffice;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -115,6 +116,8 @@ class Admin extends Authenticatable
             if ($admin->email !== null && $admin->email !== '') {
                 $admin->email = self::sanitizeEmailAddress($admin->email);
             }
+
+            BranchOffice::assignMelbourneIfOfficeUndefined($admin);
         });
     }
 

@@ -8,6 +8,7 @@ use App\Models\ClientMatter;
 use App\Models\Document;
 use App\Models\Staff;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
@@ -175,6 +176,78 @@ class BranchOffice
     public static function isIncompleteLeadOffice(?int $officeId): bool
     {
         return ! self::isWorkingOfficeId($officeId);
+    }
+
+    /**
+     * Keep a working branch. Anything undefined or closed defaults to Melbourne.
+     */
+    public static function officeIdOrMelbourne(mixed $officeId): ?int
+    {
+        $id = ($officeId !== null && $officeId !== '') ? (int) $officeId : 0;
+        if (self::isWorkingOfficeId($id)) {
+            return $id;
+        }
+
+        return self::melbourneId();
+    }
+
+    public static function assignMelbourneIfOfficeUndefined(object $model, string $column = 'office_id'): void
+    {
+        $table = method_exists($model, 'getTable') ? (string) $model->getTable() : '';
+        if ($table === '' || ! Schema::hasColumn($table, $column)) {
+            return;
+        }
+
+        $resolved = self::officeIdOrMelbourne($model->{$column} ?? null);
+        if ($resolved !== null) {
+            $model->{$column} = $resolved;
+        }
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public static function backfillUndefinedOfficesToMelbourne(): array
+    {
+        $melbourneId = self::melbourneId();
+        if ($melbourneId === null) {
+            return [];
+        }
+
+        $workingIds = self::workingOfficeIds();
+        $counts = [];
+
+        foreach (['staff', 'admins', 'client_matters', 'documents', 'client_access_grants'] as $table) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'office_id')) {
+                continue;
+            }
+
+            $counts[$table] = DB::table($table)
+                ->where(function ($query) use ($workingIds) {
+                    $query->whereNull('office_id')
+                        ->orWhere('office_id', 0)
+                        ->orWhere('office_id', 4);
+                    if ($workingIds !== []) {
+                        $query->orWhereNotIn('office_id', $workingIds);
+                    }
+                })
+                ->update(['office_id' => $melbourneId]);
+        }
+
+        if (Schema::hasTable('checkin_logs') && Schema::hasColumn('checkin_logs', 'office')) {
+            $counts['checkin_logs'] = DB::table('checkin_logs')
+                ->where(function ($query) use ($workingIds) {
+                    $query->whereNull('office')
+                        ->orWhere('office', 0)
+                        ->orWhere('office', 4);
+                    if ($workingIds !== []) {
+                        $query->orWhereNotIn('office', $workingIds);
+                    }
+                })
+                ->update(['office' => $melbourneId]);
+        }
+
+        return $counts;
     }
 
     /**

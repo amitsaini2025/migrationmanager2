@@ -87,18 +87,31 @@ class BranchOffice
 
     public static function adelaideId(): ?int
     {
+        return self::officeIdByName('ADELAIDE');
+    }
+
+    public static function sydneyId(): ?int
+    {
+        return self::officeIdByName('SYDNEY');
+    }
+
+    public static function officeIdByName(string $officeName): ?int
+    {
         if (! Schema::hasTable('branches')) {
             return null;
         }
 
         $id = Branch::query()
-            ->whereRaw('UPPER(office_name) = ?', ['ADELAIDE'])
+            ->whereRaw('UPPER(office_name) = ?', [strtoupper(trim($officeName))])
             ->orderBy('id')
             ->value('id');
 
         return $id ? (int) $id : null;
     }
 
+    /**
+     * Booked office owns the appointment. Phone and video bookings follow the same location.
+     */
     public static function officeIdFromAppointmentLocation(mixed $location): ?int
     {
         $normalized = strtolower(trim((string) $location));
@@ -106,7 +119,50 @@ class BranchOffice
             return self::adelaideId() ?? self::melbourneId();
         }
 
+        if ($normalized === 'sydney') {
+            return self::sydneyId() ?? self::melbourneId();
+        }
+
         return self::melbourneId();
+    }
+
+    public static function officeIdFromCheckInPayload(array $payload): ?int
+    {
+        $officeId = isset($payload['office_id']) ? (int) $payload['office_id'] : 0;
+        if (self::isWorkingOfficeId($officeId)) {
+            return $officeId;
+        }
+
+        foreach (['office', 'location', 'branch'] as $key) {
+            $value = strtolower(trim((string) ($payload[$key] ?? '')));
+            if ($value === '') {
+                continue;
+            }
+
+            if (ctype_digit($value) && self::isWorkingOfficeId((int) $value)) {
+                return (int) $value;
+            }
+
+            $namedId = self::officeIdByName($value);
+            if (self::isWorkingOfficeId($namedId)) {
+                return $namedId;
+            }
+        }
+
+        return self::melbourneId();
+    }
+
+    public static function assignAppointmentOfficeFromLocation(object $model): void
+    {
+        $table = method_exists($model, 'getTable') ? (string) $model->getTable() : '';
+        if ($table === '' || ! Schema::hasColumn($table, 'office_id')) {
+            return;
+        }
+
+        $resolved = self::officeIdFromAppointmentLocation($model->location ?? null);
+        if ($resolved !== null) {
+            $model->office_id = $resolved;
+        }
     }
 
     public static function defaultOfficeIdForStaff(?Staff $staff): ?int

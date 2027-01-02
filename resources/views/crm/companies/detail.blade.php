@@ -390,7 +390,7 @@ use App\Http\Controllers\Controller;
                                 ?>
 								<select data-valid="" class="form-control mm-select selecttemplate" name="template" data-clientid="{{@$fetchedData->id}}" data-clientfirstname="{{@$fetchedData->first_name}}" data-clientvisaExpiry="{{ \App\Support\CurrentVisaExpiry::formatForDisplay($fetchedData->id ?? null) }}" data-clientreference_number="{{@$fetchedData->client_id}}" data-clientassignee_name="{{@$clientAssigneeName}}">
 									<option value="">Select</option>
-									@foreach( \App\Models\EmailTemplate::crm()->orderBy('id', 'desc')->get() as $list)
+									@foreach( \App\Support\BranchCatalogueScope::constrain(\App\Models\EmailTemplate::crm(), \App\Support\BranchCatalogueScope::resolveStaffOfficeId())->orderBy('id', 'desc')->get() as $list)
 										<option value="{{$list->id}}">{{$list->name}}</option>
 									@endforeach
 								</select>
@@ -742,7 +742,7 @@ use App\Http\Controllers\Controller;
 								if(!empty($fetchedData->tagname)){
 									$tagIdsForModal = array_filter(array_map('intval', explode(',', $fetchedData->tagname)));
 									if(!empty($tagIdsForModal)){
-										$tagNamesForModal = \App\Models\Tag::whereIn('id', $tagIdsForModal)->pluck('name')->toArray();
+										$tagNamesForModal = \App\Support\BranchCatalogueScope::constrain(\App\Models\Tag::whereIn('id', $tagIdsForModal), \App\Support\BranchCatalogueScope::resolveStaffOfficeId())->pluck('name')->toArray();
 									}
 								}
 								?>

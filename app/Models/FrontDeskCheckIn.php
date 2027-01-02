@@ -17,6 +17,7 @@ class FrontDeskCheckIn extends Model
         'client_id',
         'lead_id',
         'appointment_id',
+        'office_id',
         'claimed_appointment',
         'visit_reason',
         'visit_notes',
@@ -30,6 +31,18 @@ class FrontDeskCheckIn extends Model
         'notified_at' => 'datetime',
         'metadata' => 'array',
     ];
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function createForOffice(array $attributes, ?int $officeId): self
+    {
+        if ($officeId && Schema::hasColumn('front_desk_check_ins', 'office_id')) {
+            $attributes['office_id'] = $officeId;
+        }
+
+        return self::query()->create($attributes);
+    }
 
     public function submittedBy(): BelongsTo
     {

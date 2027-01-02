@@ -10,6 +10,7 @@
 			<form action="{{route('adminconsole.features.matteremailtemplate.store')}}" name="add-matteremailtemplate" autocomplete="off" enctype="multipart/form-data" method="POST">
 				<input type="hidden" name="_token" value="{{ csrf_token() }}">
 				<input type="hidden" name="matter_id" value="{{ $matterId }}">
+				@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="row">
 					<div class="col-12 col-md-12 col-lg-12">
 						<div class="card">

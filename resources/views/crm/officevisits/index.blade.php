@@ -79,17 +79,19 @@ body, html { overflow-x: hidden !important; max-width: 100% !important; }
 								</li>
 							</ul>
 							<div class="tab-content" id="checkinContent">
-								<div class="mydropdown" style="margin-top:10px;">
+								@if (! empty($canInspectAllCheckInBranches))
+							<div class="mydropdown" style="margin-top:10px;">
 								  <button style="border: 1px solid #FFFFFF;padding: 10px 10px 10px 10px;" onclick="myFunction()" class="dropbtn">
 								  <?php echo isset($_GET['office_name']) ? $_GET['office_name'] : 'All Branches'; ?>
 								   <i style="font-size: 10px;" class="fa fa-arrow-down"></i></button>
 								  <div id="myDropdown" class="dropdown-content">
 								  <a href="{{ URL::to($baseUrl) }}">All Branches</a>
-								  <?php $branchs = \App\Models\Branch::all(); foreach($branchs as $branch){ ?>
+								  <?php $branchs = \App\Support\BranchOffice::workingOffices(); foreach($branchs as $branch){ ?>
 									<a href="{{ URL::to($baseUrl) }}?office={{ $branch->id }}&office_name={{ urlencode($branch->office_name) }}">{{ $branch->office_name }}</a>
 								  <?php } ?>
 								  </div>
 								</div>
+							@endif
 								<div class="tab-pane fade show active" id="active" role="tabpanel" aria-labelledby="active-tab">
 									<div class="table-responsive common_table" style="overflow-x: hidden; max-width: 100%;">
 										<table class="table text_wrap">

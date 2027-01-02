@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\AdminConsole;
 
+use App\Http\Controllers\Concerns\FiltersBranchCatalogues;
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
 use App\Models\Matter;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Redirect;
 
 class MatterOtherEmailTemplateController extends Controller
 {
+    use FiltersBranchCatalogues;
+
     /**
      * Create a new controller instance.
      *
@@ -50,11 +53,11 @@ class MatterOtherEmailTemplateController extends Controller
             return redirect()->route('adminconsole.features.matter.index')->with('error', 'Matter not found');
         }
 
-        $query = EmailTemplate::forMatter($matterId)->ofType(EmailTemplate::TYPE_MATTER_OTHER);
+        $query = $this->constrainCatalogue(EmailTemplate::forMatter($matterId)->ofType(EmailTemplate::TYPE_MATTER_OTHER));
 
         $totalData = $query->count();	// for all data
 
-        $lists = $query->sortable(['id' => 'desc'])->paginate(config('constants.limit'));
+        $lists = $query->sortable(['id' => 'desc'])->paginate(config('constants.limit'))->withQueryString();
 
         return view('AdminConsole.features.matterotheremailtemplate.index', compact(['lists', 'totalData', 'matter', 'matterId']));
 
@@ -99,6 +102,7 @@ class MatterOtherEmailTemplateController extends Controller
             $obj->name = @$requestData['name'];
             $obj->subject = @$requestData['subject'];
             $obj->description = @$requestData['description'];
+            $this->assignCatalogueOffice($obj, $request);
             $saved = $obj->save();
             if (! $saved) {
                 return redirect()->back()->with('error', config('constants.server_error'));
@@ -118,7 +122,7 @@ class MatterOtherEmailTemplateController extends Controller
         if (isset($templateId) && ! empty($templateId)) {
             try {
                 // Use templateId directly without decoding
-                $template = EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_OTHER)->find($templateId);
+                $template = $this->constrainCatalogue(EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_OTHER))->find($templateId);
                 if (! $template) {
                     return redirect()->route('adminconsole.features.matter.index')->with('error', 'Template not found with ID: '.$templateId);
                 }
@@ -162,7 +166,7 @@ class MatterOtherEmailTemplateController extends Controller
             'description' => 'required|string',
         ]);
 
-        $obj = EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_OTHER)->find($templateId);
+        $obj = $this->constrainCatalogue(EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_OTHER), $request)->find($templateId);
         if (! $obj) {
             return redirect()->route('adminconsole.features.matterotheremailtemplate.index')->with('error', 'Matter Other Email Template Not Found');
         }
@@ -182,7 +186,7 @@ class MatterOtherEmailTemplateController extends Controller
 
     public function destroy($id)
     {
-        $template = EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_OTHER)->find($id);
+        $template = $this->constrainCatalogue(EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_OTHER))->find($id);
         if ($template) {
             $matterId = $template->matter_id;
             $template->delete();

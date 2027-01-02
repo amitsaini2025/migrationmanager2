@@ -1061,13 +1061,13 @@
                                 // Bulk fetch tags by IDs (single query for all IDs)
                                 $tagsByIds = [];
                                 if (!empty($tagIds)) {
-                                    $tagsByIds = \App\Models\Tag::whereIn('id', $tagIds)->get()->keyBy('id');
+                                    $tagsByIds = \App\Support\BranchCatalogueScope::constrain(\App\Models\Tag::whereIn('id', $tagIds), \App\Support\BranchCatalogueScope::resolveStaffOfficeId())->get()->keyBy('id');
                                 }
                                 
                                 // Bulk fetch tags by names (single query for all names)
                                 $tagsByNames = [];
                                 if (!empty($tagNames)) {
-                                    $tagsByNames = \App\Models\Tag::whereIn('name', $tagNames)->get()->keyBy('name');
+                                    $tagsByNames = \App\Support\BranchCatalogueScope::constrain(\App\Models\Tag::whereIn('name', $tagNames), \App\Support\BranchCatalogueScope::resolveStaffOfficeId())->get()->keyBy('name');
                                 }
                                 
                                 // Process all tags and categorize them

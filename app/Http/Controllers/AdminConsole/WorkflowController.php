@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AdminConsole;
 
 use App\Enums\PortalTaskType;
+use App\Http\Controllers\Concerns\FiltersBranchCatalogues;
 use App\Http\Controllers\Controller;
 use App\Models\ClientMatter;
 use App\Models\Workflow;
@@ -17,6 +18,8 @@ use Illuminate\Validation\Rule;
 
 class WorkflowController extends Controller
 {
+    use FiltersBranchCatalogues;
+
     public function __construct()
     {
         $this->middleware('auth:admin');
@@ -151,7 +154,7 @@ class WorkflowController extends Controller
 
         $checklistCounts = [];
         if (Schema::hasTable('workflow_stage_checklists') && $stageIds) {
-            $checklistCounts = WorkflowStageChecklist::where('workflow_id', $workflow->id)
+            $checklistCounts = $this->constrainCatalogue(WorkflowStageChecklist::where('workflow_id', $workflow->id))
                 ->whereIn('workflow_stage_id', $stageIds)
                 ->selectRaw('workflow_stage_id, COUNT(*) as cnt')
                 ->groupBy('workflow_stage_id')
@@ -160,7 +163,7 @@ class WorkflowController extends Controller
 
         $portalTasklistCounts = [];
         if (Schema::hasTable('workflow_stage_portal_tasklists') && $stageIds) {
-            $portalTasklistCounts = WorkflowStagePortalTasklist::where('workflow_id', $workflow->id)
+            $portalTasklistCounts = $this->constrainCatalogue(WorkflowStagePortalTasklist::where('workflow_id', $workflow->id))
                 ->whereIn('workflow_stage_id', $stageIds)
                 ->selectRaw('workflow_stage_id, COUNT(*) as cnt')
                 ->groupBy('workflow_stage_id')
@@ -364,7 +367,7 @@ class WorkflowController extends Controller
             return redirect()->route('adminconsole.features.workflow.index')->with('error', 'Workflow stage not found');
         }
 
-        $checklists = WorkflowStageChecklist::where('workflow_id', $workflowId)
+        $checklists = $this->constrainCatalogue(WorkflowStageChecklist::where('workflow_id', $workflowId))
             ->where('workflow_stage_id', $stageId)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -395,7 +398,7 @@ class WorkflowController extends Controller
             return redirect()->back()->withInput()->with('error', 'Invalid stage for this workflow.');
         }
 
-        $maxSort = (int) WorkflowStageChecklist::where('workflow_stage_id', $stageId)->max('sort_order');
+        $maxSort = (int) $this->constrainCatalogue(WorkflowStageChecklist::where('workflow_stage_id', $stageId), $request)->max('sort_order');
 
         WorkflowStageChecklist::create([
             'workflow_id' => $workflowId,
@@ -405,6 +408,7 @@ class WorkflowController extends Controller
             'allow_client' => $request->has('allow_client'),
             'is_required' => $request->has('is_required'),
             'sort_order' => $maxSort + 1,
+            'office_id' => $this->catalogueOfficeId($request),
         ]);
 
         WorkflowStageChecklistSync::ensureSeededForWorkflow($workflowId);
@@ -440,7 +444,7 @@ class WorkflowController extends Controller
     public function updateStageChecklist(Request $request, $id)
     {
         $id = $this->decodeString($id);
-        $item = WorkflowStageChecklist::find($id);
+        $item = $this->constrainCatalogue(WorkflowStageChecklist::query(), $request)->find($id);
 
         if (! $item) {
             return redirect()->back()->with('error', 'Checklist not found.');
@@ -473,7 +477,7 @@ class WorkflowController extends Controller
     public function destroyStageChecklist($id)
     {
         $id = $this->decodeString($id);
-        $item = WorkflowStageChecklist::find($id);
+        $item = $this->constrainCatalogue(WorkflowStageChecklist::query())->find($id);
 
         if (! $item) {
             return redirect()->back()->with('error', 'Checklist template not found.');
@@ -506,7 +510,7 @@ class WorkflowController extends Controller
             return redirect()->route('adminconsole.features.workflow.index')->with('error', 'Workflow stage not found');
         }
 
-        $tasklists = WorkflowStagePortalTasklist::where('workflow_id', $workflowId)
+        $tasklists = $this->constrainCatalogue(WorkflowStagePortalTasklist::where('workflow_id', $workflowId))
             ->where('workflow_stage_id', $stageId)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -540,7 +544,7 @@ class WorkflowController extends Controller
             return redirect()->back()->withInput()->with('error', 'Invalid stage for this workflow.');
         }
 
-        $maxSort = (int) WorkflowStagePortalTasklist::where('workflow_stage_id', $stageId)->max('sort_order');
+        $maxSort = (int) $this->constrainCatalogue(WorkflowStagePortalTasklist::where('workflow_stage_id', $stageId), $request)->max('sort_order');
 
         WorkflowStagePortalTasklist::create([
             'workflow_id' => $workflowId,
@@ -551,6 +555,7 @@ class WorkflowController extends Controller
             'allow_client' => $request->has('allow_client'),
             'is_required' => $request->has('is_required'),
             'sort_order' => $maxSort + 1,
+            'office_id' => $this->catalogueOfficeId($request),
         ]);
 
         WorkflowStageChecklistSync::ensureSeededForWorkflow($workflowId);
@@ -586,7 +591,7 @@ class WorkflowController extends Controller
     public function updateStagePortalTasklist(Request $request, $id)
     {
         $id = $this->decodeString($id);
-        $item = WorkflowStagePortalTasklist::find($id);
+        $item = $this->constrainCatalogue(WorkflowStagePortalTasklist::query(), $request)->find($id);
 
         if (! $item) {
             return redirect()->back()->with('error', 'Client portal task not found.');
@@ -621,7 +626,7 @@ class WorkflowController extends Controller
     public function destroyStagePortalTasklist($id)
     {
         $id = $this->decodeString($id);
-        $item = WorkflowStagePortalTasklist::find($id);
+        $item = $this->constrainCatalogue(WorkflowStagePortalTasklist::query())->find($id);
 
         if (! $item) {
             return redirect()->back()->with('error', 'Client portal task template not found.');

@@ -1,16 +1,19 @@
 <?php
+
 namespace App\Http\Controllers\AdminConsole;
 
+use App\Http\Controllers\Concerns\FiltersBranchCatalogues;
 use App\Http\Controllers\Controller;
 use App\Models\EmailLabel;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Redirect;
 
 class EmailLabelController extends Controller
 {
+    use FiltersBranchCatalogues;
+
     /**
      * Create a new controller instance.
      *
@@ -24,34 +27,35 @@ class EmailLabelController extends Controller
     /**
      * Display a listing of email labels.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function index(Request $request)
     {
-        $query = EmailLabel::with(['user']);
-        
+        $query = $this->constrainCatalogue(EmailLabel::with(['user']), $request);
+
         // Filter by type if provided
         if ($request->has('type') && $request->type != '') {
             $query->where('type', $request->type);
         }
-        
+
         // Filter active/inactive
         if ($request->has('is_active')) {
             $query->where('is_active', $request->is_active);
         }
-        
+
         $totalData = $query->count();
         $lists = $query->orderBy('type', 'desc') // System labels first
-                      ->orderBy('name', 'asc')
-                      ->paginate(config('constants.limit', 15));
-        
+            ->orderBy('name', 'asc')
+            ->paginate(config('constants.limit', 15))
+            ->withQueryString();
+
         return view('AdminConsole.features.emaillabels.index', compact(['lists', 'totalData']));
     }
 
     /**
      * Show the form for creating a new email label.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function create(Request $request)
     {
@@ -61,35 +65,34 @@ class EmailLabelController extends Controller
     /**
      * Store a newly created email label in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function store(Request $request)
     {
         if ($request->isMethod('post')) {
             $userId = Auth::id();
-            
+
             $validator = Validator::make($request->all(), [
                 'name' => [
                     'required',
                     'string',
                     'max:255',
-                    function ($attribute, $value, $fail) use ($userId) {
-                        // Check if label name already exists for this user
-                        $exists = EmailLabel::where('user_id', $userId)
+                    function ($attribute, $value, $fail) use ($userId, $request) {
+                        $exists = $this->constrainCatalogue(EmailLabel::query(), $request)
+                            ->where('user_id', $userId)
                             ->where('name', $value)
                             ->where('is_active', true)
                             ->exists();
-                        
+
                         if ($exists) {
                             $fail('A label with this name already exists.');
                         }
-                    }
+                    },
                 ],
                 'color' => [
                     'required',
                     'string',
-                    'regex:/^#[0-9A-Fa-f]{6}$/'
+                    'regex:/^#[0-9A-Fa-f]{6}$/',
                 ],
                 'icon' => 'nullable|string|max:50',
                 'description' => 'nullable|string|max:500',
@@ -103,7 +106,7 @@ class EmailLabelController extends Controller
             }
 
             $requestData = $request->all();
-            
+
             $obj = new EmailLabel;
             $obj->user_id = $userId;
             $obj->name = $requestData['name'];
@@ -112,13 +115,14 @@ class EmailLabelController extends Controller
             $obj->type = $requestData['type'] ?? 'custom';
             $obj->description = $requestData['description'] ?? null;
             $obj->is_active = true;
-            
+            $this->assignCatalogueOffice($obj, $request);
+
             $saved = $obj->save();
 
-            if (!$saved) {
+            if (! $saved) {
                 return redirect()->back()->with('error', config('constants.server_error'));
             } else {
-                return redirect()->route('adminconsole.features.emaillabels.index')->with('success', 'Email Label Created Successfully');
+                return $this->catalogueRedirect('adminconsole.features.emaillabels.index', [], $request)->with('success', 'Email Label Created Successfully');
             }
         }
 
@@ -129,29 +133,28 @@ class EmailLabelController extends Controller
      * Show the form for editing the specified email label.
      *
      * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function edit($id)
     {
-        if (isset($id) && !empty($id)) {
+        if (isset($id) && ! empty($id)) {
             $id = $this->decodeString($id);
-            if (EmailLabel::where('id', '=', $id)->exists()) {
-                $fetchedData = EmailLabel::find($id);
+            $fetchedData = $this->constrainCatalogue(EmailLabel::query())->find($id);
+            if ($fetchedData) {
                 return view('AdminConsole.features.emaillabels.edit', compact(['fetchedData']));
             } else {
-                return redirect()->route('adminconsole.features.emaillabels.index')->with('error', 'Record Not Exist');
+                return $this->catalogueRedirect('adminconsole.features.emaillabels.index')->with('error', 'Record Not Exist');
             }
         } else {
-            return redirect()->route('adminconsole.features.emaillabels.index')->with('error', config('constants.unauthorized'));
+            return $this->catalogueRedirect('adminconsole.features.emaillabels.index')->with('error', config('constants.unauthorized'));
         }
     }
 
     /**
      * Update the specified email label in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function update(Request $request, $id)
     {
@@ -163,23 +166,23 @@ class EmailLabelController extends Controller
                 'required',
                 'string',
                 'max:255',
-                function ($attribute, $value, $fail) use ($userId, $id) {
-                    // Check if label name already exists for this user (excluding current label)
-                    $exists = EmailLabel::where('user_id', $userId)
+                function ($attribute, $value, $fail) use ($userId, $id, $request) {
+                    $exists = $this->constrainCatalogue(EmailLabel::query(), $request)
+                        ->where('user_id', $userId)
                         ->where('name', $value)
                         ->where('id', '!=', $id)
                         ->where('is_active', true)
                         ->exists();
-                    
+
                     if ($exists) {
                         $fail('A label with this name already exists.');
                     }
-                }
+                },
             ],
             'color' => [
                 'required',
                 'string',
-                'regex:/^#[0-9A-Fa-f]{6}$/'
+                'regex:/^#[0-9A-Fa-f]{6}$/',
             ],
             'icon' => 'nullable|string|max:50',
             'description' => 'nullable|string|max:500',
@@ -193,9 +196,9 @@ class EmailLabelController extends Controller
                 ->withInput();
         }
 
-        $obj = EmailLabel::find($id);
-        if (!$obj) {
-            return redirect()->route('adminconsole.features.emaillabels.index')->with('error', 'Record Not Found');
+        $obj = $this->constrainCatalogue(EmailLabel::query(), $request)->find($id);
+        if (! $obj) {
+            return $this->catalogueRedirect('adminconsole.features.emaillabels.index', [], $request)->with('error', 'Record Not Found');
         }
 
         // Prevent editing system labels
@@ -210,13 +213,13 @@ class EmailLabelController extends Controller
         if (isset($requestData['is_active'])) {
             $obj->is_active = $requestData['is_active'];
         }
-        
+
         $saved = $obj->save();
 
-        if (!$saved) {
+        if (! $saved) {
             return redirect()->back()->with('error', config('constants.server_error'));
         } else {
-            return redirect()->route('adminconsole.features.emaillabels.index')->with('success', 'Email Label Updated Successfully');
+            return $this->catalogueRedirect('adminconsole.features.emaillabels.index', [], $request)->with('success', 'Email Label Updated Successfully');
         }
     }
 
@@ -228,4 +231,3 @@ class EmailLabelController extends Controller
         return convert_uudecode(base64_decode($string));
     }
 }
-

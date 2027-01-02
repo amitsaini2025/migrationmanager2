@@ -87,18 +87,31 @@ class BranchOffice
 
     public static function adelaideId(): ?int
     {
+        return self::officeIdByName('ADELAIDE');
+    }
+
+    public static function sydneyId(): ?int
+    {
+        return self::officeIdByName('SYDNEY');
+    }
+
+    public static function officeIdByName(string $officeName): ?int
+    {
         if (! Schema::hasTable('branches')) {
             return null;
         }
 
         $id = Branch::query()
-            ->whereRaw('UPPER(office_name) = ?', ['ADELAIDE'])
+            ->whereRaw('UPPER(office_name) = ?', [strtoupper(trim($officeName))])
             ->orderBy('id')
             ->value('id');
 
         return $id ? (int) $id : null;
     }
 
+    /**
+     * Booked office owns the appointment. Phone and video bookings follow the same location.
+     */
     public static function officeIdFromAppointmentLocation(mixed $location): ?int
     {
         $normalized = strtolower(trim((string) $location));
@@ -106,7 +119,157 @@ class BranchOffice
             return self::adelaideId() ?? self::melbourneId();
         }
 
+        if ($normalized === 'sydney') {
+            return self::sydneyId() ?? self::melbourneId();
+        }
+
         return self::melbourneId();
+    }
+
+    /**
+     * Public check-in URL slug for a working branch.
+     */
+    public static function checkInSlugForOfficeId(?int $officeId): ?string
+    {
+        if (! self::isWorkingOfficeId($officeId) || ! Schema::hasTable('branches')) {
+            return null;
+        }
+
+        $name = strtolower(trim((string) Branch::query()->whereKey($officeId)->value('office_name')));
+
+        return in_array($name, ['melbourne', 'adelaide', 'sydney'], true) ? $name : null;
+    }
+
+    public static function officeIdFromCheckInSlug(mixed $slug): ?int
+    {
+        $normalized = strtolower(trim((string) $slug));
+
+        return match ($normalized) {
+            'melbourne' => self::melbourneId(),
+            'adelaide' => self::adelaideId(),
+            'sydney' => self::sydneyId(),
+            default => null,
+        };
+    }
+
+    public static function checkInOfficeIdForStaff(?Staff $staff): ?int
+    {
+        return self::defaultOfficeIdForStaff($staff);
+    }
+
+    public static function viewerCanInspectAllCheckIns(?Staff $staff): bool
+    {
+        if (! $staff) {
+            return false;
+        }
+
+        return (int) ($staff->role ?? 0) === 1
+            || (bool) ($staff->grant_super_admin_access ?? false);
+    }
+
+    /**
+     * Office used when listing or acting on check-ins. Super admin may pass a
+     * requested office, or null to inspect every branch.
+     */
+    public static function checkInOfficeFilterForViewer(?Staff $staff, mixed $requestedOffice = null): ?int
+    {
+        if (! Schema::hasTable('branches')) {
+            return null;
+        }
+
+        if (self::viewerCanInspectAllCheckIns($staff)) {
+            $requested = ($requestedOffice !== null && trim((string) $requestedOffice) !== '')
+                ? (int) $requestedOffice
+                : 0;
+
+            return self::isWorkingOfficeId($requested) ? $requested : null;
+        }
+
+        return self::checkInOfficeIdForStaff($staff);
+    }
+
+    public static function resolvedCheckInOfficeId(mixed $officeId): ?int
+    {
+        return self::officeIdOrMelbourne($officeId);
+    }
+
+    public static function viewerCanAccessCheckInOffice(?Staff $staff, mixed $officeId): bool
+    {
+        if (! Schema::hasTable('branches')) {
+            return true;
+        }
+
+        if (self::viewerCanInspectAllCheckIns($staff)) {
+            return true;
+        }
+
+        $viewerOfficeId = self::checkInOfficeIdForStaff($staff);
+        $visitOfficeId = self::resolvedCheckInOfficeId($officeId);
+
+        return $viewerOfficeId !== null && $visitOfficeId !== null && $viewerOfficeId === $visitOfficeId;
+    }
+
+    public static function receptionStaffIdForOffice(?int $officeId): ?int
+    {
+        $configuredId = (int) config('constants.reception_user_id', 0);
+        if ($configuredId > 0 && Schema::hasTable('staff')) {
+            $configured = Staff::query()->whereKey($configuredId)->first(['id', 'office_id']);
+            if ($configured && ($officeId === null || (int) $configured->office_id === (int) $officeId)) {
+                return (int) $configured->id;
+            }
+        }
+
+        if ($officeId === null || ! Schema::hasTable('staff') || ! Schema::hasColumn('staff', 'office_id')) {
+            return $configuredId > 0 ? $configuredId : null;
+        }
+
+        $branchReceptionId = Staff::query()
+            ->where('status', 1)
+            ->where('office_id', $officeId)
+            ->where('role', 14)
+            ->orderBy('id')
+            ->value('id');
+
+        return $branchReceptionId ? (int) $branchReceptionId : null;
+    }
+
+    public static function officeIdFromCheckInPayload(array $payload): ?int
+    {
+        $officeId = isset($payload['office_id']) ? (int) $payload['office_id'] : 0;
+        if (self::isWorkingOfficeId($officeId)) {
+            return $officeId;
+        }
+
+        foreach (['office', 'location', 'branch'] as $key) {
+            $value = strtolower(trim((string) ($payload[$key] ?? '')));
+            if ($value === '') {
+                continue;
+            }
+
+            if (ctype_digit($value) && self::isWorkingOfficeId((int) $value)) {
+                return (int) $value;
+            }
+
+            $namedId = self::officeIdByName($value);
+            if (self::isWorkingOfficeId($namedId)) {
+                return $namedId;
+            }
+        }
+
+        return self::melbourneId();
+    }
+
+    public static function assignAppointmentOfficeFromLocation(object $model): void
+    {
+        $table = method_exists($model, 'getTable') ? (string) $model->getTable() : '';
+        if ($table === '' || ! Schema::hasColumn($table, 'office_id')) {
+            return;
+        }
+
+        $resolved = self::officeIdFromAppointmentLocation($model->location ?? null);
+        if ($resolved !== null) {
+            $model->office_id = $resolved;
+        }
     }
 
     public static function defaultOfficeIdForStaff(?Staff $staff): ?int

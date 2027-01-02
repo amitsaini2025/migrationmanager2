@@ -29,6 +29,7 @@
                             <form id="templateForm">
                                 @csrf
                                 @method('PUT')
+                                @include('AdminConsole.partials.catalogue_branch_hidden')
                                 <div class="row">
                                     <div class="col-md-6">
                                         <div class="form-group">
@@ -117,6 +118,7 @@ $(document).ready(function() {
             category: $('#category').val(),
             variables: $('#variables').val(),
             is_active: $('#is_active').is(':checked') ? 1 : 0,
+            office_id: $('input[name="office_id"]').val(),
             _token: $('input[name="_token"]').val(),
             _method: 'PUT'
         };

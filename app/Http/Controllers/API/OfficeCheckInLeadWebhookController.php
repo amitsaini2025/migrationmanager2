@@ -48,6 +48,10 @@ class OfficeCheckInLeadWebhookController extends Controller
             'qualification_type' => 'nullable|string|max:20',
             'qualification_date' => 'nullable|date',
             'comments_note' => 'nullable|string|max:5000',
+            'office_id' => 'nullable|integer',
+            'office' => 'nullable|string|max:50',
+            'location' => 'nullable|string|max:50',
+            'branch' => 'nullable|string|max:50',
         ]);
 
         try {

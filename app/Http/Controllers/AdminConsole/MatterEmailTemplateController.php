@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\AdminConsole;
 
+use App\Http\Controllers\Concerns\FiltersBranchCatalogues;
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
 use App\Support\NoteDescriptionHtml;
@@ -13,6 +14,8 @@ use Illuminate\Support\Str;
 
 class MatterEmailTemplateController extends Controller
 {
+    use FiltersBranchCatalogues;
+
     /**
      * Create a new controller instance.
      *
@@ -38,11 +41,11 @@ class MatterEmailTemplateController extends Controller
         } */
         // check authorization end
 
-        $query = EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST);
+        $query = $this->constrainCatalogue(EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST));
 
         $totalData = $query->count();	// for all data
 
-        $lists = $query->sortable(['id' => 'desc'])->paginate(config('constants.limit'));
+        $lists = $query->sortable(['id' => 'desc'])->paginate(config('constants.limit'))->withQueryString();
 
         return view('AdminConsole.features.matteremailtemplate.index', compact(['lists', 'totalData']));
 
@@ -67,11 +70,12 @@ class MatterEmailTemplateController extends Controller
             $obj->name = @$requestData['name'];
             $obj->subject = @$requestData['subject'];
             $obj->description = @$requestData['description'];
+            $this->assignCatalogueOffice($obj, $request);
             $saved = $obj->save();
             if (! $saved) {
                 return redirect()->back()->with('error', config('constants.server_error'));
             } else {
-                return redirect()->route('adminconsole.features.matter.index')->with('success', 'Matter Email Template Added Successfully');
+                return $this->catalogueRedirect('adminconsole.features.matter.index', [], $request)->with('success', 'Matter Email Template Added Successfully');
             }
         }
 
@@ -85,15 +89,14 @@ class MatterEmailTemplateController extends Controller
     {
         if (isset($templateId) && ! empty($templateId)) {
             // $id = $this->decodeString($id);
-            if (EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST)->where('id', '=', $templateId)->exists()) {
-                $fetchedData = EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST)->find($templateId);
-
+            $fetchedData = $this->constrainCatalogue(EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST))->find($templateId);
+            if ($fetchedData) {
                 return view('AdminConsole.features.matteremailtemplate.edit', compact(['fetchedData', 'matterId']));
             } else {
-                return redirect()->route('adminconsole.features.matteremailtemplate.index')->with('error', 'Matter Email Template Not Exist');
+                return $this->catalogueRedirect('adminconsole.features.matteremailtemplate.index')->with('error', 'Matter Email Template Not Exist');
             }
         } else {
-            return redirect()->route('adminconsole.features.matteremailtemplate.index')->with('error', config('constants.unauthorized'));
+            return $this->catalogueRedirect('adminconsole.features.matteremailtemplate.index')->with('error', config('constants.unauthorized'));
         }
     }
 
@@ -105,9 +108,9 @@ class MatterEmailTemplateController extends Controller
         $requestData = $request->all();
         $requestData['description'] = NoteDescriptionHtml::decodeFromRequest($requestData);
 
-        $obj = EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST)->find($templateId);
+        $obj = $this->constrainCatalogue(EmailTemplate::ofType(EmailTemplate::TYPE_MATTER_FIRST), $request)->find($templateId);
         if (! $obj) {
-            return redirect()->route('adminconsole.features.matteremailtemplate.index')->with('error', 'Matter Email Template Not Found');
+            return $this->catalogueRedirect('adminconsole.features.matteremailtemplate.index', [], $request)->with('error', 'Matter Email Template Not Found');
         }
 
         $obj->matter_id = @$requestData['matter_id'];
@@ -119,7 +122,7 @@ class MatterEmailTemplateController extends Controller
         if (! $saved) {
             return redirect()->back()->with('error', config('constants.server_error'));
         } else {
-            return redirect()->route('adminconsole.features.matter.index')->with('success', 'Matter Email Template Updated Successfully');
+            return $this->catalogueRedirect('adminconsole.features.matter.index', [], $request)->with('success', 'Matter Email Template Updated Successfully');
         }
     }
 

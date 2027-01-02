@@ -8,7 +8,9 @@ use App\Models\BookingAppointment;
 use App\Models\FrontDeskCheckIn;
 use App\Models\Notification;
 use App\Models\Staff;
+use App\Support\BranchOffice;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class CheckInNotificationService
 {
@@ -87,7 +89,10 @@ class CheckInNotificationService
      */
     public function notifyPublicArrival(FrontDeskCheckIn $checkIn): ?Staff
     {
-        $receptionId = (int) config('constants.reception_user_id', 0);
+        $officeId = Schema::hasColumn('front_desk_check_ins', 'office_id')
+            ? (int) ($checkIn->office_id ?? 0)
+            : 0;
+        $receptionId = (int) (BranchOffice::receptionStaffIdForOffice($officeId > 0 ? $officeId : null) ?? 0);
         $recipient = $receptionId > 0 ? Staff::query()->find($receptionId) : null;
 
         if (! $recipient) {
@@ -151,7 +156,7 @@ class CheckInNotificationService
             if ($appt) {
                 if ($appt->assigned_by_admin_id) {
                     $staff = Staff::find($appt->assigned_by_admin_id);
-                    if ($staff) {
+                    if ($staff && $this->recipientMatchesOffice($staff, $checkIn)) {
                         return $staff;
                     }
                 }
@@ -164,13 +169,13 @@ class CheckInNotificationService
             if ($admin) {
                 if ($admin->user_id) {
                     $staff = Staff::find($admin->user_id);
-                    if ($staff) {
+                    if ($staff && $this->recipientMatchesOffice($staff, $checkIn)) {
                         return $staff;
                     }
                 }
                 if ($admin->type === 'client' && $admin->agent_id) {
                     $staff = Staff::find($admin->agent_id);
-                    if ($staff) {
+                    if ($staff && $this->recipientMatchesOffice($staff, $checkIn)) {
                         return $staff;
                     }
                 }
@@ -191,5 +196,19 @@ class CheckInNotificationService
         }
 
         return 'Walk-in';
+    }
+
+    private function recipientMatchesOffice(Staff $staff, FrontDeskCheckIn $checkIn): bool
+    {
+        if (! Schema::hasColumn('front_desk_check_ins', 'office_id') || ! Schema::hasColumn('staff', 'office_id')) {
+            return true;
+        }
+
+        $officeId = (int) ($checkIn->office_id ?? 0);
+        if ($officeId <= 0) {
+            return true;
+        }
+
+        return (int) ($staff->office_id ?? 0) === $officeId;
     }
 }

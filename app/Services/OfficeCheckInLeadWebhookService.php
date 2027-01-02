@@ -102,7 +102,7 @@ class OfficeCheckInLeadWebhookService
                 'email_type' => 'Personal',
                 'email' => $email,
                 'source' => $this->nullableString($payload['source'] ?? null),
-                'office_id' => BranchOffice::melbourneId(),
+                'office_id' => BranchOffice::officeIdFromCheckInPayload($payload),
                 'created_at' => $now,
                 'updated_at' => $now,
             ], $this->optionalColumns($payload));

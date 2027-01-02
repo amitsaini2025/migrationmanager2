@@ -29,6 +29,7 @@
 							</div>
 						</div>
 						<div class="card-body">
+							@include('AdminConsole.partials.catalogue_branch_filter')
 							<p class="small text-muted mb-4">
 								<strong>Workflow:</strong> {{ $workflow->name }} —
 								These tasks are copied onto <strong>every client matter</strong> using this workflow and appear on Client Portal → Documents.
@@ -49,6 +50,7 @@
 										@csrf
 										<input type="hidden" name="workflow_id" value="{{ $workflow->id }}">
 										<input type="hidden" name="workflow_stage_id" value="{{ $stage->id }}">
+										@include('AdminConsole.partials.catalogue_branch_hidden')
 										<div class="row">
 											<div class="col-md-6">
 												<div class="form-group">
@@ -134,6 +136,9 @@
 												<form method="post" action="{{ route('adminconsole.features.workflow.destroyStagePortalTasklist', base64_encode(convert_uuencode($item->id))) }}" class="d-inline" onsubmit="return confirm('Remove this client portal task template? Existing client tasks will not be deleted.');">
 													@csrf
 													@method('DELETE')
+													@if (! empty($catalogueOfficeId))
+														<input type="hidden" name="office_id" value="{{ $catalogueOfficeId }}">
+													@endif
 													<button type="submit" class="btn btn-sm btn-outline-danger">@icon('fa-trash') Delete</button>
 												</form>
 											</td>
@@ -169,6 +174,7 @@
 			<form method="post" id="edit_stage_portal_tasklist_form" action="">
 				@csrf
 				@method('PUT')
+				@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="modal-body">
 					<div class="form-group">
 						<label for="edit_portal_task_name">Task Name <span class="span_req">*</span></label>

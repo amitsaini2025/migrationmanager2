@@ -1,15 +1,18 @@
 <?php
+
 namespace App\Models;
 
+use App\Support\BranchOffice;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Kyslik\ColumnSortable\Sortable;
 
 class CheckinLog extends Model
 {
-	use Sortable;
+    use Sortable;
 
-	protected $fillable = [
+    protected $fillable = [
         'id',
         'client_id',
         'walk_in_phone',
@@ -28,90 +31,103 @@ class CheckinLog extends Model
         'created_at',
         'updated_at',
     ];
-	
-	public $sortable = ['id','created_at', 'updated_at'];
 
-	/**
-	 * Linked client or lead on admins. Uses a direct admins query so Contact Name still resolves when
-	 * contact_type/Lead global scope would miss the row (e.g. client_id points at type client, or soft-deleted lead).
-	 */
-	public function resolveCrmContact(): ?Admin
-	{
-		if ($this->contact_type === 'Walk-in' || empty($this->client_id)) {
-			return null;
-		}
+    public $sortable = ['id', 'created_at', 'updated_at'];
 
-		return Admin::whereIn('type', ['client', 'lead'])->where('id', $this->client_id)->first();
-	}
+    /**
+     * Linked client or lead on admins. Uses a direct admins query so Contact Name still resolves when
+     * contact_type/Lead global scope would miss the row (e.g. client_id points at type client, or soft-deleted lead).
+     */
+    public function resolveCrmContact(): ?Admin
+    {
+        if ($this->contact_type === 'Walk-in' || empty($this->client_id)) {
+            return null;
+        }
 
-	/**
-	 * Human-readable contact line for notifications and UI (walk-in includes phone when set).
-	 *
-	 * @param  Admin|null  $preloadedContact  Optional row from a batch keyed by client_id (avoids N+1).
-	 */
-	public function contactDisplayLabel(?Admin $preloadedContact = null): string
-	{
-		if ($this->contact_type === 'Walk-in' || empty($this->client_id)) {
-			$label = 'Walk-in';
-			if (! empty($this->walk_in_phone)) {
-				$label .= ' (' . $this->walk_in_phone . ')';
-			}
-			return $label;
-		}
+        return Admin::whereIn('type', ['client', 'lead'])->where('id', $this->client_id)->first();
+    }
 
-		$contact = $preloadedContact ?? $this->resolveCrmContact();
+    /**
+     * Human-readable contact line for notifications and UI (walk-in includes phone when set).
+     *
+     * @param  Admin|null  $preloadedContact  Optional row from a batch keyed by client_id (avoids N+1).
+     */
+    public function contactDisplayLabel(?Admin $preloadedContact = null): string
+    {
+        if ($this->contact_type === 'Walk-in' || empty($this->client_id)) {
+            $label = 'Walk-in';
+            if (! empty($this->walk_in_phone)) {
+                $label .= ' ('.$this->walk_in_phone.')';
+            }
 
-		return self::labelForCrmContact($contact);
-	}
+            return $label;
+        }
 
-	public static function labelForCrmContact(?Admin $contact): string
-	{
-		if (! $contact) {
-			return 'Unknown Client';
-		}
-		$name = trim(($contact->first_name ?? '') . ' ' . ($contact->last_name ?? ''));
-		if ($name !== '') {
-			return $name;
-		}
+        $contact = $preloadedContact ?? $this->resolveCrmContact();
 
-		return $contact->email ?? $contact->phone ?? ('Contact #' . $contact->id);
-	}
+        return self::labelForCrmContact($contact);
+    }
 
-	public function scopeForOfficeVisitViewer(Builder $query): Builder
-	{
-		return $query;
-	}
+    public static function labelForCrmContact(?Admin $contact): string
+    {
+        if (! $contact) {
+            return 'Unknown Client';
+        }
+        $name = trim(($contact->first_name ?? '').' '.($contact->last_name ?? ''));
+        if ($name !== '') {
+            return $name;
+        }
 
-	/**
-	 * Tab badge counts aligned with list queries (optional branch filter only).
-	 *
-	 * @return array{waiting: int, attending: int, completed: int}
-	 */
-	public static function officeVisitTabCounts(?int $officeFilter = null): array
-	{
-		$out = [];
-		foreach ([0 => 'waiting', 2 => 'attending', 1 => 'completed'] as $status => $key) {
-			$q = static::query()->where('status', $status)->forOfficeVisitViewer();
-			if ($officeFilter !== null && $officeFilter > 0) {
-				$q->where('office', $officeFilter);
-			}
-			$out[$key] = $q->count();
-		}
+        return $contact->email ?? $contact->phone ?? ('Contact #'.$contact->id);
+    }
 
-		return $out;
-	}
+    public function scopeForOfficeVisitViewer(Builder $query, mixed $requestedOffice = null): Builder
+    {
+        $staff = Auth::guard('admin')->user();
+        $staff = $staff instanceof Staff ? $staff : null;
+        $officeId = BranchOffice::checkInOfficeFilterForViewer($staff, $requestedOffice);
+        if ($officeId === null) {
+            return $query;
+        }
 
-	public static function inPersonWaitingCountForViewer(?int $officeFilter = null): int
-	{
-		$q = static::query()->where('status', 0)->forOfficeVisitViewer();
-		if ($officeFilter !== null && $officeFilter > 0) {
-			$q->where('office', $officeFilter);
-		}
+        return $query->where(function (Builder $officeQuery) use ($officeId): void {
+            $officeQuery->where('office', $officeId);
+            if ($officeId === BranchOffice::melbourneId()) {
+                $officeQuery->orWhereNull('office')
+                    ->orWhere('office', 0)
+                    ->orWhere('office', 4);
+                $workingIds = BranchOffice::workingOfficeIds();
+                if ($workingIds !== []) {
+                    $officeQuery->orWhereNotIn('office', $workingIds);
+                }
+            }
+        });
+    }
 
-		return $q->count();
-	}
-	
-	/**
+    /**
+     * Tab badge counts aligned with list queries (optional branch filter only).
+     *
+     * @return array{waiting: int, attending: int, completed: int}
+     */
+    public static function officeVisitTabCounts(?int $officeFilter = null): array
+    {
+        $out = [];
+        foreach ([0 => 'waiting', 2 => 'attending', 1 => 'completed'] as $status => $key) {
+            $q = static::query()->where('status', $status)->forOfficeVisitViewer($officeFilter);
+            $out[$key] = $q->count();
+        }
+
+        return $out;
+    }
+
+    public static function inPersonWaitingCountForViewer(?int $officeFilter = null): int
+    {
+        $q = static::query()->where('status', 0)->forOfficeVisitViewer($officeFilter);
+
+        return $q->count();
+    }
+
+    /**
      * Get the client associated with this checkin log
      */
     public function client()
@@ -122,7 +138,7 @@ class CheckinLog extends Model
 
         return $this->belongsTo(Admin::class, 'client_id')->whereIn('type', ['client', 'lead']);
     }
-    
+
     /**
      * Get the assignee associated with this checkin log
      */

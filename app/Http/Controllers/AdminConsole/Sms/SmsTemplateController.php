@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers\AdminConsole\Sms;
 
+use App\Http\Controllers\Concerns\FiltersBranchCatalogues;
 use App\Http\Controllers\Controller;
 use App\Models\SmsTemplate;
+use App\Support\BranchCatalogueScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * SmsTemplateController
- * 
+ *
  * Handles SMS template CRUD operations for AdminConsole
  */
 class SmsTemplateController extends Controller
 {
+    use FiltersBranchCatalogues;
+
     public function __construct()
     {
         $this->middleware('auth:admin');
@@ -24,8 +29,11 @@ class SmsTemplateController extends Controller
      */
     public function index(Request $request)
     {
-        $templates = SmsTemplate::orderBy('title')->paginate(20);
-        
+        $templates = $this->constrainCatalogue(SmsTemplate::query(), $request)
+            ->orderBy('title')
+            ->paginate(20)
+            ->withQueryString();
+
         return view('AdminConsole.features.sms.templates.index', compact('templates'));
     }
 
@@ -44,13 +52,20 @@ class SmsTemplateController extends Controller
      */
     public function store(Request $request)
     {
+        $officeId = $this->smsTemplateOfficeId($request);
+
         $validator = Validator::make($request->all(), [
-            'title'       => 'required|string|max:255|unique:sms_templates,title',
-            'message'     => 'required|string|max:1600',
+            'title' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('sms_templates', 'title')->where(fn ($query) => $query->where('office_id', $officeId)),
+            ],
+            'message' => 'required|string|max:1600',
             'description' => 'nullable|string',
-            'variables'   => 'nullable|string',
-            'category'    => ['nullable', 'string', \Illuminate\Validation\Rule::in(self::SYSTEM_CATEGORIES)],
-            'is_active'   => 'boolean',
+            'variables' => 'nullable|string',
+            'category' => ['nullable', 'string', Rule::in(self::SYSTEM_CATEGORIES)],
+            'is_active' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -61,9 +76,12 @@ class SmsTemplateController extends Controller
             ], 422);
         }
 
-        $template = SmsTemplate::create($request->only([
+        $template = new SmsTemplate;
+        $template->fill($request->only([
             'title', 'message', 'description', 'variables', 'category', 'is_active',
         ]));
+        BranchCatalogueScope::assignOffice($template, $officeId);
+        $template->save();
 
         return response()->json([
             'success' => true,
@@ -77,8 +95,8 @@ class SmsTemplateController extends Controller
      */
     public function edit($id)
     {
-        $template = SmsTemplate::findOrFail($id);
-        
+        $template = $this->findSmsTemplateOrFail((int) $id);
+
         return view('AdminConsole.features.sms.templates.edit', compact('template'));
     }
 
@@ -87,15 +105,23 @@ class SmsTemplateController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $template = SmsTemplate::findOrFail($id);
+        $template = $this->findSmsTemplateOrFail((int) $id, $request);
+        $officeId = (int) ($template->office_id ?: $this->smsTemplateOfficeId($request));
 
         $validator = Validator::make($request->all(), [
-            'title'       => 'required|string|max:255|unique:sms_templates,title,' . $id,
-            'message'     => 'required|string|max:1600',
+            'title' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('sms_templates', 'title')
+                    ->ignore($template->id)
+                    ->where(fn ($query) => $query->where('office_id', $officeId)),
+            ],
+            'message' => 'required|string|max:1600',
             'description' => 'nullable|string',
-            'variables'   => 'nullable|string',
-            'category'    => ['nullable', 'string', \Illuminate\Validation\Rule::in(self::SYSTEM_CATEGORIES)],
-            'is_active'   => 'boolean',
+            'variables' => 'nullable|string',
+            'category' => ['nullable', 'string', Rule::in(self::SYSTEM_CATEGORIES)],
+            'is_active' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -122,11 +148,11 @@ class SmsTemplateController extends Controller
      */
     public function destroy($id)
     {
-        $template = SmsTemplate::findOrFail($id);
+        $template = $this->findSmsTemplateOrFail((int) $id);
 
         // System templates (those with an alias) are used by automated flows —
         // they can be edited or deactivated but must not be deleted.
-        if (!empty($template->alias)) {
+        if (! empty($template->alias)) {
             return response()->json([
                 'success' => false,
                 'message' => 'System templates cannot be deleted. You may edit the message or deactivate the template instead.',
@@ -153,26 +179,31 @@ class SmsTemplateController extends Controller
      */
     public function show($id)
     {
-        $template = SmsTemplate::findOrFail($id);
-        
+        $template = $this->findSmsTemplateOrFail((int) $id);
+
         return response()->json([
             'success' => true,
-            'data' => $template
+            'data' => $template,
         ]);
     }
 
     /**
      * Get active templates (API endpoint for dropdowns)
      */
-    public function active()
+    public function active(Request $request)
     {
-        $templates = SmsTemplate::where('is_active', true)
+        $officeId = $request->routeIs('adminconsole.*')
+            ? $this->catalogueOfficeId($request)
+            : BranchCatalogueScope::resolveStaffOfficeId();
+
+        $templates = BranchCatalogueScope::constrain(SmsTemplate::query(), $officeId)
+            ->where('is_active', true)
             ->orderBy('title')
             ->get(['id', 'title']);
 
         return response()->json([
             'success' => true,
-            'data' => $templates
+            'data' => $templates,
         ]);
     }
 
@@ -181,7 +212,14 @@ class SmsTemplateController extends Controller
      */
     public function showComposeBody(int $id)
     {
-        $template = SmsTemplate::whereKey($id)->where('is_active', true)->first();
+        $officeId = request()->routeIs('adminconsole.*')
+            ? $this->catalogueOfficeId()
+            : BranchCatalogueScope::resolveStaffOfficeId();
+
+        $template = BranchCatalogueScope::constrain(SmsTemplate::query(), $officeId)
+            ->whereKey($id)
+            ->where('is_active', true)
+            ->first();
         if (! $template) {
             return response()->json([
                 'success' => false,
@@ -195,5 +233,25 @@ class SmsTemplateController extends Controller
                 'message' => $template->message,
             ],
         ]);
+    }
+
+    private function smsTemplateOfficeId(?Request $request = null): ?int
+    {
+        $request ??= request();
+
+        if ($request->routeIs('adminconsole.*')) {
+            return $this->catalogueOfficeId($request);
+        }
+
+        return BranchCatalogueScope::resolveStaffOfficeId();
+    }
+
+    private function findSmsTemplateOrFail(int $id, ?Request $request = null): SmsTemplate
+    {
+        $officeId = $this->smsTemplateOfficeId($request);
+
+        return BranchCatalogueScope::constrain(SmsTemplate::query(), $officeId)
+            ->whereKey($id)
+            ->firstOrFail();
     }
 }

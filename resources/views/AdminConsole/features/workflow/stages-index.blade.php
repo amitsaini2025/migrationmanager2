@@ -64,6 +64,7 @@
 							</div>
 						</div>
 						<div class="card-body">
+							@include('AdminConsole.partials.catalogue_branch_filter')
 							<p class="small mb-3 text-muted"><strong>Manage stages</strong> for this workflow below. Use <strong>Add Stage</strong> (top right) to add rows. Locked stages cannot be renamed or removed. You can mark a stage Protected when adding or editing it.</p>
 							<div class="table-responsive common_table">
 								<table class="table text_wrap workflow-stages-table">

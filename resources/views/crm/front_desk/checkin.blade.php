@@ -274,7 +274,7 @@
     <div class="fd-card">
         <div class="fd-card-header">
             <h4>@icon('fa-clipboard-check', ['class' => 'mr-2'])Front-Desk Check-In</h4>
-            <p>Record a client or walk-in arrival at the front desk</p>
+            <p>Record a client or walk-in arrival at {{ $officeName ?? 'the front desk' }}</p>
         </div>
         <div class="fd-card-body">
 

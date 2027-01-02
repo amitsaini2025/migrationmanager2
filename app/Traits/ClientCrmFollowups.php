@@ -44,6 +44,7 @@ use App\Services\Sms\UnifiedSmsManager;
 use App\Services\StaffWorkloadService;
 use App\Support\ActionTaskGroup;
 use App\Support\ArtAppealSubject;
+use App\Support\BranchCatalogueScope;
 use App\Support\BranchOffice;
 use App\Support\ClientDetailAccountTab;
 use App\Support\ClientDetailChecklistsTab;
@@ -2119,7 +2120,10 @@ trait ClientCrmFollowups
                 foreach ($tags as $tagValue) {
                     if (! empty($tagValue)) {
                         // Check if tag exists by name first
-                        $existingTag = Tag::where('name', $tagValue)->first();
+                        $existingTag = BranchCatalogueScope::constrain(
+                            Tag::where('name', $tagValue),
+                            BranchCatalogueScope::resolveStaffOfficeId()
+                        )->first();
 
                         if ($existingTag) {
                             // Tag exists, use its ID
@@ -2127,7 +2131,10 @@ trait ClientCrmFollowups
                         } else {
                             // Check if it's an ID (numeric)
                             if (is_numeric($tagValue)) {
-                                $tagById = Tag::find($tagValue);
+                                $tagById = BranchCatalogueScope::constrain(
+                                    Tag::query(),
+                                    BranchCatalogueScope::resolveStaffOfficeId()
+                                )->find($tagValue);
                                 if ($tagById) {
                                     $tagIds[] = $tagById->id;
                                 }
@@ -2143,6 +2150,10 @@ trait ClientCrmFollowups
                                     $newTag->tag_type = Tag::TYPE_NORMAL;
                                     $newTag->is_hidden = false;
                                 }
+                                BranchCatalogueScope::assignOffice(
+                                    $newTag,
+                                    BranchCatalogueScope::resolveStaffOfficeId()
+                                );
                                 $newTag->save();
                                 $tagIds[] = $newTag->id;
                             }
@@ -2158,7 +2169,10 @@ trait ClientCrmFollowups
             $normalTags = [];
             $redTags = [];
             if (! empty($tagIds)) {
-                $savedTags = Tag::whereIn('id', $tagIds)->get()->keyBy('id');
+                $savedTags = BranchCatalogueScope::constrain(
+                    Tag::whereIn('id', $tagIds),
+                    BranchCatalogueScope::resolveStaffOfficeId()
+                )->get()->keyBy('id');
                 foreach ($tagIds as $tagId) {
                     $tag = $savedTags[$tagId] ?? null;
                     if (! $tag) {
@@ -5469,8 +5483,9 @@ trait ClientCrmFollowups
             return $this->googleReviewCrmTemplateIdCache;
         }
 
-        $cached = Cache::remember('crm.google_review_template_id', 86400, function (): array {
-            $id = EmailTemplate::crm()
+        $officeId = BranchCatalogueScope::resolveStaffOfficeId();
+        $cached = Cache::remember('crm.google_review_template_id.'.$officeId, 86400, function () use ($officeId): array {
+            $id = BranchCatalogueScope::constrain(EmailTemplate::crm(), $officeId)
                 ->where(function ($q) {
                     $q->where('alias', 'google_review')
                         ->orWhere('name', 'like', '%Google Review%');
@@ -5731,8 +5746,10 @@ trait ClientCrmFollowups
 
         $template = null;
         foreach (['Google_review_link', 'Google review link'] as $tryTitle) {
-            $found = SmsTemplate::active()
-                ->whereRaw('lower(title) = ?', [mb_strtolower($tryTitle)])
+            $found = BranchCatalogueScope::constrain(
+                SmsTemplate::active()->whereRaw('lower(title) = ?', [mb_strtolower($tryTitle)]),
+                BranchCatalogueScope::resolveStaffOfficeId()
+            )
                 ->orderBy('id')
                 ->first();
             if ($found) {

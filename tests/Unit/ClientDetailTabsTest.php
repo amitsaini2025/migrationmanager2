@@ -912,7 +912,7 @@ class ClientDetailTabsTest extends TestCase
         Assert::assertStringNotContainsString('$personalData', $detailMethod);
         Assert::assertStringNotContainsString('personalDetailContacts', $detailMethod);
         Assert::assertStringContainsString('googleReviewTemplateId', $detailMethod);
-        Assert::assertStringContainsString("Cache::remember('crm.google_review_template_id'", $trait);
+        Assert::assertStringContainsString("Cache::remember('crm.google_review_template_id.'", $trait);
         Assert::assertStringContainsString("'personalDetailContacts' => \$personalDetailContacts", $trait);
 
         foreach (ClientDetailTabs::detailDeferredViewKeys() as $key) {

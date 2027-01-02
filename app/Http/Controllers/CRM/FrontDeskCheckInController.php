@@ -58,8 +58,11 @@ class FrontDeskCheckInController extends Controller
         }
 
         $visitReasons = FrontDeskCheckIn::visitReasons();
+        $staff = Auth::guard('admin')->user();
+        $officeId = BranchOffice::checkInOfficeIdForStaff($staff instanceof Staff ? $staff : null);
+        $officeName = BranchOffice::officeName($officeId);
 
-        return view('crm.front_desk.checkin', compact('visitReasons'));
+        return view('crm.front_desk.checkin', compact('visitReasons', 'officeName'));
     }
 
     // -------------------------------------------------------------------------
@@ -77,13 +80,13 @@ class FrontDeskCheckInController extends Controller
             'email' => 'nullable|email|max:255',
         ]);
 
-        $matches = $this->lookup->lookup(
-            $request->input('phone'),
-            $request->input('email')
-        );
-
         /** @var Staff $user */
         $user = Auth::guard('admin')->user();
+        $matches = $this->lookup->lookup(
+            $request->input('phone'),
+            $request->input('email'),
+            BranchOffice::checkInOfficeIdForStaff($user)
+        );
         $visible = $matches->filter(function (Admin $a) use ($user) {
             return $this->referenceIsVisible($a, $user);
         })->values();
@@ -114,7 +117,11 @@ class FrontDeskCheckInController extends Controller
             return response()->json(['error' => 'Unauthorised'], 403);
         }
 
-        $appts = $this->appointments->getTodaysAppointments($adminId);
+        $staff = Auth::guard('admin')->user();
+        $appts = $this->appointments->getTodaysAppointments(
+            $adminId,
+            BranchOffice::checkInOfficeIdForStaff($staff instanceof Staff ? $staff : null)
+        );
 
         $data = $appts->map(fn (BookingAppointment $a) => $this->appointments->formatForWizard($a))->values();
 
@@ -207,7 +214,9 @@ class FrontDeskCheckInController extends Controller
         $appointmentId = null;
         if (! empty($validated['appointment_id'])) {
             $appt = BookingAppointment::find((int) $validated['appointment_id']);
-            if ($appt && $adminId && (int) $appt->client_id === $adminId) {
+            $staffOfficeId = BranchOffice::checkInOfficeIdForStaff(Auth::guard('admin')->user() instanceof Staff ? Auth::guard('admin')->user() : null);
+            if ($appt && $adminId && (int) $appt->client_id === $adminId
+                && ($staffOfficeId === null || (int) ($appt->office_id ?? 0) === 0 || (int) $appt->office_id === $staffOfficeId)) {
                 $appointmentId = $appt->id;
             }
         }
@@ -218,7 +227,9 @@ class FrontDeskCheckInController extends Controller
             /** @var Staff $staff */
             $staff = Auth::guard('admin')->user();
 
-            $checkIn = FrontDeskCheckIn::create([
+            $officeId = BranchOffice::checkInOfficeIdForStaff($staff);
+
+            $checkIn = FrontDeskCheckIn::createForOffice([
                 'admin_id' => $staff->id,
                 'phone_normalized' => $phoneNormalized,
                 'email' => $validated['email'] ?? null,
@@ -232,7 +243,7 @@ class FrontDeskCheckInController extends Controller
                     'submitted_at' => now()->toIso8601String(),
                     'ip' => $request->ip(),
                 ],
-            ]);
+            ], $officeId);
 
             // Send notification to the assignee / consultant
             $notified = $this->notifier->notify($checkIn, $staff);
@@ -249,7 +260,7 @@ class FrontDeskCheckInController extends Controller
                 'client_id' => $queueAdminId,
                 'user_id' => $notified?->id ?? $staff->id,
                 'visit_purpose' => $reasonLabel,
-                'office' => $staff->office_id,
+                'office' => $officeId,
                 'contact_type' => $contactType,
                 'status' => 0,                 // waiting
                 'date' => now()->toDateString(),
@@ -401,7 +412,9 @@ class FrontDeskCheckInController extends Controller
             $lead->forceFill($this->enquiryProfile->adminAttributesFromPayload($validated))->save();
             $this->enquiryProfile->syncRelatedRecords($lead, (int) $staff->id, $validated);
 
-            $checkIn = FrontDeskCheckIn::create([
+            $officeId = BranchOffice::checkInOfficeIdForStaff($staff);
+
+            $checkIn = FrontDeskCheckIn::createForOffice([
                 'admin_id' => $staff->id,
                 'phone_normalized' => $phoneNormalized,
                 'email' => $email,
@@ -413,7 +426,7 @@ class FrontDeskCheckInController extends Controller
                     'ip' => $request->ip(),
                     'new_lead' => true,
                 ],
-            ]);
+            ], $officeId);
 
             $notified = $this->notifier->notify($checkIn, $staff);
 
@@ -425,7 +438,7 @@ class FrontDeskCheckInController extends Controller
                 'client_id' => $lead->id,
                 'user_id' => $notified?->id ?? $staff->id,
                 'visit_purpose' => $reasonLabel,
-                'office' => $staff->office_id,
+                'office' => $officeId,
                 'contact_type' => 'Lead',
                 'status' => 0,
                 'date' => now()->toDateString(),

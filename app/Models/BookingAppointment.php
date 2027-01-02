@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\AdelaideAppointmentLabels;
 use App\Support\BookingAppointmentStatus;
+use App\Support\BranchOffice;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,13 @@ class BookingAppointment extends Model
      * The table associated with the model.
      */
     protected $table = 'booking_appointments';
+
+    protected static function booted(): void
+    {
+        static::saving(function (BookingAppointment $appointment) {
+            BranchOffice::assignAppointmentOfficeFromLocation($appointment);
+        });
+    }
 
     /**
      * The attributes that are mass assignable.

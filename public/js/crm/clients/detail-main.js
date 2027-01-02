@@ -1260,7 +1260,10 @@
 
             sync:true,
 
-            data: {type:type},
+            data: {
+                type: type,
+                client_matter_id: $('#client_matter_id_invoice').val() || $('#sel_matter_id_client_detail').val() || ''
+            },
 
 success: function(response){
 

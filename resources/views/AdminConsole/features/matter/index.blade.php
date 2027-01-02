@@ -166,6 +166,7 @@
 							</div>
 						</div>
 						<div class="card-body">
+                            @include('AdminConsole.partials.catalogue_branch_filter')
                             <div class="filter_panel"><h4>Search</h4>
                                 <form action="{{route('adminconsole.features.matter.index')}}" method="get">
                                     <div class="row">
@@ -223,11 +224,11 @@
 													<a class="dropdown-item has-icon" href="{{route('adminconsole.features.matter.edit', base64_encode(convert_uuencode(@$list->id)))}}">@icon('fa-edit') Edit</a>
 													<a class="dropdown-item has-icon" href="javascript:;" onClick="deleteAction({{@$list->id}}, 'matters')">@icon('fa-trash') Delete</a>
 													<?php
-													$hasTemplate = \App\Models\EmailTemplate::forMatter($list->id)->ofType(\App\Models\EmailTemplate::TYPE_MATTER_FIRST)->exists();
+													$hasTemplate = \App\Support\BranchCatalogueScope::constrain(\App\Models\EmailTemplate::forMatter($list->id)->ofType(\App\Models\EmailTemplate::TYPE_MATTER_FIRST), $catalogueOfficeId ?? \App\Support\BranchCatalogueScope::resolveAdminOfficeId())->exists();
 													?>
 													@if($hasTemplate)
 													<?php
-													$Template_info = \App\Models\EmailTemplate::forMatter($list->id)->ofType(\App\Models\EmailTemplate::TYPE_MATTER_FIRST)->first();
+													$Template_info = \App\Support\BranchCatalogueScope::constrain(\App\Models\EmailTemplate::forMatter($list->id)->ofType(\App\Models\EmailTemplate::TYPE_MATTER_FIRST), $catalogueOfficeId ?? \App\Support\BranchCatalogueScope::resolveAdminOfficeId())->first();
 													?>
 													<a class="dropdown-item has-icon" href="{{route('adminconsole.features.matteremailtemplate.edit', [$Template_info->id, $list->id])}}">@icon('fa-edit') Edit First Email</a>
 													@else

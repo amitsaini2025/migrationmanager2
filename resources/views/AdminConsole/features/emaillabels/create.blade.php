@@ -8,7 +8,8 @@
 	<section class="section">
 		<div class="section-body">
 			<form action="{{ route('adminconsole.features.emaillabels.store') }}" name="add-email-label" autocomplete="off" enctype="multipart/form-data" method="POST">
-			@csrf 
+			@csrf
+			@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="row">   
 					<div class="col-12 col-md-12 col-lg-12">
 						<div class="card">

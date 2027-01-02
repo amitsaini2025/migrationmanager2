@@ -3,6 +3,8 @@
 namespace App\Services\Chatbot;
 
 use App\Models\ChatbotFaq;
+use App\Support\BranchCatalogueScope;
+use App\Support\BranchOffice;
 use Illuminate\Support\Collection;
 
 class ChatbotKnowledgeMatcher
@@ -13,6 +15,7 @@ class ChatbotKnowledgeMatcher
     public function __construct(
         private readonly ?Collection $inMemoryFaqs = null,
     ) {}
+
     /** @var array<int, string> */
     private const STOPWORDS = [
         'what', 'when', 'where', 'which', 'that', 'this', 'with', 'from', 'your',
@@ -35,7 +38,7 @@ class ChatbotKnowledgeMatcher
             return null;
         }
 
-        if ($this->inMemoryFaqs === null && ! ChatbotFaq::query()->exists()) {
+        if ($this->inMemoryFaqs === null && ! BranchCatalogueScope::constrain(ChatbotFaq::query(), $this->faqOfficeId())->exists()) {
             return null;
         }
 
@@ -57,11 +60,13 @@ class ChatbotKnowledgeMatcher
 
             if ($best === null) {
                 $best = ['faq' => $faq, 'confidence' => $confidence];
+
                 continue;
             }
 
             if ($confidence > $best['confidence'] + 0.01) {
                 $best = ['faq' => $faq, 'confidence' => $confidence];
+
                 continue;
             }
 
@@ -91,8 +96,6 @@ class ChatbotKnowledgeMatcher
         ];
     }
 
-
-
     private function normalize(string $text): string
     {
         $text = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text) ?? ''), 'UTF-8');
@@ -103,10 +106,15 @@ class ChatbotKnowledgeMatcher
     /** @return Collection<int, ChatbotFaq> */
     private function faqRecordsFromDatabase(): Collection
     {
-        return ChatbotFaq::query()
+        return BranchCatalogueScope::constrain(ChatbotFaq::query(), $this->faqOfficeId())
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
+    }
+
+    private function faqOfficeId(): ?int
+    {
+        return BranchCatalogueScope::resolveStaffOfficeId() ?? BranchOffice::melbourneId();
     }
 
     private function signalScore(string $norm, ?string $signals): float

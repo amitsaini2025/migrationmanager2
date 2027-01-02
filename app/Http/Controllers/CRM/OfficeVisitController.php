@@ -14,6 +14,7 @@ use App\Models\Lead;
 use App\Models\Notification;
 use App\Models\Staff;
 use App\Services\OfficeVisitNotificationService;
+use App\Support\BranchOffice;
 use App\Support\LeadMigrateInviteChannels;
 use App\Support\NotificationUrl;
 use Auth;
@@ -124,6 +125,12 @@ class OfficeVisitController extends Controller
                 return redirect()->back()->with('error', 'Selected assignee does not exist.');
             }
 
+            $staff = Auth::user();
+            $staff = $staff instanceof Staff ? $staff : null;
+            if (! BranchOffice::viewerCanInspectAllCheckIns($staff)) {
+                $officeId = (int) (BranchOffice::checkInOfficeIdForStaff($staff) ?? $officeId);
+            }
+
             // Verify office exists
             $officeExists = Branch::where('id', $officeId)->exists();
             if (! $officeExists) {
@@ -221,6 +228,10 @@ class OfficeVisitController extends Controller
     public function getcheckin(Request $request)
     {
         $CheckinLog = CheckinLog::where('id', '=', $request->id)->first();
+
+        if ($CheckinLog && ! $this->viewerCanAccessVisit($CheckinLog)) {
+            $CheckinLog = null;
+        }
 
         if ($CheckinLog) {
             ob_start();
@@ -494,6 +505,13 @@ class OfficeVisitController extends Controller
 
     public function update_visit_comment(Request $request)
     {
+        $visit = CheckinLog::query()->find($request->id);
+        if (! $visit || ! $this->viewerCanAccessVisit($visit)) {
+            echo json_encode(['status' => false, 'message' => 'Visit not found.']);
+
+            return;
+        }
+
         $objs = new CheckinHistory;
         $objs->subject = 'has commented';
         $objs->created_by = Auth::user()->id;
@@ -513,6 +531,11 @@ class OfficeVisitController extends Controller
     public function change_assignee(Request $request)
     {
         $objs = CheckinLog::find($request->id);
+        if (! $objs || ! $this->viewerCanAccessVisit($objs)) {
+            echo json_encode(['status' => false, 'message' => 'Visit not found.']);
+
+            return;
+        }
         $objs->user_id = $request->assinee;
 
         $saved = $objs->save();
@@ -547,7 +570,7 @@ class OfficeVisitController extends Controller
         ]);
 
         $visit = CheckinLog::query()->find((int) $validated['id']);
-        if (! $visit) {
+        if (! $visit || ! $this->viewerCanAccessVisit($visit)) {
             return response()->json([
                 'status' => false,
                 'message' => 'Visit not found.',
@@ -640,7 +663,7 @@ class OfficeVisitController extends Controller
         ]);
 
         $visit = CheckinLog::query()->find((int) $validated['id']);
-        if (! $visit) {
+        if (! $visit || ! $this->viewerCanAccessVisit($visit)) {
             return response()->json([
                 'status' => false,
                 'message' => 'Visit not found.',
@@ -724,6 +747,11 @@ class OfficeVisitController extends Controller
     public function attend_session(Request $request)
     {
         $obj = CheckinLog::find($request->id);
+        if (! $obj || ! $this->viewerCanAccessVisit($obj)) {
+            echo json_encode(['status' => false, 'message' => 'Visit not found.']);
+
+            return;
+        }
         $obj->sesion_start = date('Y-m-d H:i');
         $obj->wait_time = $request->waitcountdata;
 
@@ -738,8 +766,10 @@ class OfficeVisitController extends Controller
 
         if ($saved && (int) $request->waitingtype !== 1) {
             $sender = Auth::user();
-            if ($sender instanceof Staff) {
-                $receiverId = (int) config('constants.reception_user_id', 36730);
+            $receiverId = (int) (BranchOffice::receptionStaffIdForOffice(
+                BranchOffice::resolvedCheckInOfficeId($obj->office)
+            ) ?? 0);
+            if ($sender instanceof Staff && $receiverId > 0) {
                 $this->officeVisitNotifications->upsert(
                     $obj,
                     $receiverId,
@@ -779,6 +809,11 @@ class OfficeVisitController extends Controller
     public function complete_session(Request $request)
     {
         $obj = CheckinLog::find($request->id);
+        if (! $obj || ! $this->viewerCanAccessVisit($obj)) {
+            echo json_encode(['status' => false, 'message' => 'Visit not found.']);
+
+            return;
+        }
         $obj->sesion_end = date('Y-m-d H:i');
         $obj->attend_time = $request->attendcountdata;
         $obj->status = 1;
@@ -835,7 +870,7 @@ class OfficeVisitController extends Controller
         $checkinId = (int) $request->query('checkin', 0);
         if ($checkinId > 0) {
             $target = CheckinLog::query()->find($checkinId);
-            if ($target) {
+            if ($target && $this->viewerCanAccessVisit($target)) {
                 $correctTab = match ((int) $target->status) {
                     2 => 'attending',
                     1 => 'completed',
@@ -851,10 +886,7 @@ class OfficeVisitController extends Controller
         }
 
         $officeId = $this->officeFilterFromRequest($request);
-        $query = CheckinLog::where('status', '=', $status)->forOfficeVisitViewer();
-        if ($officeId !== null) {
-            $query->where('office', '=', $officeId);
-        }
+        $query = CheckinLog::where('status', '=', $status)->forOfficeVisitViewer($officeId);
         if ($checkinId > 0) {
             $query->where('id', $checkinId);
         }
@@ -876,20 +908,31 @@ class OfficeVisitController extends Controller
                     ? FrontDeskCheckIn::publicCheckInLogIds($checkinLogIds)
                     : [],
                 'visitNotesByLogId' => FrontDeskCheckIn::visitNotesForCheckinLogs($checkinLogIds),
+                'canInspectAllCheckInBranches' => BranchOffice::viewerCanInspectAllCheckIns(
+                    Auth::user() instanceof Staff ? Auth::user() : null
+                ),
+                'viewerCheckInOfficeId' => $officeId,
             ]
         ));
     }
 
     private function officeFilterFromRequest(Request $request): ?int
     {
-        if (! $request->has('office')) {
-            return null;
-        }
-        $office = $request->input('office');
-        if (trim((string) $office) === '') {
-            return null;
-        }
+        $staff = Auth::user();
 
-        return (int) $office;
+        return BranchOffice::checkInOfficeFilterForViewer(
+            $staff instanceof Staff ? $staff : null,
+            $request->input('office')
+        );
+    }
+
+    private function viewerCanAccessVisit(CheckinLog $visit): bool
+    {
+        $staff = Auth::user();
+
+        return BranchOffice::viewerCanAccessCheckInOffice(
+            $staff instanceof Staff ? $staff : null,
+            $visit->office
+        );
     }
 }

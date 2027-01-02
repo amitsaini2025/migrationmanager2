@@ -26,7 +26,7 @@ Do these in this order. Tick an item only when it is done on the live CRM. Local
 
 ### Then, before walls
 
-9. [ ] Set up Adelaide as its own firm: staff, principal, teams, mailbox, SMS, templates, invoice header.
+9. [ ] Copy the current catalogues onto Melbourne, then set up Adelaide as its own firm: staff, principal, teams, mailbox, SMS, templates, invoice header.
 10. [ ] Set up Sydney as its own firm: staff, principal, teams, mailbox, SMS, templates, invoice header.
 11. [ ] Split dual-branch clients into one client file per branch.
 12. [ ] Lock Adelaide accounting run-off: wall date, who can post to the old book, and how run-off fees appear on the monthly report.
@@ -37,14 +37,15 @@ Do these in this order. Tick an item only when it is done on the live CRM. Local
 
 15. [ ] Freeze the old Adelaide accounting book. Open new Adelaide accounts for new work. Keep old Adelaide clients and money on the previous arrangement until those matters finish.
 16. [ ] Switch on branch walls on lists, search, files, emails, inbox, SMS, accounts, dashboards, and exports.
-17. [ ] Make Super Admin and principal access branch-only.
+17. [ ] Switch on calendar walls. Each branch sees only its own calendars, booking lists, and check-in. Melbourne cannot see Adelaide or Sydney calendars. Adelaide cannot see Melbourne or Sydney calendars. Sydney cannot see Melbourne or Adelaide calendars.
+18. [ ] Make Super Admin and principal access branch-only.
 
 ### After walls
 
-18. [ ] Freeze monthly reports on the Melbourne-time month close, then decide the earnings base and platform fee.
-19. [ ] Build the transfer inbox.
-20. [ ] Build basic-detail import.
-21. [ ] Look at the client portal later. Keep the current shared portal for now. The portal is already matter-wise.
+19. [ ] Freeze monthly reports on the Melbourne-time month close, then decide the earnings base and platform fee.
+20. [ ] Build the transfer inbox.
+21. [ ] Build basic-detail import.
+22. [ ] Look at the client portal later. Keep the current shared portal for now. The portal is already matter-wise.
 
 ### Already done
 
@@ -204,11 +205,23 @@ Today `admins.email` is unique across the whole CRM. That check must become per 
 
 Each branch later gets its own invoice and receipt numbers, for example `MEL-INV-0001` and `ADL-INV-0001`.
 
-### Steps 15 to 17. Cutover and walls
+### Steps 15 to 18. Cutover and walls
 
 Give every staff member, lead, matter, invoice, and receipt a branch owner.
 
 Then enforce branch isolation on lists, search, files, emails, inbox, SMS, accounts, dashboards, and exports. A missed branch filter is a leak.
+
+Calendar walls go up in the same cutover. Leave the current shared calendar switcher unchanged until then.
+
+After calendar walls:
+
+- Melbourne staff see Melbourne calendars only: JRP, Education, Vijay, Ajay, and Arun
+- Adelaide staff see Adelaide calendars only: Adelaide and Adelaide Education
+- Sydney staff see Sydney calendars only, once Sydney booking is set up
+- Dashboard calendar, booking calendar, appointment lists, and consultant transfer lists follow the same branch
+- Office check-in shows that branch’s appointments only
+
+Until cutover, every staff member can still open the shared calendars.
 
 Each branch has a principal MARA agent. That person is super admin for that branch only. Under them sit admin and normal staff access.
 
@@ -224,7 +237,7 @@ These ranges are not strict yet. Staff can still set or change the branch. Until
 
 Legal CRM stays totally separate from this CRM.
 
-### Step 18. Monthly reports and platform fee
+### Step 19. Monthly reports and platform fee
 
 Each branch already records money against a matter, and the matter already has an office.
 
@@ -247,7 +260,7 @@ Month close:
 - After close, the month is frozen
 - Voids or corrections after close go on the next month
 
-### Steps 19 and 20. Transfer and basic-detail import
+### Steps 20 and 21. Transfer and basic-detail import
 
 Transfer is branch level. The owner branch approves or rejects. The receiving branch cannot browse the source CRM.
 
@@ -286,7 +299,7 @@ Client transfer checklist, draft only:
 
 Account settlement on client transfer is not locked yet. A transfer start date will be set first.
 
-### Step 21. Client portal, later
+### Step 22. Client portal, later
 
 Keep the current shared portal for now.
 
@@ -296,7 +309,7 @@ A separate portal per branch can be looked at later, if each branch needs its ow
 
 ### What must follow the branch when walls go up
 
-- Staff, teams, roles, principal
+- Staff, teams, principal
 - Leads, clients, companies, matters
 - Notes, documents, checklists, appointments
 - Family members, related files, conflict parties, merge
@@ -318,7 +331,49 @@ A separate portal per branch can be looked at later, if each branch needs its ow
 
 The client portal must still show only that branch’s client file and matters. A separate portal product is later.
 
-Can stay shared as a starting catalogue: visa types, country lists, blank templates, blank workflows. Once a branch edits a template, that copy belongs to the branch.
+Each branch keeps its own copy of:
+
+- Cost agreement DOCX files
+- CRM email templates
+- Matter first-email templates
+- Matter other-email templates
+- First-email template images
+- SMS templates
+- Email labels
+- Workflow stage checklists
+- Workflow portal task lists
+- Tags
+- Form 956 PDF template
+- Invoice header and logo, as a starting copy only
+- Chatbot FAQs
+- Agent details used on Form 956
+- Mailbox signatures, kept with that branch’s mailbox
+
+These stay shared:
+
+- Matter types
+- Workflows and stages
+- Document checklists
+- Personal document types
+- Visa document types
+- Nomination document types
+- Staff roles
+- Country lists
+- Occupation lists
+- Other lookup lists that are the same for every branch
+
+Copy commands, after the catalogue `office_id` migrations are applied:
+
+```bash
+php artisan branch:copy-melbourne-catalogues --dry-run
+php artisan branch:copy-melbourne-catalogues
+php artisan agreements:copy-melbourne-templates
+php artisan branch:copy-catalogues-from-melbourne --branch=Adelaide --dry-run
+php artisan branch:copy-catalogues-from-melbourne --branch=Sydney --dry-run
+php artisan branch:copy-catalogues-from-melbourne --all
+```
+
+`branch:copy-melbourne-catalogues` assigns the current shared rows to Melbourne and copies Melbourne files into the Melbourne folders. `branch:copy-catalogues-from-melbourne` then copies those Melbourne catalogues to Adelaide and Sydney. Mailboxes, SMS sender IDs, Hubdoc, booking, and check-in are set up by hand and are not copied.
 
 ### Later, when opening another new branch
 
@@ -367,6 +422,9 @@ Tackle these one by one:
 | Month close | Australia/Melbourne timezone. Calendar month. Close on the 1st of the next month. |
 | Transfer approval | Owner branch approves. At first only the principal MARA agent. |
 | Client portal | Keep the current shared, matter-wise portal for now. Separate portal per branch is later. |
+| Calendars | After walls, each branch sees only its own calendars. Melbourne cannot see Adelaide calendars. Adelaide cannot see Melbourne calendars. Switch this on at cutover, not during prep. |
 | Create branch today | Saves the office record only. Does not open an independent CRM. |
 | Cost agreements | Each branch has its own agreement documents. Start by copying the current Melbourne files. Later each branch edits its own copies. |
+| Branch catalogues | Each branch keeps its own email templates, SMS templates, first-email images, labels, stage checklists, portal task lists, tags, Form 956 template, invoice header, chatbot FAQs, agent details, and mailbox signatures. |
+| Shared catalogues | Matter types, workflows and stages, document checklists, personal/visa/nomination document types, staff roles, country lists, and occupation lists stay shared. |
 | Legal CRM | Totally separate from this CRM. |

@@ -16,6 +16,7 @@ class ChatbotFaq extends Model
         'question',
         'answer',
         'match_signals',
+        'office_id',
     ];
 
     protected $casts = [

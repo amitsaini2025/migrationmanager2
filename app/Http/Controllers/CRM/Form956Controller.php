@@ -12,6 +12,7 @@ use App\Models\Document;
 use App\Models\Form956;
 use App\Models\Matter;
 use App\Models\Staff;
+use App\Support\Form956TemplateLocator;
 use App\Support\StaffClientVisibility;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -186,7 +187,7 @@ class Form956Controller extends Controller
      */
     public function extractFieldNames()
     {
-        $templatePath = storage_path('app/public/form956_template.pdf');
+        $templatePath = app(Form956TemplateLocator::class)->pathForMatter(null);
 
         if (! file_exists($templatePath)) {
             return response()->json(['error' => 'PDF template not found.'], 404);
@@ -216,7 +217,9 @@ class Form956Controller extends Controller
     {
         $this->assertCanAccessForm956($form);
         $form->load(['client', 'agent']);
-        $templatePath = storage_path('app/public/form956_template.pdf');
+        $templatePath = app(Form956TemplateLocator::class)->pathForMatter(
+            $form->client_matter_id ? (int) $form->client_matter_id : null
+        );
 
         if (! file_exists($templatePath)) {
             return back()->with('error', 'PDF template not found. Please contact the administrator.');
@@ -925,7 +928,9 @@ class Form956Controller extends Controller
     {
         $this->assertCanAccessForm956($form);
         $form->load(['client', 'agent']);  // dd($form->client);
-        $templatePath = storage_path('app/public/form956_template.pdf');
+        $templatePath = app(Form956TemplateLocator::class)->pathForMatter(
+            $form->client_matter_id ? (int) $form->client_matter_id : null
+        );
 
         if (! file_exists($templatePath)) {
             return back()->with('error', 'PDF template not found. Please contact the administrator.');

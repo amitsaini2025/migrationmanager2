@@ -19,6 +19,7 @@ class WorkflowStagePortalTasklist extends Model
         'allow_client',
         'is_required',
         'sort_order',
+        'office_id',
     ];
 
     protected $attributes = [

@@ -46,6 +46,8 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\MigrateMessageAttachmentsToS3',
         '\App\Console\Commands\RetryLocalAgreementsToS3',
         '\App\Console\Commands\CopyMelbourneAgreementTemplates',
+        '\App\Console\Commands\CopyMelbourneBranchCatalogues',
+        '\App\Console\Commands\CopyCataloguesFromMelbourne',
 
         // SQL Migration Tools
         // '\App\Console\Commands\FixMySqlDumpForPostgres', // Command file does not exist

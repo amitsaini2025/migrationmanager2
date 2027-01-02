@@ -28,6 +28,7 @@ class SmsTemplate extends Model
         'is_active',
         'usage_count',
         'created_by',
+        'office_id',
     ];
 
     protected $casts = [
@@ -127,7 +128,7 @@ class SmsTemplate extends Model
         $message = $this->message;
 
         foreach ($variableValues as $key => $value) {
-            $message = str_replace('{' . $key . '}', $value, $message);
+            $message = str_replace('{'.$key.'}', $value, $message);
         }
 
         return $message;
@@ -138,7 +139,7 @@ class SmsTemplate extends Model
      */
     public function getCategoryBadgeAttribute()
     {
-        return match($this->category) {
+        return match ($this->category) {
             'verification' => 'primary',
             'reminder' => 'warning',
             'notification' => 'info',
@@ -153,7 +154,7 @@ class SmsTemplate extends Model
     public function getFormattedUsageCountAttribute()
     {
         if ($this->usage_count >= 1000) {
-            return number_format($this->usage_count / 1000, 1) . 'k';
+            return number_format($this->usage_count / 1000, 1).'k';
         }
 
         return number_format($this->usage_count);
@@ -184,6 +185,7 @@ class SmsTemplate extends Model
     public function hasAllVariables($variableValues)
     {
         $missing = $this->getMissingVariables($variableValues);
+
         return empty($missing);
     }
 
@@ -193,18 +195,18 @@ class SmsTemplate extends Model
     public function getPreviewAttribute()
     {
         $sampleData = [
-            'client_name'       => 'John Smith',
-            'first_name'        => 'John',
-            'matter_number'     => 'M2024001',
-            'appointment_date'  => '15 Oct 2025',
-            'appointment_time'  => '10:00 AM',
-            'timeslot_full'     => '10:00 AM – 10:30 AM',
-            'location'          => 'Melbourne',
-            'staff_name'        => 'Sarah',
-            'office_phone'      => '03 9602 1330',
+            'client_name' => 'John Smith',
+            'first_name' => 'John',
+            'matter_number' => 'M2024001',
+            'appointment_date' => '15 Oct 2025',
+            'appointment_time' => '10:00 AM',
+            'timeslot_full' => '10:00 AM – 10:30 AM',
+            'location' => 'Melbourne',
+            'staff_name' => 'Sarah',
+            'office_phone' => '03 9602 1330',
             'verification_code' => '123456',
-            'expiry_minutes'    => '5',
-            'invoice_number'    => 'INV-2024-001',
+            'expiry_minutes' => '5',
+            'invoice_number' => 'INV-2024-001',
         ];
 
         return $this->replaceVariables($sampleData);
@@ -224,13 +226,12 @@ class SmsTemplate extends Model
     public function getEstimatedSegmentsAttribute()
     {
         $length = $this->character_count;
-        
+
         if ($length <= 160) {
             return 1;
         }
-        
+
         // Multi-part SMS uses 153 chars per segment
         return (int) ceil($length / 153);
     }
 }
-

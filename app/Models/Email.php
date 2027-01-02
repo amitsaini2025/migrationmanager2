@@ -26,6 +26,7 @@ class Email extends Authenticatable
         'smtp_host',
         'smtp_port',
         'smtp_encryption',
+        'office_id',
     ];
 
     /**

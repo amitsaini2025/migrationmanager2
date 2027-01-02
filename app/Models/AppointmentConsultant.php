@@ -21,6 +21,7 @@ class AppointmentConsultant extends Model
         'email',
         'calendar_type',
         'location',
+        'office_id',
         'specializations',
         'is_active',
         'show_in_filter',

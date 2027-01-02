@@ -12,7 +12,7 @@ class EmailTemplate extends Model
 
     protected $table = 'email_templates';
 
-    protected $fillable = ['type', 'alias', 'matter_id', 'name', 'subject', 'description'];
+    protected $fillable = ['type', 'alias', 'matter_id', 'name', 'subject', 'description', 'office_id'];
 
     public $sortable = ['id', 'name', 'subject', 'created_at', 'updated_at'];
 

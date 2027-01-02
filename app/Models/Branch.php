@@ -31,6 +31,13 @@ class Branch extends Authenticatable
         'contact_person',
         'choose_admin',
         'principal_staff_id',
+        'invoice_legal_name',
+        'invoice_abn',
+        'invoice_email',
+        'invoice_phone',
+        'invoice_logo_path',
+        'sms_sender_id',
+        'hubdoc_email',
     ];
 
     /**

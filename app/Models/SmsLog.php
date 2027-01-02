@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Kyslik\ColumnSortable\Sortable;
 
 class SmsLog extends Model
@@ -26,6 +27,7 @@ class SmsLog extends Model
         'cost',
         'sent_at',
         'delivered_at',
+        'office_id',
     ];
 
     protected $casts = [
@@ -155,7 +157,7 @@ class SmsLog extends Model
     public function scopeThisMonth($query)
     {
         return $query->whereMonth('sent_at', now()->month)
-                     ->whereYear('sent_at', now()->year);
+            ->whereYear('sent_at', now()->year);
     }
 
     /**
@@ -187,7 +189,7 @@ class SmsLog extends Model
      */
     public function getStatusBadgeAttribute()
     {
-        return match($this->status) {
+        return match ($this->status) {
             'delivered' => 'success',
             'sent' => 'info',
             'failed' => 'danger',
@@ -201,7 +203,7 @@ class SmsLog extends Model
      */
     public function getProviderBadgeAttribute()
     {
-        return match($this->provider) {
+        return match ($this->provider) {
             'cellcast' => 'primary',
             'twilio' => 'info',
             default => 'secondary',
@@ -213,7 +215,7 @@ class SmsLog extends Model
      */
     public function getMessagePreviewAttribute()
     {
-        return \Illuminate\Support\Str::limit($this->message_content, 50);
+        return Str::limit($this->message_content, 50);
     }
 
     /**
@@ -221,7 +223,6 @@ class SmsLog extends Model
      */
     public function getFormattedCostAttribute()
     {
-        return '$' . number_format($this->cost, 2);
+        return '$'.number_format($this->cost, 2);
     }
 }
-

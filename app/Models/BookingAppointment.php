@@ -34,6 +34,7 @@ class BookingAppointment extends Model
         'timeslot_full',
         'duration_minutes',
         'location',
+        'office_id',
         'inperson_address',
         'meeting_type',
         'preferred_language',

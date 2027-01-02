@@ -3,10 +3,10 @@
 namespace App\Models;
 
 use App\Helpers\IconHelper;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class EmailLabel extends Model
 {
@@ -35,6 +35,7 @@ class EmailLabel extends Model
         'icon',
         'description',
         'is_active',
+        'office_id',
     ];
 
     protected $casts = [
@@ -55,7 +56,7 @@ class EmailLabel extends Model
     public function emailLogs(): BelongsToMany
     {
         return $this->belongsToMany(EmailLog::class, 'email_label_email_log', 'email_label_id', 'email_log_id')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 
     /**
@@ -133,9 +134,9 @@ class EmailLabel extends Model
      */
     public function scopeForUser($query, $userId)
     {
-        return $query->where(function($q) use ($userId) {
+        return $query->where(function ($q) use ($userId) {
             $q->where('user_id', $userId)
-              ->orWhereNull('user_id'); // Include system labels
+                ->orWhereNull('user_id'); // Include system labels
         });
     }
 }

@@ -324,4 +324,33 @@
         visibility: visible;
     }
 }
+
+@media (max-width: 576px) {
+    .todo-task-item {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .todo-task-content {
+        flex: 1 1 calc(100% - 36px);
+    }
+
+    .todo-task-title {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+    }
+
+    .todo-task-meta,
+    .task-client-info {
+        flex-wrap: wrap;
+    }
+
+    .todo-task-actions {
+        flex: 1 1 100%;
+        padding-left: 32px;
+        justify-content: flex-start;
+    }
+}
 </style>

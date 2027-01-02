@@ -512,7 +512,47 @@
         flex-direction: column;
     }
 
+    .dashboard-calendar-header-right,
+    .dashboard-calendar-stats {
+        width: 100%;
+    }
+
+    .dashboard-calendar-stats {
+        justify-content: space-between;
+    }
+
+    .dashboard-cal-stat {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
     .dashboard-calendar-types {
-        padding: 10px 16px;
+        padding: 10px 12px;
+    }
+
+    .dashboard-calendar-wrapper {
+        padding: 8px;
+        height: 420px;
+        max-height: 420px;
+    }
+
+    .dashboard-upcoming-panel {
+        padding: 14px 12px 12px;
+        height: 360px;
+        max-height: 360px;
+    }
+}
+
+@media (max-width: 576px) {
+    .dashboard-calendar-container .fc-header-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+    }
+
+    .dashboard-calendar-container .fc-toolbar-chunk {
+        display: flex;
+        justify-content: center;
     }
 }

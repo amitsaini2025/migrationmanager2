@@ -54,7 +54,14 @@ body[data-crm-layout="dashboard"] .main-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
     margin-bottom: var(--dash-section-gap, 30px);
+}
+
+.header-title-section {
+    min-width: 0;
+    flex: 1 1 auto;
 }
 
 .header h1 {
@@ -744,12 +751,15 @@ body[data-crm-layout="dashboard"] .main-footer {
     font-size: 0.875rem;
 }
 
-.search-box i {
+.search-box i,
+.search-box svg,
+.search-box svg.lucide {
     position: absolute;
     right: 1rem;
     top: 50%;
     transform: translateY(-50%);
     color: var(--text-muted-color);
+    pointer-events: none;
 }
 
 .stage-select {
@@ -1114,14 +1124,49 @@ body[data-crm-layout="dashboard"] .main-footer {
     }
 }
 
+@media (max-width: 992px) {
+    body[data-crm-layout="dashboard"] {
+        overflow-x: hidden;
+        overflow-y: auto;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    body[data-crm-layout="dashboard"] .main-content,
+    body[data-crm-layout="dashboard"].sidebar-mini .main-content {
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 12px !important;
+    }
+}
+
 @media (max-width: 768px) {
     .main-content {
         margin-left: 0;
         width: 100%;
     }
 
-    .header h1 {
-        font-size: 1.5em;
+    .header {
+        align-items: center;
+    }
+
+    .header h1,
+    .header-title-section h1 {
+        font-size: 1.25rem;
+        white-space: nowrap;
+    }
+
+    .header-actions {
+        width: auto;
+        margin-left: auto;
+        align-self: center;
+    }
+
+    .header-actions .action-btn {
+        flex: 0 0 auto;
+        width: auto;
     }
 
     .kpi-cards {
@@ -1148,6 +1193,7 @@ body[data-crm-layout="dashboard"] .main-footer {
     .search-box,
     .stage-select {
         width: 100%;
+        min-width: 0;
     }
 
     .filter-button,
@@ -1185,6 +1231,11 @@ body[data-crm-layout="dashboard"] .main-footer {
 }
 
 @media (max-width: 576px) {
+    .header-title-section h1,
+    .header h1 {
+        white-space: normal;
+    }
+
     .kpi-cards {
         grid-template-columns: 1fr;
     }
@@ -1202,8 +1253,9 @@ body[data-crm-layout="dashboard"] .main-footer {
     }
 
     .header {
-        flex-direction: column;
-        align-items: flex-start;
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
     }
 }
 

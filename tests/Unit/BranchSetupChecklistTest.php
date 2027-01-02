@@ -42,7 +42,7 @@ class BranchSetupChecklistTest extends TestCase
     }
 
     #[Test]
-    public function melbourne_mara_is_complete_when_principal_and_legacy_setup_exist(): void
+    public function melbourne_mara_is_complete_when_legacy_setup_exist(): void
     {
         config(['services.cellcast.sender_id' => 'BANSALIMMI']);
 
@@ -54,7 +54,7 @@ class BranchSetupChecklistTest extends TestCase
     }
 
     #[Test]
-    public function melbourne_mara_is_asked_when_principal_is_missing(): void
+    public function melbourne_mara_is_complete_when_principal_is_missing(): void
     {
         config(['services.cellcast.sender_id' => 'BANSALIMMI']);
         DB::table('branches')->where('id', 6)->update(['principal_staff_id' => null]);
@@ -63,9 +63,7 @@ class BranchSetupChecklistTest extends TestCase
         DB::table('emails')->insert(['email' => 'melbourne@example.test', 'status' => 1, 'office_id' => 6]);
         DB::table('appointment_consultants')->insert(['name' => 'Melbourne Consultant', 'location' => 'melbourne', 'office_id' => 6]);
 
-        $missing = collect((new BranchSetupChecklist)->missingItems($staff))->pluck('key')->all();
-
-        $this->assertSame(['principal'], $missing);
+        $this->assertSame([], (new BranchSetupChecklist)->missingItems($staff));
     }
 
     #[Test]
@@ -74,7 +72,7 @@ class BranchSetupChecklistTest extends TestCase
         $staff = $this->makeStaff(2, 10, 1);
         $missing = collect((new BranchSetupChecklist)->missingItems($staff))->pluck('key')->all();
 
-        $this->assertContains('principal', $missing);
+        $this->assertNotContains('principal', $missing);
         $this->assertContains('invoice', $missing);
         $this->assertContains('mailbox', $missing);
         $this->assertContains('sms', $missing);

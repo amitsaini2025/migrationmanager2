@@ -39,6 +39,7 @@ class BranchSetupController extends Controller
         return view('crm.branch-setup', [
             'branch' => $branch,
             'missing' => $missing,
+            'missingKeys' => array_column($missing, 'key'),
             'principalCandidates' => BranchOffice::principalCandidates(
                 $branch?->id ? (int) $branch->id : null,
                 $branch?->principal_staff_id ? (int) $branch->principal_staff_id : null

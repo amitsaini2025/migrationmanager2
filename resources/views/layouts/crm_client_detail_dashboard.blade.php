@@ -710,6 +710,49 @@
                 min-width: auto;
             }
         }
+
+        /* Small screens: keep nav icons, search, and profile on-canvas without collapsing the left column to 0. */
+        @media (max-width: 992px) {
+            .main-topbar {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) auto !important;
+                grid-template-areas:
+                    "left right"
+                    "center center" !important;
+                height: auto !important;
+                min-height: 56px !important;
+                gap: 8px !important;
+                padding: 8px 10px !important;
+            }
+            .main-topbar .topbar-left {
+                grid-area: left;
+                min-width: 0 !important;
+                overflow-x: auto;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+            }
+            .main-topbar .topbar-left::-webkit-scrollbar {
+                display: none;
+            }
+            .topbar-left .icon-group {
+                flex-wrap: nowrap !important;
+                gap: 4px !important;
+                width: max-content;
+            }
+            .main-topbar .topbar-center {
+                grid-area: center;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            .main-topbar .topbar-right {
+                grid-area: right;
+                gap: 6px !important;
+            }
+            .topbar-center .topbar-search {
+                width: 100% !important;
+            }
+        }
     </style>
     @stack('styles')
 </head>
@@ -787,6 +830,7 @@
         $(document).ready(function () {
             $('.js-data-example-ajaxccsearch').mmSelect({
                 closeOnSelect: true,
+                placeholder: 'Search',
                 minimumInputLength: 2,
                 ajax: {
                     url: '{{URL::to('/clients/get-allclients')}}',

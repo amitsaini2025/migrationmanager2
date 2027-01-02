@@ -29,10 +29,6 @@ class BranchSetupChecklist
         $missing = [];
         $melbourne = $this->isMelbourne($branch);
 
-        if (! $this->hasPrincipal($branch)) {
-            $missing[] = ['key' => 'principal', 'label' => 'Principal MARA agent'];
-        }
-
         if (! $melbourne && ! $this->filled($branch->address ?? null)) {
             $missing[] = ['key' => 'address', 'label' => 'Branch address'];
         }
@@ -98,17 +94,6 @@ class BranchSetupChecklist
         }
 
         return Branch::query()->find($officeId);
-    }
-
-    private function hasPrincipal(Branch $branch): bool
-    {
-        if (! Schema::hasColumn('branches', 'principal_staff_id')) {
-            return false;
-        }
-
-        $principalId = (int) ($branch->principal_staff_id ?? 0);
-
-        return $principalId > 0 && BranchOffice::isValidPrincipal($principalId, (int) $branch->id);
     }
 
     private function hasInvoiceHeader(Branch $branch, bool $melbourne): bool

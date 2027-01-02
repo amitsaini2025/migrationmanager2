@@ -618,7 +618,9 @@
 }
 
 .toast {
-    min-width: 300px;
+    min-width: 0;
+    max-width: calc(100vw - 24px);
+    width: min(360px, calc(100vw - 24px));
     padding: 15px 20px;
     background: white;
     border-radius: 8px;
@@ -693,11 +695,13 @@
     }
     
     .header-actions {
-        width: 100%;
+        width: auto;
+        margin-left: auto;
     }
     
     .action-btn {
-        flex: 1;
+        flex: 0 0 auto;
+        width: auto;
         justify-content: center;
     }
     
@@ -740,8 +744,8 @@
 
     /* Popover styling - matching action page */
     .popover {
-        max-width: 600px !important;
-        width: 600px !important;
+        max-width: min(600px, calc(100vw - 24px)) !important;
+        width: min(600px, calc(100vw - 24px)) !important;
         border-radius: 10px !important;
         box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12) !important;
         border: none !important;
@@ -958,6 +962,12 @@
         font-size: 12px;
         margin-top: 5px;
         display: block;
+    }
+}
+
+@media (max-width: 576px) {
+    .popover .modern-popover-content {
+        grid-template-columns: 1fr !important;
     }
 }
 </style>

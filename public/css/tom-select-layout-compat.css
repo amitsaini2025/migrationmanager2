@@ -1,5 +1,21 @@
 /* Tom Select layout helpers (.ts-wrapper / .ts-control) */
 
+/* Keep the visually hidden native select from widening small screens. */
+select.ts-hidden-accessible,
+.tomselected.ts-hidden-accessible {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  max-width: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
 /*
  * Opaque dropdown panels (all Tom Select instances)
  * tom-select.bootstrap5.min.css uses var(--bs-body-bg) / var(--bs-tertiary-bg).

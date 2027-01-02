@@ -45,13 +45,40 @@ class BranchSetupPromptTest extends TestCase
     #[Test]
     public function sydney_mara_can_open_the_setup_page(): void
     {
+        DB::table('branches')->where('id', 10)->update([
+            'address' => '1 George Street',
+            'phone' => '0290000000',
+            'sms_sender_id' => 'SYDNEYCRM',
+            'hubdoc_email' => 'hubdoc.sydney@example.test',
+        ]);
+        DB::table('emails')->insert([
+            'email' => 'sydney@example.test',
+            'status' => 1,
+            'office_id' => 10,
+        ]);
+        DB::table('teams')->insert([
+            'name' => 'Sydney Team',
+            'office_id' => 10,
+        ]);
+        DB::table('appointment_consultants')->insert([
+            'name' => 'Sydney Consultant',
+            'location' => 'sydney',
+            'office_id' => 10,
+        ]);
+
         $staff = $this->makeStaff(1, 1);
 
         $this->actingAs($staff, 'admin')
             ->get(route('branch-setup.show'))
             ->assertOk()
             ->assertSee('Complete SYDNEY setup')
-            ->assertSee('Principal MARA agent');
+            ->assertSee('Invoice header')
+            ->assertSee('name="invoice_legal_name"', false)
+            ->assertSee('Principal MARA agent')
+            ->assertSee('Optional for now')
+            ->assertDontSee('name="sms_sender_id"', false)
+            ->assertDontSee('name="address"', false)
+            ->assertDontSee('Sender mailbox');
     }
 
     #[Test]
@@ -61,7 +88,6 @@ class BranchSetupPromptTest extends TestCase
 
         $this->actingAs($staff, 'admin')
             ->post(route('branch-setup.update'), [
-                'principal_staff_id' => 1,
                 'address' => '1 George Street',
                 'city' => 'Sydney',
                 'state' => 'NSW',
@@ -85,6 +111,35 @@ class BranchSetupPromptTest extends TestCase
     }
 
     #[Test]
+    public function melbourne_mara_can_open_dashboard_without_principal(): void
+    {
+        config(['services.cellcast.sender_id' => 'BANSALIMMI']);
+
+        DB::table('branches')->insert([
+            'id' => 6,
+            'office_name' => 'MELBOURNE',
+            'principal_staff_id' => null,
+            'address' => 'Level 8, 278 Collins Street',
+        ]);
+        DB::table('emails')->insert([
+            'email' => 'melbourne@example.test',
+            'status' => 1,
+            'office_id' => 6,
+        ]);
+        DB::table('appointment_consultants')->insert([
+            'name' => 'Melbourne Consultant',
+            'location' => 'melbourne',
+            'office_id' => 6,
+        ]);
+
+        $staff = $this->makeStaff(1, 2, 6);
+
+        $response = $this->actingAs($staff, 'admin')->get('/dashboard');
+
+        $this->assertNotEquals(route('branch-setup.show'), $response->headers->get('Location'));
+    }
+
+    #[Test]
     public function non_mara_staff_can_open_dashboard_without_setup_prompt(): void
     {
         $staff = $this->makeStaff(0, 1);
@@ -94,7 +149,7 @@ class BranchSetupPromptTest extends TestCase
         $this->assertNotEquals(route('branch-setup.show'), $response->headers->get('Location'));
     }
 
-    private function makeStaff(int $isMigrationAgent, int $id): Staff
+    private function makeStaff(int $isMigrationAgent, int $id, int $officeId = 10): Staff
     {
         DB::table('staff')->insert([
             'id' => $id,
@@ -104,7 +159,7 @@ class BranchSetupPromptTest extends TestCase
             'password' => Hash::make('password'),
             'status' => 1,
             'role' => 16,
-            'office_id' => 10,
+            'office_id' => $officeId,
             'is_migration_agent' => $isMigrationAgent,
         ]);
 

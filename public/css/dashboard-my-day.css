@@ -276,6 +276,29 @@ button.my-day-add-btn:hover {
     .my-day-activity-kpis { grid-template-columns: 1fr 1fr; }
 }
 
+@media (max-width: 576px) {
+    .my-day-head {
+        align-items: flex-start;
+    }
+
+    .my-day-stamp {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .my-day-hours {
+        max-width: calc(100% - 44px);
+    }
+
+    .my-day-activity-kpis {
+        grid-template-columns: 1fr;
+    }
+
+    .my-day-eod-head {
+        align-items: flex-start;
+    }
+}
+
 .my-day-card {
     background: var(--my-day-surface);
     border: 1px solid var(--my-day-line);

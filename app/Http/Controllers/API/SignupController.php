@@ -53,19 +53,13 @@ class SignupController extends BaseController
             $data['country_code'] ?? null
         );
 
-        // Unique phone: check admins and client_contacts
-        if (Admin::where('phone', $phoneNormalized)->exists()) {
-            return $this->sendError('phone number is already exist', ['phone' => ['phone number is already exist']], 422);
-        }
-        if (ClientContact::where('phone', $phoneNormalized)->exists()) {
+        $signupOfficeId = BranchOffice::melbourneId();
+
+        if (Admin::phoneIsTaken($phoneNormalized, null, false, $signupOfficeId)) {
             return $this->sendError('phone number is already exist', ['phone' => ['phone number is already exist']], 422);
         }
 
-        // Unique email: check admins and client_emails
-        if (Admin::whereRaw('LOWER(email) = ?', [$email])->exists()) {
-            return $this->sendError('Email is already exist', ['email' => ['Email is already exist']], 422);
-        }
-        if (ClientEmail::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+        if (Admin::emailIsTaken($email, null, false, $signupOfficeId)) {
             return $this->sendError('Email is already exist', ['email' => ['Email is already exist']], 422);
         }
 

@@ -821,13 +821,10 @@ trait ClientCrmFollowups
     public function checkEmail(Request $request)
     {
         $email = $request->input('email');
+        $staff = Auth::user();
+        $officeId = BranchOffice::defaultOfficeIdForStaff($staff instanceof Staff ? $staff : null);
 
-        // Check if email exists in the database
-        $exists = DB::table('client_emails')->where('email', $email)->exists();
-
-        $exists_admin = DB::table('admins')->where('email', $email)->exists();
-
-        if ($exists || $exists_admin) {
+        if (Admin::emailIsTaken((string) $email, null, false, $officeId)) {
             return response()->json(['status' => 'exists']);
         } else {
             return response()->json(['status' => 'available']);
@@ -837,12 +834,10 @@ trait ClientCrmFollowups
     public function checkContact(Request $request)
     {
         $contact = $request->input('phone');
+        $staff = Auth::user();
+        $officeId = BranchOffice::defaultOfficeIdForStaff($staff instanceof Staff ? $staff : null);
 
-        // Check if the contact number exists in the client_contacts table
-        $exists = DB::table('client_contacts')->where('phone', $contact)->exists();
-        $exists_admin = DB::table('admins')->where('phone', $contact)->exists();
-
-        if ($exists || $exists_admin) {
+        if (Admin::phoneIsTaken((string) $contact, null, false, $officeId)) {
             return response()->json(['status' => 'exists']);
         } else {
             return response()->json(['status' => 'available']);

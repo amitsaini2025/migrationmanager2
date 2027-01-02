@@ -1006,7 +1006,7 @@ class ClientPortalController extends Controller
             $validator = Validator::make($request->all(), [
                 'first_name' => 'sometimes|string|max:255',
                 'last_name' => 'sometimes|string|max:255',
-                'email' => ['sometimes', 'email', 'max:255', 'unique:admins,email,' . $clientId],
+                'email' => ['sometimes', 'email', 'max:255'],
                 'phone' => 'sometimes|string|max:255',
                 'address' => 'sometimes|string|max:500',
                 'city' => 'sometimes|string|max:255',
@@ -1035,6 +1035,17 @@ class ClientPortalController extends Controller
                     'success' => false,
                     'message' => 'Client not found'
                 ], 404);
+            }
+
+            if ($request->filled('email')) {
+                $record = Admin::query()->find($clientId);
+                if (Admin::emailIsTaken((string) $request->input('email'), $clientId, false, Admin::uniquenessOfficeIdsForRecord($record))) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Validation failed',
+                        'errors' => ['email' => ['The email has already been taken.']],
+                    ], 422);
+                }
             }
 
             // Prepare update data (post_code maps to DB column 'zip')

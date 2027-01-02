@@ -1855,13 +1855,11 @@ class CRMUtilityController extends Controller
 
     public function checkclientexist(Request $request)
     {
+        $staff = Auth::user();
+        $officeId = BranchOffice::defaultOfficeIdForStaff($staff instanceof Staff ? $staff : null);
+
         if ($request->type == 'email') {
-            $clientexists = Admin::query()->where('email', '=', $request->vl, 'and')->whereIn('type', ['client', 'lead'], 'and', false)->exists();
-            if ($clientexists) {
-                echo 1;
-            } else {
-                echo 0;
-            }
+            echo Admin::emailIsTaken((string) $request->vl, null, false, $officeId) ? 1 : 0;
         } elseif ($request->type == 'clientid') {
             $clientexists = Admin::query()->where('client_id', '=', $request->vl, 'and')->whereIn('type', ['client', 'lead'], 'and', false)->exists();
             if ($clientexists) {
@@ -1870,12 +1868,7 @@ class CRMUtilityController extends Controller
                 echo 0;
             }
         } else {
-            $clientexists = Admin::query()->where('phone', '=', $request->vl, 'and')->whereIn('type', ['client', 'lead'], 'and', false)->exists();
-            if ($clientexists) {
-                echo 1;
-            } else {
-                echo 0;
-            }
+            echo Admin::phoneIsTaken((string) $request->vl, null, false, $officeId) ? 1 : 0;
         }
     }
 

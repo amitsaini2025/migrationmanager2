@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Kyslik\ColumnSortable\Sortable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -512,16 +513,163 @@ class Admin extends Authenticatable
     }
 
     /**
+     * Keep a query on one branch. Leads follow office_id. Clients follow matter offices.
+     * Records with no working branch default to Melbourne.
+     *
+     * @param  Builder<Admin>|\Illuminate\Database\Query\Builder  $query
+     * @return Builder<Admin>|\Illuminate\Database\Query\Builder
+     */
+    public static function constrainToOffice($query, ?int $officeId)
+    {
+        if (! Schema::hasColumn((new static)->getTable(), 'office_id')) {
+            return $query;
+        }
+
+        $officeId = BranchOffice::officeIdOrMelbourne($officeId);
+        if ($officeId === null) {
+            return $query;
+        }
+
+        $melbourneId = BranchOffice::melbourneId();
+        $isMelbourne = $melbourneId !== null && $officeId === $melbourneId;
+        $workingIds = BranchOffice::workingOfficeIds();
+
+        return $query->where(function ($officeQuery) use ($officeId, $isMelbourne, $workingIds): void {
+            $officeQuery->where(function ($leadQuery) use ($officeId, $isMelbourne, $workingIds): void {
+                $leadQuery->where(function ($typeQuery): void {
+                    $typeQuery->where('type', 'lead')->orWhereNull('type')->orWhereNotIn('type', ['client', 'lead']);
+                })->where(function ($leadOffice) use ($officeId, $isMelbourne, $workingIds): void {
+                    $leadOffice->where('office_id', $officeId);
+                    if ($isMelbourne) {
+                        $leadOffice->orWhereNull('office_id')->orWhere('office_id', 0);
+                        if ($workingIds !== []) {
+                            $leadOffice->orWhereNotIn('office_id', $workingIds);
+                        }
+                    }
+                });
+            })->orWhere(function ($clientQuery) use ($officeId, $isMelbourne, $workingIds): void {
+                $clientQuery->where('type', 'client');
+                $clientQuery->where(function ($membership) use ($officeId, $isMelbourne, $workingIds): void {
+                    if (Schema::hasTable('client_matters') && Schema::hasColumn('client_matters', 'office_id')) {
+                        $membership->whereExists(function ($exists) use ($officeId): void {
+                            $exists->selectRaw('1')
+                                ->from('client_matters')
+                                ->whereColumn('client_matters.client_id', 'admins.id')
+                                ->where('client_matters.office_id', $officeId);
+                        });
+                    }
+
+                    $membership->orWhere(function ($noWorkingMatter) use ($officeId, $isMelbourne, $workingIds): void {
+                        if (Schema::hasTable('client_matters') && Schema::hasColumn('client_matters', 'office_id')) {
+                            $noWorkingMatter->whereNotExists(function ($exists) use ($workingIds): void {
+                                $exists->selectRaw('1')
+                                    ->from('client_matters')
+                                    ->whereColumn('client_matters.client_id', 'admins.id');
+                                if ($workingIds !== []) {
+                                    $exists->whereIn('client_matters.office_id', $workingIds);
+                                }
+                            });
+                        }
+
+                        $noWorkingMatter->where(function ($clientOffice) use ($officeId, $isMelbourne, $workingIds): void {
+                            $clientOffice->where('office_id', $officeId);
+                            if ($isMelbourne) {
+                                $clientOffice->orWhereNull('office_id')->orWhere('office_id', 0);
+                                if ($workingIds !== []) {
+                                    $clientOffice->orWhereNotIn('office_id', $workingIds);
+                                }
+                            }
+                        });
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * Offices that own this client or lead for uniqueness checks.
+     *
+     * @return list<int>
+     */
+    public static function uniquenessOfficeIdsForRecord(?self $record, mixed $fallbackOfficeId = null): array
+    {
+        if ($record !== null && ($record->type ?? '') === 'client' && Schema::hasTable('client_matters') && Schema::hasColumn('client_matters', 'office_id')) {
+            $matterOfficeIds = ClientMatter::query()
+                ->where('client_id', $record->id)
+                ->whereNotNull('office_id')
+                ->pluck('office_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => BranchOffice::isWorkingOfficeId($id))
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($matterOfficeIds !== []) {
+                return $matterOfficeIds;
+            }
+        }
+
+        $resolved = BranchOffice::officeIdOrMelbourne($record?->office_id ?? $fallbackOfficeId);
+
+        return $resolved !== null ? [$resolved] : [];
+    }
+
+    /**
+     * @param  int|list<int>|null  $officeId
+     * @return list<int>
+     */
+    public static function uniquenessOfficeIds(int|array|null $officeId): array
+    {
+        if (! Schema::hasColumn((new static)->getTable(), 'office_id')) {
+            return [];
+        }
+
+        $rawIds = is_array($officeId) ? $officeId : [$officeId];
+        $resolved = [];
+        foreach ($rawIds as $id) {
+            $office = BranchOffice::officeIdOrMelbourne($id);
+            if ($office !== null) {
+                $resolved[] = $office;
+            }
+        }
+
+        return array_values(array_unique($resolved));
+    }
+
+    /**
+     * @param  Builder<Admin>|\Illuminate\Database\Query\Builder  $query
+     * @param  list<int>  $officeIds
+     */
+    private static function constrainUniquenessQueryToOffices($query, array $officeIds): void
+    {
+        if ($officeIds === []) {
+            return;
+        }
+
+        $query->where(function ($officeQuery) use ($officeIds): void {
+            foreach ($officeIds as $index => $officeId) {
+                $method = $index === 0 ? 'where' : 'orWhere';
+                $officeQuery->{$method}(function ($inner) use ($officeId): void {
+                    self::constrainToOffice($inner, $officeId);
+                });
+            }
+        });
+    }
+
+    /**
      * Whether this email is already stored on another client/lead (admins.email or client_emails).
      *
      * @param  bool  $onlyActiveRecords  When true, ignore archived / soft-deleted owners.
+     * @param  int|list<int>|null  $officeId  Limit the check to these branches. Null defaults to Melbourne.
      */
-    public static function emailIsTaken(string $email, ?int $excludeAdminId = null, bool $onlyActiveRecords = false): bool
+    public static function emailIsTaken(string $email, ?int $excludeAdminId = null, bool $onlyActiveRecords = false, int|array|null $officeId = null): bool
     {
         $normalized = self::normalizeEmailForUniqueness($email);
         if ($normalized === '') {
             return false;
         }
+
+        $officeIds = self::uniquenessOfficeIds($officeId);
 
         $admins = static::query()
             ->whereRaw("LOWER(TRIM(COALESCE(email, ''))) = ?", [$normalized]);
@@ -531,20 +679,22 @@ class Admin extends Authenticatable
         if ($excludeAdminId !== null) {
             $admins->where('id', '!=', $excludeAdminId);
         }
+        self::constrainUniquenessQueryToOffices($admins, $officeIds);
         if ($admins->exists()) {
             return true;
         }
 
         $extras = ClientEmail::query()
             ->whereRaw("LOWER(TRIM(COALESCE(email, ''))) = ?", [$normalized]);
-        if ($onlyActiveRecords) {
-            $extras->whereExists(function ($q): void {
-                $q->selectRaw('1')
-                    ->from('admins')
-                    ->whereColumn('admins.id', 'client_emails.client_id');
+        $extras->whereExists(function ($q) use ($onlyActiveRecords, $officeIds): void {
+            $q->selectRaw('1')
+                ->from('admins')
+                ->whereColumn('admins.id', 'client_emails.client_id');
+            if ($onlyActiveRecords) {
                 self::constrainToActiveCrmRecords($q);
-            });
-        }
+            }
+            self::constrainUniquenessQueryToOffices($q, $officeIds);
+        });
         if ($excludeAdminId !== null) {
             $extras->where('client_id', '!=', $excludeAdminId);
         }
@@ -556,8 +706,9 @@ class Admin extends Authenticatable
      * Whether this phone is already stored on another client/lead (admins.phone or client_contacts).
      *
      * @param  bool  $onlyActiveRecords  When true, ignore archived / soft-deleted owners.
+     * @param  int|list<int>|null  $officeId  Limit the check to these branches. Null defaults to Melbourne.
      */
-    public static function phoneIsTaken(string $phone, ?int $excludeAdminId = null, bool $onlyActiveRecords = false): bool
+    public static function phoneIsTaken(string $phone, ?int $excludeAdminId = null, bool $onlyActiveRecords = false, int|array|null $officeId = null): bool
     {
         $digits = self::normalizePhoneDigitsForUniqueness($phone);
         if ($digits === '') {
@@ -565,6 +716,7 @@ class Admin extends Authenticatable
         }
 
         $expr = self::phoneDigitsSqlExpression('phone');
+        $officeIds = self::uniquenessOfficeIds($officeId);
 
         $admins = static::query()->whereRaw($expr.' = ?', [$digits]);
         if ($onlyActiveRecords) {
@@ -573,19 +725,21 @@ class Admin extends Authenticatable
         if ($excludeAdminId !== null) {
             $admins->where('id', '!=', $excludeAdminId);
         }
+        self::constrainUniquenessQueryToOffices($admins, $officeIds);
         if ($admins->exists()) {
             return true;
         }
 
         $contacts = ClientContact::query()->whereRaw($expr.' = ?', [$digits]);
-        if ($onlyActiveRecords) {
-            $contacts->whereExists(function ($q): void {
-                $q->selectRaw('1')
-                    ->from('admins')
-                    ->whereColumn('admins.id', 'client_contacts.client_id');
+        $contacts->whereExists(function ($q) use ($onlyActiveRecords, $officeIds): void {
+            $q->selectRaw('1')
+                ->from('admins')
+                ->whereColumn('admins.id', 'client_contacts.client_id');
+            if ($onlyActiveRecords) {
                 self::constrainToActiveCrmRecords($q);
-            });
-        }
+            }
+            self::constrainUniquenessQueryToOffices($q, $officeIds);
+        });
         if ($excludeAdminId !== null) {
             $contacts->where('client_id', '!=', $excludeAdminId);
         }
@@ -692,26 +846,37 @@ class Admin extends Authenticatable
 
     /**
      * Find a personal client/lead by normalized phone, then email.
+     *
+     * @param  int|list<int>|null  $officeId
      */
-    public static function findPersonalClientOrLeadByNormalizedContact(?string $phone, ?string $email): ?self
+    public static function findPersonalClientOrLeadByNormalizedContact(?string $phone, ?string $email, int|array|null $officeId = null): ?self
     {
         $phone = trim((string) $phone);
         $email = trim((string) $email);
+        $officeIds = self::uniquenessOfficeIds($officeId);
 
         if ($phone !== '') {
             $digits = self::normalizePhoneDigitsForUniqueness($phone);
             if ($digits !== '') {
                 $expr = self::phoneDigitsSqlExpression('phone');
-                $person = static::query()
+                $personQuery = static::query()
                     ->whereIn('type', ['client', 'lead'])
                     ->where('is_company', false)
-                    ->whereRaw($expr.' = ?', [$digits])
-                    ->first();
+                    ->whereRaw($expr.' = ?', [$digits]);
+                self::constrainUniquenessQueryToOffices($personQuery, $officeIds);
+                $person = $personQuery->first();
                 if ($person) {
                     return $person;
                 }
 
-                $contact = ClientContact::query()->whereRaw($expr.' = ?', [$digits])->first();
+                $contactQuery = ClientContact::query()->whereRaw($expr.' = ?', [$digits]);
+                $contactQuery->whereExists(function ($q) use ($officeIds): void {
+                    $q->selectRaw('1')
+                        ->from('admins')
+                        ->whereColumn('admins.id', 'client_contacts.client_id');
+                    self::constrainUniquenessQueryToOffices($q, $officeIds);
+                });
+                $contact = $contactQuery->first();
                 if ($contact) {
                     $person = static::query()->find($contact->client_id);
                     if ($person && ! ($person->is_company ?? false) && in_array($person->type ?? '', ['client', 'lead'], true)) {
@@ -724,18 +889,25 @@ class Admin extends Authenticatable
         if ($email !== '') {
             $normalized = self::normalizeEmailForUniqueness($email);
             if ($normalized !== '') {
-                $person = static::query()
+                $personQuery = static::query()
                     ->whereIn('type', ['client', 'lead'])
                     ->where('is_company', false)
-                    ->whereRaw("LOWER(TRIM(COALESCE(email, ''))) = ?", [$normalized])
-                    ->first();
+                    ->whereRaw("LOWER(TRIM(COALESCE(email, ''))) = ?", [$normalized]);
+                self::constrainUniquenessQueryToOffices($personQuery, $officeIds);
+                $person = $personQuery->first();
                 if ($person) {
                     return $person;
                 }
 
-                $row = ClientEmail::query()
-                    ->whereRaw("LOWER(TRIM(COALESCE(email, ''))) = ?", [$normalized])
-                    ->first();
+                $emailQuery = ClientEmail::query()
+                    ->whereRaw("LOWER(TRIM(COALESCE(email, ''))) = ?", [$normalized]);
+                $emailQuery->whereExists(function ($q) use ($officeIds): void {
+                    $q->selectRaw('1')
+                        ->from('admins')
+                        ->whereColumn('admins.id', 'client_emails.client_id');
+                    self::constrainUniquenessQueryToOffices($q, $officeIds);
+                });
+                $row = $emailQuery->first();
                 if ($row) {
                     $person = static::query()->find($row->client_id);
                     if ($person && ! ($person->is_company ?? false) && in_array($person->type ?? '', ['client', 'lead'], true)) {

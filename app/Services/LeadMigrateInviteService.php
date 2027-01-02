@@ -65,7 +65,7 @@ class LeadMigrateInviteService
             ];
         }
 
-        if (Admin::emailIsTaken($email, null, true)) {
+        if (Admin::emailIsTaken($email, null, true, $this->inviteOfficeId($sentBy))) {
             return [
                 'success' => false,
                 'message' => 'Email already exist in our crm. Pls try other.',
@@ -127,7 +127,7 @@ class LeadMigrateInviteService
             ];
         }
 
-        if (Admin::phoneIsTaken($national, null, true)) {
+        if (Admin::phoneIsTaken($national, null, true, $this->inviteOfficeId($sentBy))) {
             return [
                 'success' => false,
                 'message' => 'Contact number already exist in our crm. Pls try other.',
@@ -265,13 +265,15 @@ class LeadMigrateInviteService
                 ]);
             }
 
-            if (Admin::emailIsTaken($email, null, true)) {
+            $inviteOfficeId = $this->inviteOfficeId($locked->sent_by !== null ? (int) $locked->sent_by : null);
+
+            if (Admin::emailIsTaken($email, null, true, $inviteOfficeId)) {
                 throw ValidationException::withMessages([
                     'email' => ['Email already exist in our crm. Pls try other.'],
                 ]);
             }
 
-            if (Admin::phoneIsTaken($phoneNational, null, true)) {
+            if (Admin::phoneIsTaken($phoneNational, null, true, $inviteOfficeId)) {
                 throw ValidationException::withMessages([
                     'phone' => ['Contact number already exist in our crm. Pls try other.'],
                 ]);
@@ -518,6 +520,13 @@ class LeadMigrateInviteService
         }
 
         return null;
+    }
+
+    private function inviteOfficeId(?int $sentBy): ?int
+    {
+        $staff = $sentBy !== null ? Staff::query()->find($sentBy) : null;
+
+        return BranchOffice::defaultOfficeIdForStaff($staff);
     }
 
     private function resolveDefaultOfficeId(): ?int

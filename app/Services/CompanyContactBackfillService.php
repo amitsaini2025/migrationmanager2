@@ -373,7 +373,7 @@ class CompanyContactBackfillService
         }
         $company->save();
 
-        if (isset($changes['phone']) && blank($admin->phone) && ! Admin::phoneIsTaken($changes['phone'], $admin->id)) {
+        if (isset($changes['phone']) && blank($admin->phone) && ! Admin::phoneIsTaken($changes['phone'], $admin->id, false, Admin::uniquenessOfficeIdsForRecord($admin))) {
             $admin->phone = $changes['phone'];
             $admin->contact_type = $admin->contact_type ?: 'Mobile';
             $admin->country_code = $admin->country_code ?: '61';
@@ -387,7 +387,7 @@ class CompanyContactBackfillService
                 ],
             );
         }
-        if (isset($changes['email']) && Admin::isInternalPlaceholderEmail($admin->email) && ! Admin::emailIsTaken($changes['email'], $admin->id)) {
+        if (isset($changes['email']) && Admin::isInternalPlaceholderEmail($admin->email) && ! Admin::emailIsTaken($changes['email'], $admin->id, false, Admin::uniquenessOfficeIdsForRecord($admin))) {
             $admin->email = $changes['email'];
             $admin->email_type = $admin->email_type ?: 'Business';
             ClientEmail::query()->firstOrCreate(

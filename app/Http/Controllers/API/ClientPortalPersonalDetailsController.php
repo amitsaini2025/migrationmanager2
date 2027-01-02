@@ -587,32 +587,13 @@ class ClientPortalPersonalDetailsController extends Controller
                             // For new Personal phones or updating to Personal type, check uniqueness
                             if (!empty($phoneNumber)) {
                                 // Check uniqueness in admins table (excluding current client)
-                                $phoneExistsInAdmins = DB::table('admins')
-                                    ->where('phone', $phoneNumber)
-                                    ->where(function($query) use ($countryCode) {
-                                        if (!empty($countryCode)) {
-                                            $query->where('country_code', $countryCode);
-                                        } else {
-                                            $query->whereNull('country_code')->orWhere('country_code', '');
-                                        }
-                                    })
-                                    ->where('id', '!=', $clientId)
-                                    ->exists();
-                                
-                                // Check uniqueness in client_contacts table (excluding current client's contacts)
-                                $phoneExistsInContacts = DB::table('client_contacts')
-                                    ->where('phone', $phoneNumber)
-                                    ->where(function($query) use ($countryCode) {
-                                        if (!empty($countryCode)) {
-                                            $query->where('country_code', $countryCode);
-                                        } else {
-                                            $query->whereNull('country_code')->orWhere('country_code', '');
-                                        }
-                                    })
-                                    ->where('client_id', '!=', $clientId)
-                                    ->exists();
-                                
-                                if ($phoneExistsInAdmins || $phoneExistsInContacts) {
+                                $record = Admin::query()->find($clientId);
+                                if (Admin::phoneIsTaken(
+                                    (string) $phoneNumber,
+                                    $clientId,
+                                    false,
+                                    Admin::uniquenessOfficeIdsForRecord($record)
+                                )) {
                                     $validator->errors()->add(
                                         "phones.{$index}.phone",
                                         "This Personal phone number already exists in the system. Personal phone numbers must be unique."
@@ -7486,19 +7467,13 @@ class ClientPortalPersonalDetailsController extends Controller
                             // For new Personal emails or updating to Personal type, check uniqueness
                             if (!empty($emailAddress)) {
                                 // Check uniqueness in admins table (excluding current client)
-                                $normalizedEmail = strtolower(trim($emailAddress));
-                                $emailExistsInAdmins = DB::table('admins')
-                                    ->where(DB::raw('LOWER(TRIM(email))'), '=', $normalizedEmail)
-                                    ->where('id', '!=', $clientId)
-                                    ->exists();
-                                
-                                // Check uniqueness in client_emails table (excluding current client's emails)
-                                $emailExistsInEmails = DB::table('client_emails')
-                                    ->where(DB::raw('LOWER(TRIM(email))'), '=', $normalizedEmail)
-                                    ->where('client_id', '!=', $clientId)
-                                    ->exists();
-                                
-                                if ($emailExistsInAdmins || $emailExistsInEmails) {
+                                $record = Admin::query()->find($clientId);
+                                if (Admin::emailIsTaken(
+                                    (string) $emailAddress,
+                                    $clientId,
+                                    false,
+                                    Admin::uniquenessOfficeIdsForRecord($record)
+                                )) {
                                     $validator->errors()->add(
                                         "emails.{$index}.email",
                                         "This Personal email address already exists in the system. Personal emails must be unique."

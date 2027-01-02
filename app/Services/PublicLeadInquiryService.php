@@ -402,10 +402,13 @@ class PublicLeadInquiryService
 
     public function assertEmailUniqueForUpdate(int $id, string $email): void
     {
-        $exists = Admin::query()
-            ->where('id', '!=', $id)
-            ->where('email', $email)
-            ->exists();
+        $record = Admin::query()->find($id);
+        $exists = Admin::emailIsTaken(
+            $email,
+            $id,
+            false,
+            Admin::uniquenessOfficeIdsForRecord($record, BranchOffice::melbourneId())
+        );
         if ($exists) {
             throw ValidationException::withMessages([
                 'email' => [__('This email is already in use. Please use the email on file or contact us.')],

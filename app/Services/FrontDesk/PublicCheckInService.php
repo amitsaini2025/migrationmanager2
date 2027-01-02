@@ -164,7 +164,7 @@ class PublicCheckInService
         $timestamp = time();
         $errors = [];
 
-        if (Admin::phoneIsTaken($phone)) {
+        if (Admin::phoneIsTaken($phone, null, false, $officeId)) {
             if (Admin::normalizePhoneDigitsForUniqueness($phone) === '4444444444') {
                 $phone = '4444444444_'.$timestamp;
             } else {
@@ -172,7 +172,7 @@ class PublicCheckInService
             }
         }
 
-        if ($email !== null && Admin::emailIsTaken($email)) {
+        if ($email !== null && Admin::emailIsTaken($email, null, false, $officeId)) {
             if (Admin::normalizeEmailForUniqueness($email) === 'demo@gmail.com') {
                 $email = 'demo_'.$timestamp.'@gmail.com';
             } else {

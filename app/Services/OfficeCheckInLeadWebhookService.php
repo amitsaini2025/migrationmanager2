@@ -61,7 +61,7 @@ class OfficeCheckInLeadWebhookService
         $phone = trim((string) ($payload['phone'] ?? ''));
 
         return DB::transaction(function () use ($payload, $email, $phone): array {
-            if ($this->alreadyExists($email, $phone)) {
+            if ($this->alreadyExists($email, $phone, BranchOffice::officeIdFromCheckInPayload($payload))) {
                 return [
                     'created' => false,
                     'reason' => 'exists',
@@ -135,14 +135,14 @@ class OfficeCheckInLeadWebhookService
         });
     }
 
-    private function alreadyExists(string $email, string $phone): bool
+    private function alreadyExists(string $email, string $phone, ?int $officeId): bool
     {
-        if ($email !== '' && Admin::emailIsTaken($email)) {
+        if ($email !== '' && Admin::emailIsTaken($email, null, false, $officeId)) {
             return true;
         }
 
         foreach (self::phoneLookupVariants($phone) as $variant) {
-            if (Admin::phoneIsTaken($variant)) {
+            if (Admin::phoneIsTaken($variant, null, false, $officeId)) {
                 return true;
             }
         }

@@ -489,7 +489,11 @@ class LeadController extends Controller
 
             // For company leads: find existing person by phone/email and auto-associate as contact person
             if ($isCompany && (empty($requestData['contact_person_id']) || $requestData['contact_person_id'] === '')) {
-                $matchedPerson = Admin::findPersonalClientOrLeadByNormalizedContact($primaryPhone, $primaryEmail);
+                $matchedPerson = Admin::findPersonalClientOrLeadByNormalizedContact(
+                    $primaryPhone,
+                    $primaryEmail,
+                    isset($requestData['office_id']) ? (int) $requestData['office_id'] : null
+                );
                 if ($matchedPerson) {
                     $request->merge([
                         'contact_person_id' => $matchedPerson->id,
@@ -613,8 +617,10 @@ class LeadController extends Controller
 
             if (! $isCompany) {
                 // Validate uniqueness for phone number (personal leads only)
+                $leadOfficeId = isset($requestData['office_id']) ? (int) $requestData['office_id'] : null;
+
                 if ($primaryPhone) {
-                    if (Admin::phoneIsTaken($primaryPhone)) {
+                    if (Admin::phoneIsTaken($primaryPhone, null, false, $leadOfficeId)) {
                         if (Admin::normalizePhoneDigitsForUniqueness($primaryPhone) === '4444444444') {
                             $primaryPhone = '4444444444_'.$timestamp;
                             $phoneModified = true;
@@ -627,7 +633,7 @@ class LeadController extends Controller
 
                 // Validate uniqueness for email address (personal leads only)
                 if ($primaryEmail) {
-                    if (Admin::emailIsTaken($primaryEmail)) {
+                    if (Admin::emailIsTaken($primaryEmail, null, false, $leadOfficeId)) {
                         if (Admin::normalizeEmailForUniqueness($primaryEmail) === 'demo@gmail.com') {
                             $primaryEmail = 'demo_'.$timestamp.'@gmail.com';
                             $emailModified = true;
@@ -681,7 +687,7 @@ class LeadController extends Controller
                 // For company leads with duplicate email: use placeholder for admin record (admins.email has unique constraint)
                 $adminEmail = $primaryEmail;
                 if ($isCompany && $primaryEmail) {
-                    if (Admin::emailIsTaken($primaryEmail)) {
+                    if (Admin::emailIsTaken($primaryEmail, null, false, isset($requestData['office_id']) ? (int) $requestData['office_id'] : null)) {
                         $companySlug = preg_replace('/[^a-z0-9]/i', '_', substr($requestData['company_name'] ?? 'company', 0, 50));
                         $adminEmail = 'company_lead_'.$companySlug.'_'.$timestamp.'@lead.internal';
                         Log::info('Company lead: using placeholder email for admin record: '.$adminEmail);
@@ -1051,10 +1057,12 @@ class LeadController extends Controller
         $phoneModifiedFlags = []; // Track which phone indices were modified
         $emailModifiedFlags = []; // Track which email indices were modified
 
+        $leadOfficeId = (int) $requestData['office_id'];
+
         // Check for duplicate phones (excluding current lead) - with universal number handling
         foreach ($requestData['phone'] as $index => $phone) {
             if (! empty($phone)) {
-                if (Admin::phoneIsTaken($phone, (int) $id)) {
+                if (Admin::phoneIsTaken($phone, (int) $id, false, $leadOfficeId)) {
                     if (Admin::normalizePhoneDigitsForUniqueness($phone) === '4444444444') {
                         $requestData['phone'][$index] = '4444444444_'.$timestamp;
                         $phoneModifiedFlags[$index] = true;
@@ -1071,7 +1079,7 @@ class LeadController extends Controller
         // Check for duplicate emails (excluding current lead) - with universal number handling
         foreach ($requestData['email'] as $index => $email) {
             if (! empty($email)) {
-                if (Admin::emailIsTaken($email, (int) $id)) {
+                if (Admin::emailIsTaken($email, (int) $id, false, $leadOfficeId)) {
                     if (Admin::normalizeEmailForUniqueness($email) === 'demo@gmail.com') {
                         $requestData['email'][$index] = 'demo_'.$timestamp.'@gmail.com';
                         $emailModifiedFlags[$index] = true;
@@ -1392,10 +1400,13 @@ class LeadController extends Controller
     {
         $email = (string) $request->input('email', '');
         $excludeId = $request->input('id');
+        $excludeAdminId = $excludeId !== null && $excludeId !== '' ? (int) $excludeId : null;
 
         $taken = $email !== '' && Admin::emailIsTaken(
             $email,
-            $excludeId !== null && $excludeId !== '' ? (int) $excludeId : null
+            $excludeAdminId,
+            false,
+            $this->uniquenessOfficeIdsFromRequest($request, $excludeAdminId)
         );
 
         return response()->json([
@@ -1412,10 +1423,13 @@ class LeadController extends Controller
     {
         $contact = (string) $request->input('contact', '');
         $excludeId = $request->input('id');
+        $excludeAdminId = $excludeId !== null && $excludeId !== '' ? (int) $excludeId : null;
 
         $taken = $contact !== '' && Admin::phoneIsTaken(
             $contact,
-            $excludeId !== null && $excludeId !== '' ? (int) $excludeId : null
+            $excludeAdminId,
+            false,
+            $this->uniquenessOfficeIdsFromRequest($request, $excludeAdminId)
         );
 
         return response()->json([
@@ -1438,7 +1452,11 @@ class LeadController extends Controller
             return response()->json(['found' => false, 'person' => null]);
         }
 
-        $matchedPerson = Admin::findPersonalClientOrLeadByNormalizedContact($phone, $email);
+        $officeId = $request->filled('office_id')
+            ? (int) $request->input('office_id')
+            : BranchOffice::defaultOfficeIdForStaff(Auth::user() instanceof Staff ? Auth::user() : null);
+
+        $matchedPerson = Admin::findPersonalClientOrLeadByNormalizedContact($phone, $email, $officeId);
 
         if (! $matchedPerson) {
             return response()->json(['found' => false, 'person' => null]);
@@ -1921,5 +1939,28 @@ class LeadController extends Controller
             return redirect()->route('leads.index')
                 ->with('error', $message);
         }
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function uniquenessOfficeIdsFromRequest(Request $request, ?int $excludeAdminId): array
+    {
+        if ($request->filled('office_id')) {
+            return Admin::uniquenessOfficeIds((int) $request->input('office_id'));
+        }
+
+        if ($excludeAdminId !== null) {
+            $record = Admin::query()->find($excludeAdminId);
+            if ($record) {
+                return Admin::uniquenessOfficeIdsForRecord($record);
+            }
+        }
+
+        $staff = Auth::user();
+
+        return Admin::uniquenessOfficeIds(
+            BranchOffice::defaultOfficeIdForStaff($staff instanceof Staff ? $staff : null)
+        );
     }
 }

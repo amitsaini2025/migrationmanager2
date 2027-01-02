@@ -37,6 +37,7 @@ use App\Services\MergeClientRecordsService;
 use App\Support\ActionTaskGroup;
 use App\Support\AppointmentActivityDescription;
 use App\Support\NoteDescriptionHtml;
+use App\Support\BranchOffice;
 use App\Support\StaffClientVisibility;
 use App\Support\WorkflowAssignment;
 use App\Services\LegalCrm\LegalCrmApiClient;
@@ -371,10 +372,12 @@ trait CreatesClients
                 ->withInput();
         }
 
+        $createOfficeId = BranchOffice::defaultOfficeIdForStaff(Auth::user() instanceof Staff ? Auth::user() : null);
+
         // Check if at least one email is unique (not already in database)
         $hasUniqueEmail = false;
         foreach ($validated['email'] as $email) {
-            if (!empty($email) && !Admin::where('email', $email)->exists()) {
+            if (!empty($email) && !Admin::emailIsTaken($email, null, false, $createOfficeId)) {
                 $hasUniqueEmail = true;
                 break;
             }
@@ -399,7 +402,7 @@ trait CreatesClients
             if (!empty($phone)) {
                 $countryCode = $validated['country_code'][$index] ?? '';
                 $fullPhone = $countryCode . $phone;
-                if (!Admin::where('phone', $fullPhone)->exists()) {
+                if (!Admin::phoneIsTaken($fullPhone, null, false, $createOfficeId)) {
                     $hasUniquePhone = true;
                     break;
                 }
@@ -484,7 +487,7 @@ trait CreatesClients
 
                         // Check for duplicate email and handle special case
                 if ($lastEmail) {
-                    if (Admin::where('email', $lastEmail)->exists()) {
+                    if (Admin::emailIsTaken($lastEmail, null, false, $createOfficeId)) {
                         // Special case: allow demo@gmail.com to be duplicated with timestamp
                         if ($lastEmail === 'demo@gmail.com') {
                             // Add timestamp to local part (before @ symbol)
@@ -501,7 +504,7 @@ trait CreatesClients
 
         // Check for duplicate phone and handle special case
         if ($lastPhone) {
-            if (Admin::where('phone', $lastPhone)->exists()) {
+            if (Admin::phoneIsTaken($lastPhone, null, false, $createOfficeId)) {
                 // Special case: allow 4444444444 to be duplicated with timestamp
                 if ($lastPhone === '4444444444') {
                     $modifiedPhone = $lastPhone . '_' . $timestamp;
@@ -584,6 +587,9 @@ trait CreatesClients
             $client->type = $validated['type'];
             // Staff id for lead list visibility (restrictLeadListQuery) and assignment; same for clients
             $client->user_id = $currentUserId;
+            if (Schema::hasColumn('admins', 'office_id')) {
+                $client->office_id = $createOfficeId;
+            }
 
             $client->dob_verify_document = $requestData['dob_verify_document'];
 

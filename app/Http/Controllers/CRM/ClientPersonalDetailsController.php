@@ -881,13 +881,22 @@ class ClientPersonalDetailsController extends Controller
             $requestData = $request->all(); // dd($requestData);
             $this->validate($request, [
                 'first_name' => 'required|max:255',
-                'email' => 'required|max:255|unique:admins,email,'.$requestData['id'],
-                'phone' => 'required|max:255|unique:admins,phone,'.$requestData['id'],
+                'email' => 'required|max:255',
+                'phone' => 'required|max:255',
                 'client_id' => 'required|max:255|unique:admins,client_id,'.$requestData['id'],
             ]);
 
             if (! empty($requestData['id'])) {
                 $this->ensureCrmRecordAccess((int) $requestData['id']);
+            }
+
+            $recordForUniqueness = Admin::query()->find((int) $requestData['id']);
+            $uniquenessOfficeIds = Admin::uniquenessOfficeIdsForRecord($recordForUniqueness);
+            if (Admin::emailIsTaken((string) $requestData['email'], (int) $requestData['id'], false, $uniquenessOfficeIds)) {
+                return redirect()->back()->withErrors(['email' => 'The email has already been taken.'])->withInput();
+            }
+            if (Admin::phoneIsTaken((string) $requestData['phone'], (int) $requestData['id'], false, $uniquenessOfficeIds)) {
+                return redirect()->back()->withErrors(['phone' => 'The phone has already been taken.'])->withInput();
             }
 
             $related_files = '';
@@ -2817,24 +2826,18 @@ class ClientPersonalDetailsController extends Controller
 
                     // Check for duplicates across all clients and handle universal number (4444444444)
                     // Check in admins table (excluding current client)
-                    $existingPhoneInAdmins = Admin::where('phone', $phone)
-                        ->where('id', '!=', $client->id)
-                        ->first();
-
-                    // Check in client_contacts table (excluding current client and current contact)
-                    $existingPhoneInContacts = ClientContact::where('phone', $phone)
-                        ->where('country_code', $countryCode)
-                        ->where('client_id', '!=', $client->id)
-                        ->when($contactId, function ($q) use ($contactId) {
-                            return $q->where('id', '!=', $contactId);
-                        })
-                        ->first();
+                    $phoneTakenOnBranch = Admin::phoneIsTaken(
+                        $phone,
+                        (int) $client->id,
+                        false,
+                        Admin::uniquenessOfficeIdsForRecord($client)
+                    );
 
                     // If duplicate exists and it's a universal number, add timestamp
-                    if (($existingPhoneInAdmins || $existingPhoneInContacts) && $phone === '4444444444') {
+                    if ($phoneTakenOnBranch && $phone === '4444444444') {
                         $phone = $phone.'_'.$timestamp;
                         Log::info('Phone number modified to: '.$phone);
-                    } elseif ($existingPhoneInAdmins || $existingPhoneInContacts) {
+                    } elseif ($phoneTakenOnBranch) {
                         // Non-universal duplicate - check if it's within the same client (allowed)
                         $duplicateInSameClient = ClientContact::where('phone', $phone)
                             ->where('country_code', $countryCode)
@@ -2971,35 +2974,14 @@ class ClientPersonalDetailsController extends Controller
      */
     private function emailExistsOnAnotherUnarchivedClient(string $email, int $clientId, ?int $emailId = null): bool
     {
-        $existsOnAdmin = Admin::where('email', $email)
-            ->where('id', '!=', $clientId)
-            ->where(function ($q) {
-                $q->where('is_archived', 0)->orWhereNull('is_archived');
-            })
-            ->exists();
+        $record = Admin::query()->find($clientId);
 
-        if ($existsOnAdmin) {
-            return true;
-        }
-
-        $adminsTable = (new Admin)->getTable();
-        $emailsTable = (new ClientEmail)->getTable();
-
-        return ClientEmail::where('email', $email)
-            ->where('client_id', '!=', $clientId)
-            ->when($emailId, function ($q) use ($emailId) {
-                return $q->where('id', '!=', $emailId);
-            })
-            ->whereExists(function ($sub) use ($adminsTable, $emailsTable) {
-                $sub->selectRaw('1')
-                    ->from($adminsTable)
-                    ->whereColumn($adminsTable.'.id', $emailsTable.'.client_id')
-                    ->where(function ($q) use ($adminsTable) {
-                        $q->where($adminsTable.'.is_archived', 0)
-                            ->orWhereNull($adminsTable.'.is_archived');
-                    });
-            })
-            ->exists();
+        return Admin::emailIsTaken(
+            $email,
+            $clientId,
+            true,
+            Admin::uniquenessOfficeIdsForRecord($record)
+        );
     }
 
     private function saveEmailAddressesSection($request, $client)

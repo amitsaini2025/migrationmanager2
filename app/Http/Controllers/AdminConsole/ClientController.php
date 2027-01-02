@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\Redirect;
 
 use App\Models\Admin;
 use App\Models\Company;
+use App\Models\Staff;
 use App\Models\UserRole;
+use App\Support\BranchOffice;
 
 use Auth;
 
@@ -78,12 +80,17 @@ class ClientController extends Controller
 										'first_name' => 'required|max:255',
 										'last_name' => 'required|max:255',
 										'company_website' => 'required|max:255',
-										'email' => 'required|max:255|unique:admins',
+										'email' => 'required|max:255',
 										'password' => 'required|max:255',
 										'phone' => 'required|max:255'
 									  ]);
 
 			$requestData 		= 	$request->all();
+			$officeId			=	BranchOffice::defaultOfficeIdForStaff(Auth::user() instanceof Staff ? Auth::user() : null);
+			if (Admin::emailIsTaken((string) ($requestData['email'] ?? ''), null, false, $officeId)
+				|| Admin::phoneIsTaken((string) ($requestData['phone'] ?? ''), null, false, $officeId)) {
+				return Redirect::back()->withErrors(['email' => 'The email or phone has already been taken.'])->withInput();
+			}
 
 			$obj				= 	new Admin;
 			$obj->is_company	=	1;
@@ -178,7 +185,7 @@ class ClientController extends Controller
 			'first_name' => 'required|max:255',
 			'last_name' => 'required|max:255',
 			'company_website' => 'required|max:255',
-			'email' => 'required|max:255|unique:admins,email,'.$id,
+			'email' => 'required|max:255',
 			'password' => 'required|max:255',
 			'phone' => 'required|max:255'
 		]);
@@ -186,6 +193,11 @@ class ClientController extends Controller
 		$obj = Admin::find($id);
 		if (!$obj) {
 			return redirect()->route('adminconsole.system.clients.clientlist')->with('error', 'Client Not Found');
+		}
+
+		$officeIds = Admin::uniquenessOfficeIdsForRecord($obj);
+		if (Admin::emailIsTaken((string) ($requestData['email'] ?? ''), (int) $obj->id, false, $officeIds)) {
+			return Redirect::back()->withErrors(['email' => 'The email has already been taken.'])->withInput();
 		}
 
 		$obj->first_name = @$requestData['first_name'];

@@ -7,11 +7,11 @@ use App\Http\Requests\UpdateBranchSetupRequest;
 use App\Models\Email;
 use App\Models\Staff;
 use App\Models\Team;
+use App\Support\BranchBookingCalendar;
 use App\Support\BranchOffice;
 use App\Support\BranchSetupChecklist;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -132,25 +132,10 @@ class BranchSetupController extends Controller
             return;
         }
 
-        $location = strtolower(trim((string) $branch->office_name));
-        if (! in_array($location, ['melbourne', 'adelaide', 'sydney'], true)) {
-            $location = 'melbourne';
-        }
-
-        $row = [
-            'name' => $validated['consultant_name'],
-            'email' => $validated['consultant_email'] ?? null,
-            'calendar_type' => 'ajay',
-            'location' => $location,
-            'is_active' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ];
-
-        if (Schema::hasColumn('appointment_consultants', 'office_id')) {
-            $row['office_id'] = $branch->id;
-        }
-
-        DB::table('appointment_consultants')->insert($row);
+        BranchBookingCalendar::createForOffice(
+            (int) $branch->id,
+            (string) $validated['consultant_name'],
+            isset($validated['consultant_email']) ? (string) $validated['consultant_email'] : null
+        );
     }
 }

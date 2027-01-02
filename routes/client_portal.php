@@ -218,10 +218,16 @@ Route::controller(BookingAppointmentsController::class)
             ->name('appointments.json')
             ->whereNumber('id');
 
+        // Branch calendars
+        Route::get('/calendars', [\App\Http\Controllers\CRM\BookingCalendarsController::class, 'index'])
+            ->name('calendars.index');
+        Route::post('/calendars', [\App\Http\Controllers\CRM\BookingCalendarsController::class, 'store'])
+            ->name('calendars.store');
+
         // Calendar Views (by type)
         Route::get('/calendar/{type}', 'calendar')
             ->name('appointments.calendar')
-            ->whereIn('type', ['paid', 'jrp', 'education', 'tourist', 'adelaide', 'adelaide_education', 'ajay', 'arun']);
+            ->where('type', '[A-Za-z0-9_]+');
 
         // Update Actions
         Route::post('/appointments/{id}/update-status', 'updateStatus')

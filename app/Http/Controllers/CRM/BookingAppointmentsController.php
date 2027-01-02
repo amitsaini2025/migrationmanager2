@@ -10,6 +10,7 @@ use App\Models\AppointmentConsultant;
 use App\Models\AppointmentSyncLog;
 use App\Models\BookingAppointment;
 use App\Models\ClientMatter;
+use App\Models\Staff;
 use App\Services\BansalAppointmentSync\AppointmentSyncService;
 use App\Services\BansalAppointmentSync\BansalApiClient;
 use App\Services\BansalAppointmentSync\BansalAppointmentRecoveryService;
@@ -21,9 +22,11 @@ use App\Services\StaffPersonalCalendarFeedService;
 use App\Support\AppointmentActivityDescription;
 use App\Support\BansalSchedulingServiceType;
 use App\Support\BookingAppointmentStatus;
+use App\Support\BranchBookingCalendar;
 use App\Support\StaffClientVisibility;
 use Carbon\Carbon;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -56,6 +59,36 @@ class BookingAppointmentsController extends Controller
     protected function assertBookingAppointmentAccess(BookingAppointment $appointment): void
     {
         StaffClientVisibility::abortUnlessMayAccessBookingAppointment($appointment);
+
+        if (! BranchBookingCalendar::appointmentBelongsToOffice($appointment, $this->viewerOfficeId())) {
+            abort(403, 'Unauthorized');
+        }
+    }
+
+    protected function viewerOfficeId(): ?int
+    {
+        $staff = Auth::user();
+
+        return BranchBookingCalendar::officeIdForStaff($staff instanceof Staff ? $staff : null);
+    }
+
+    /**
+     * @param  Builder<BookingAppointment>  $query
+     */
+    protected function scopeAppointmentsToViewerOffice($query): void
+    {
+        BranchBookingCalendar::constrainAppointments($query, $this->viewerOfficeId());
+    }
+
+    /**
+     * @return Builder<AppointmentConsultant>
+     */
+    protected function viewerConsultantsQuery()
+    {
+        $query = AppointmentConsultant::query();
+        BranchBookingCalendar::constrainConsultants($query, $this->viewerOfficeId());
+
+        return $query;
     }
 
     /**
@@ -64,6 +97,7 @@ class BookingAppointmentsController extends Controller
     public function index(Request $request)
     {
         $query = BookingAppointment::with(['client', 'consultant']);
+        $this->scopeAppointmentsToViewerOffice($query);
 
         // Apply filters
         if ($request->filled('status')) {
@@ -134,12 +168,14 @@ class BookingAppointmentsController extends Controller
 
         // List filter: all active consultants; labels use crm_display_label (e.g. Employer Sponsored Calendar, not personal names)
         $calendarOrder = ['jrp' => 1, 'education' => 2, 'tourist' => 3, 'adelaide' => 4, 'adelaide_education' => 5, 'ajay' => 6, 'arun' => 7];
-        $consultants = AppointmentConsultant::active()
+        $consultants = $this->viewerConsultantsQuery()
+            ->active()
             ->get()
             ->sortBy(fn ($c) => $calendarOrder[$c->calendar_type] ?? 99)
             ->values();
 
         $statsBase = BookingAppointment::query();
+        $this->scopeAppointmentsToViewerOffice($statsBase);
 
         // Calculate statistics (same visibility as list)
         $stats = [
@@ -160,11 +196,14 @@ class BookingAppointmentsController extends Controller
     public function getAppointments(Request $request)
     {
         $query = BookingAppointment::with(['client', 'consultant']);
+        $this->scopeAppointmentsToViewerOffice($query);
 
         // Filter by calendar type (consultant type)
         if ($request->filled('type')) {
-            $query->whereHas('consultant', function ($q) use ($request) {
+            $officeId = $this->viewerOfficeId();
+            $query->whereHas('consultant', function ($q) use ($request, $officeId) {
                 $q->where('calendar_type', $request->type);
+                BranchBookingCalendar::constrainConsultants($q, $officeId);
             });
         }
 
@@ -308,7 +347,8 @@ class BookingAppointmentsController extends Controller
     public function show(int $id)
     {
         $appointment = BookingAppointment::with(['client', 'consultant', 'assignedBy'])->findOrFail($id);
-        $consultants = AppointmentConsultant::active()->shownInFilter()->get();
+        $this->assertBookingAppointmentAccess($appointment);
+        $consultants = $this->viewerConsultantsQuery()->active()->shownInFilter()->get();
         $latestClientMatter = null;
 
         if ($appointment->client_id) {
@@ -340,40 +380,56 @@ class BookingAppointmentsController extends Controller
             return redirect()->route('booking.appointments.index');
         }
 
-        $validTypes = array_column(
-            app(StaffPersonalCalendarFeedService::class)->bookingCalendarTypeOptions(),
-            'key'
-        );
+        $officeId = $this->viewerOfficeId();
+        $validTypes = BranchBookingCalendar::typeKeysForOffice($officeId);
+        if ($validTypes === []) {
+            $validTypes = array_column(
+                app(StaffPersonalCalendarFeedService::class)->bookingCalendarTypeOptions($officeId),
+                'key'
+            );
+        }
 
         if (! in_array($type, $validTypes, true)) {
             abort(404);
         }
 
         $appointmentsQuery = BookingAppointment::with(['client', 'consultant'])
-            ->where(function ($query) use ($type) {
-                $query->whereHas('consultant', function ($q) use ($type) {
+            ->where(function ($query) use ($type, $officeId) {
+                $query->whereHas('consultant', function ($q) use ($type, $officeId) {
                     $q->where('calendar_type', $type);
-                })->orWhereNull('consultant_id');
+                    BranchBookingCalendar::constrainConsultants($q, $officeId);
+                })->orWhere(function ($unassigned) use ($officeId) {
+                    $unassigned->whereNull('consultant_id');
+                    BranchBookingCalendar::constrainAppointments($unassigned, $officeId);
+                });
             })
             ->where('appointment_datetime', '>', Carbon::now(config('app.timezone')))
             ->orderBy('appointment_datetime');
+        $this->scopeAppointmentsToViewerOffice($appointmentsQuery);
         $appointments = $appointmentsQuery->get();
 
-        $calendarTitle = match ($type) {
-            'jrp' => 'JRP/Skill Assessment',
-            'education' => 'Education/Student Visa',
-            'tourist' => 'Vijay',
-            'adelaide' => 'Adelaide Office',
-            'adelaide_education' => 'Adelaide Education',
-            'ajay' => 'Ajay Calendar',
-            'arun' => 'Arun Calendar',
-            default => ucfirst($type)
-        };
+        $calendarTitle = BranchBookingCalendar::labelForType($officeId, $type);
+        if ($calendarTitle === ucfirst(str_replace('_', ' ', $type))) {
+            $calendarTitle = match ($type) {
+                'jrp' => 'JRP/Skill Assessment',
+                'education' => 'Education/Student Visa',
+                'tourist' => 'Vijay',
+                'adelaide' => 'Adelaide Office',
+                'adelaide_education' => 'Adelaide Education',
+                'ajay' => 'Ajay Calendar',
+                'arun' => 'Arun Calendar',
+                default => ucfirst($type)
+            };
+        }
 
-        $calendarStatsBase = function () use ($type) {
-            return BookingAppointment::query()->whereHas('consultant', function ($q2) use ($type) {
+        $calendarStatsBase = function () use ($type, $officeId) {
+            $query = BookingAppointment::query()->whereHas('consultant', function ($q2) use ($type, $officeId) {
                 $q2->where('calendar_type', $type);
+                BranchBookingCalendar::constrainConsultants($q2, $officeId);
             });
+            BranchBookingCalendar::constrainAppointments($query, $officeId);
+
+            return $query;
         };
 
         // Calculate statistics for this calendar type (same visibility as calendar events)
@@ -389,9 +445,9 @@ class BookingAppointmentsController extends Controller
 
         // Get active consultants for transfer dropdown (including Ajay calendar for transfers)
         // Use distinct() to ensure no duplicates
-        $consultants = AppointmentConsultant::active()->shownInFilter()->distinct()->get();
+        $consultants = $this->viewerConsultantsQuery()->active()->shownInFilter()->distinct()->get();
 
-        $calendarTypes = app(StaffPersonalCalendarFeedService::class)->bookingCalendarTypeOptions();
+        $calendarTypes = app(StaffPersonalCalendarFeedService::class)->bookingCalendarTypeOptions($officeId);
 
         return view('crm.booking.appointments.calendar', compact('type', 'appointments', 'calendarTitle', 'stats', 'consultants', 'calendarTypes'));
     }
@@ -655,6 +711,13 @@ class BookingAppointmentsController extends Controller
             }
 
             $newConsultant = AppointmentConsultant::find($request->consultant_id);
+            if (! BranchBookingCalendar::consultantBelongsToOffice($newConsultant, $this->viewerOfficeId())
+                || ! BranchBookingCalendar::appointmentBelongsToOffice($appointment, $this->viewerOfficeId())) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'That calendar belongs to another branch.',
+                ], 403);
+            }
             $dbYmd = $appointment->appointment_datetime
                 ? $appointment->appointment_datetime->copy()->timezone('Australia/Melbourne')->format('Y-m-d')
                 : null;
@@ -1486,6 +1549,7 @@ class BookingAppointmentsController extends Controller
     public function export(Request $request)
     {
         $query = BookingAppointment::with(['client', 'consultant']);
+        $this->scopeAppointmentsToViewerOffice($query);
 
         // Apply same filters as index
         if ($request->filled('status')) {

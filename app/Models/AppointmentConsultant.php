@@ -158,7 +158,8 @@ class AppointmentConsultant extends Model
             get: fn () => match ($this->location) {
                 'melbourne' => 'Melbourne',
                 'adelaide' => 'Adelaide',
-                default => ucfirst($this->location)
+                'sydney' => 'Sydney',
+                default => ucfirst((string) $this->location)
             }
         );
     }

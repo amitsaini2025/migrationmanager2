@@ -15,6 +15,7 @@ use App\Services\StaffFileTimeService;
 use App\Services\StaffMatterSessionService;
 use App\Services\StaffPersonalCalendarFeedService;
 use App\Services\StaffWorkloadService;
+use App\Support\BranchBookingCalendar;
 use App\Support\NoteDescriptionHtml;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,8 @@ class DashboardController extends Controller
 
         $staff = Auth::user() instanceof Staff ? Auth::user() : null;
         $staffId = (int) Auth::id();
-        $dashboardData['calendarTypes'] = $this->personalCalendarFeed->calendarTypeOptions();
+        $officeId = BranchBookingCalendar::officeIdForStaff($staff);
+        $dashboardData['calendarTypes'] = $this->personalCalendarFeed->calendarTypeOptions($officeId);
         $dashboardData['defaultCalendarType'] = $this->personalCalendarFeed->defaultTypeForStaff($staff);
         $dashboardData['calendarStats'] = ['today' => 0, 'this_week' => 0, 'upcoming' => 0];
         $dashboardData['workload'] = $this->staffWorkloadService->getDashboardWorkload($staffId);
@@ -111,9 +113,15 @@ class DashboardController extends Controller
             return [];
         }
 
-        return AppointmentConsultant::query()
+        $staff = Auth::user() instanceof Staff ? Auth::user() : null;
+        $officeId = BranchBookingCalendar::officeIdForStaff($staff);
+
+        $query = AppointmentConsultant::query()
             ->active()
-            ->shownInFilter()
+            ->shownInFilter();
+        BranchBookingCalendar::constrainConsultants($query, $officeId);
+
+        return $query
             ->get()
             ->unique('id')
             ->values()
@@ -161,7 +169,7 @@ class DashboardController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
         }
 
-        $type = $this->personalCalendarFeed->resolveForUi($request->input('type'));
+        $type = $this->personalCalendarFeed->resolveForUi($request->input('type'), $staff);
         $rows = $this->personalCalendarFeed->appointmentsForType($type, $request);
         $events = array_map(
             fn (array $row) => $this->personalCalendarFeed->toFullCalendarEvent($row),

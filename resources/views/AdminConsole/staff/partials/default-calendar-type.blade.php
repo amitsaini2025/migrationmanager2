@@ -1,5 +1,6 @@
 @php
-    $calendarTypes = collect(app(\App\Services\StaffPersonalCalendarFeedService::class)->calendarTypeOptions())
+    $calendarOfficeId = isset($officeId) ? (int) $officeId : null;
+    $calendarTypes = collect(app(\App\Services\StaffPersonalCalendarFeedService::class)->calendarTypeOptions($calendarOfficeId ?: null))
         ->pluck('label', 'key')
         ->all();
     $selectedCalendar = old('default_calendar_type', $selected ?? '');

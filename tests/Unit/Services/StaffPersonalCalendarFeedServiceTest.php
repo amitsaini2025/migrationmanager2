@@ -4,7 +4,7 @@ namespace Tests\Unit\Services;
 
 use App\Models\Staff;
 use App\Services\StaffPersonalCalendarFeedService;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class StaffPersonalCalendarFeedServiceTest extends TestCase
 {

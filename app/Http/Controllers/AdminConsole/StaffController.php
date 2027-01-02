@@ -119,7 +119,7 @@ class StaffController extends Controller
                 'phone' => 'required',
                 'role' => 'required',
                 'office' => 'required',
-                'default_calendar_type' => 'nullable|in:'.implode(',', array_column($this->calendarFeed->calendarTypeOptions(), 'key')),
+                'default_calendar_type' => $this->defaultCalendarTypeRule((int) $request->input('office')),
             ]);
 
             $obj = new Staff;
@@ -245,7 +245,7 @@ class StaffController extends Controller
                 'first_name' => 'required|max:255',
                 'last_name' => 'required|max:255',
                 'phone' => 'required|max:255',
-                'default_calendar_type' => 'nullable|in:'.implode(',', array_column($this->calendarFeed->calendarTypeOptions(), 'key')),
+                'default_calendar_type' => $this->defaultCalendarTypeRule((int) ($request->input('office') ?: Staff::query()->whereKey($id)->value('office_id'))),
             ]);
 
             $obj = Staff::find($id);
@@ -443,5 +443,18 @@ class StaffController extends Controller
         return $this->calendarFeed->optionalCalendarType(
             is_string($input) ? $input : null
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function defaultCalendarTypeRule(int $officeId): array
+    {
+        $keys = array_column($this->calendarFeed->calendarTypeOptions($officeId > 0 ? $officeId : null), 'key');
+        if ($keys === []) {
+            return ['nullable'];
+        }
+
+        return ['nullable', 'in:'.implode(',', $keys)];
     }
 }

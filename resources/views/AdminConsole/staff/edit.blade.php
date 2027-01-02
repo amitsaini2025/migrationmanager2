@@ -174,7 +174,7 @@
 									</select>
                                 </div>
 
-                                @include('AdminConsole.staff.partials.default-calendar-type', ['selected' => $fetchedData->default_calendar_type ?? ''])
+                                @include('AdminConsole.staff.partials.default-calendar-type', ['selected' => $fetchedData->default_calendar_type ?? '', 'officeId' => $fetchedData->office_id ?? null])
 
                                 @php
                                     $_quickActor = auth()->guard('admin')->user();

@@ -27,26 +27,19 @@
                         @endif
                     </a>
                     <div class="dropdown-divider"></div>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'jrp']) }}">
-                        @icon('fa-calendar', ['class' => 'mr-2']) JRP Calendar
-                    </a>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'education']) }}">
-                        @icon('fa-graduation-cap', ['class' => 'mr-2']) Education
-                    </a>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'tourist']) }}" title="Vijay(Tourist Visa)">
-                        @icon('fa-plane', ['class' => 'mr-2']) Vijay
-                    </a>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'adelaide']) }}">
-                        @icon('fa-city', ['class' => 'mr-2']) Adelaide
-                    </a>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'adelaide_education']) }}">
-                        @icon('fa-graduation-cap', ['class' => 'mr-2']) Adelaide Education
-                    </a>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'ajay']) }}">
-                        @icon('fa-calendar-alt', ['class' => 'mr-2']) Ajay Calendar
-                    </a>
-                    <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => 'arun']) }}">
-                        @icon('fa-calendar-alt', ['class' => 'mr-2']) Arun Calendar
+                    @php
+                        $branchCalendars = app(\App\Services\StaffPersonalCalendarFeedService::class)->bookingCalendarTypeOptions();
+                    @endphp
+                    @forelse($branchCalendars as $branchCalendar)
+                        <a class="dropdown-item" href="{{ route('booking.appointments.calendar', ['type' => $branchCalendar['key']]) }}"
+                           @if(($branchCalendar['key'] ?? '') === 'tourist') title="Vijay(Tourist Visa)" @endif>
+                            @icon('fa-calendar-alt', ['class' => 'mr-2']) {{ $branchCalendar['label'] }}
+                        </a>
+                    @empty
+                        <span class="dropdown-item text-muted">No calendars for this branch</span>
+                    @endforelse
+                    <a class="dropdown-item" href="{{ route('booking.calendars.index') }}">
+                        @icon('fa-calendar', ['class' => 'mr-2']) Manage calendars
                     </a>
                     @if(Auth::user() && in_array(Auth::user()->role, [1, 12]))
                     <div class="dropdown-divider"></div>

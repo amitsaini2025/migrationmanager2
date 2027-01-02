@@ -3,6 +3,7 @@
 namespace App\Services\BansalAppointmentSync;
 
 use App\Models\AppointmentConsultant;
+use App\Support\BranchOffice;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -30,9 +31,13 @@ class ConsultantAssignmentService
             return null;
         }
 
-        $consultant = AppointmentConsultant::where('calendar_type', $calendarType)
-            ->where('is_active', true)
-            ->first();
+        $officeId = BranchOffice::officeIdFromAppointmentLocation($appointmentData['location'] ?? null);
+        $consultantQuery = AppointmentConsultant::where('calendar_type', $calendarType)
+            ->where('is_active', true);
+        if ($officeId !== null) {
+            $consultantQuery->where('office_id', $officeId);
+        }
+        $consultant = $consultantQuery->first();
 
         if (! $consultant) {
             Log::error('No active consultant found for calendar type', [

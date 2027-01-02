@@ -73,6 +73,9 @@ html, body {
                         <small class="text-muted">(Synced from Bansal Immigration Website)</small>
                     </h4>
                     <div class="card-header-action">
+                        <a href="{{ route('booking.calendars.index') }}" class="btn btn-sm btn-outline-primary">
+                            @icon('fa-calendar-alt') Calendars
+                        </a>
                         @if(Auth::user() && in_array(Auth::user()->role, [1, 12]))
                         <a href="{{ route('booking.sync.dashboard') }}" class="btn btn-sm btn-info">
                             @icon('fa-sync') Sync Status

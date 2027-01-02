@@ -87,7 +87,7 @@
 								<p class="form-control-plaintext">
 									@php
 										$defaultCal = $fetchedData->default_calendar_type ?? '';
-										$calLabels = collect(app(\App\Services\StaffPersonalCalendarFeedService::class)->calendarTypeOptions())
+										$calLabels = collect(app(\App\Services\StaffPersonalCalendarFeedService::class)->calendarTypeOptions(isset($fetchedData->office_id) ? (int) $fetchedData->office_id : null))
 											->pluck('label', 'key')
 											->all();
 									@endphp

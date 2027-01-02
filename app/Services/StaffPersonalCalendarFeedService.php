@@ -3,13 +3,16 @@
 namespace App\Services;
 
 use App\Models\Admin;
+use App\Models\AppointmentConsultant;
 use App\Models\BookingAppointment;
 use App\Models\Staff;
 use App\Support\BookingAppointmentStatus;
+use App\Support\BranchBookingCalendar;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -62,15 +65,29 @@ class StaffPersonalCalendarFeedService
     {
         $type = strtolower(trim((string) $type));
 
-        return array_key_exists($type, self::CALENDAR_TYPES) ? $type : self::DEFAULT_TYPE;
+        if (array_key_exists($type, self::CALENDAR_TYPES)) {
+            return $type;
+        }
+
+        if ($this->customCalendarTypeExists($type)) {
+            return $type;
+        }
+
+        return self::DEFAULT_TYPE;
     }
 
     /**
      * Calendar type safe for dashboard / booking switchers (retired types → DEFAULT_TYPE).
      */
-    public function resolveForUi(?string $type): string
+    public function resolveForUi(?string $type, ?Staff $staff = null): string
     {
         $type = $this->normalizeCalendarType($type);
+        $officeId = BranchBookingCalendar::officeIdForViewer($staff);
+        $officeKeys = BranchBookingCalendar::typeKeysForOffice($officeId);
+
+        if ($officeKeys !== []) {
+            return BranchBookingCalendar::defaultTypeForOffice($officeId, $type);
+        }
 
         if (in_array($type, self::RETIRED_BOOKING_CALENDAR_TYPES, true)) {
             return self::DEFAULT_TYPE;
@@ -79,11 +96,16 @@ class StaffPersonalCalendarFeedService
         return $type;
     }
 
-    public function labelForType(string $type): string
+    public function labelForType(string $type, ?Staff $staff = null): string
     {
         $type = $this->normalizeCalendarType($type);
+        $officeId = BranchBookingCalendar::officeIdForViewer($staff);
 
-        return self::CALENDAR_TYPES[$type];
+        if (BranchBookingCalendar::officeHasType($officeId, $type)) {
+            return BranchBookingCalendar::labelForType($officeId, $type);
+        }
+
+        return self::CALENDAR_TYPES[$type] ?? ucfirst(str_replace('_', ' ', $type));
     }
 
     public function optionalCalendarType(?string $type): ?string
@@ -93,15 +115,31 @@ class StaffPersonalCalendarFeedService
             return null;
         }
 
-        if (! array_key_exists($type, self::CALENDAR_TYPES)) {
-            return null;
-        }
-
         if (in_array($type, self::RETIRED_BOOKING_CALENDAR_TYPES, true)) {
             return null;
         }
 
-        return $type;
+        if (array_key_exists($type, self::CALENDAR_TYPES) || $this->customCalendarTypeExists($type)) {
+            return $type;
+        }
+
+        return null;
+    }
+
+    protected function customCalendarTypeExists(string $type): bool
+    {
+        if ($type === '' || preg_match('/^[a-z0-9_]+$/', $type) !== 1) {
+            return false;
+        }
+
+        if (! BranchBookingCalendar::consultantsReady()) {
+            return false;
+        }
+
+        return AppointmentConsultant::query()
+            ->where('calendar_type', $type)
+            ->where('is_active', true)
+            ->exists();
     }
 
     /**
@@ -114,20 +152,33 @@ class StaffPersonalCalendarFeedService
             return self::DEFAULT_TYPE;
         }
 
+        $officeId = BranchBookingCalendar::officeIdForStaff($staff);
+        $officeKeys = BranchBookingCalendar::typeKeysForOffice($officeId);
+
         $configured = $this->optionalCalendarType($staff->default_calendar_type ?? null);
-        if ($configured !== null) {
+        if ($configured !== null && ($officeKeys === [] || in_array($configured, $officeKeys, true))) {
             return $configured;
         }
 
         $email = strtolower(trim((string) $staff->email));
         $local = $email !== '' ? Str::before($email, '@') : '';
         if ($local !== '' && isset(self::STAFF_CALENDAR_HINTS[$local])) {
-            return $this->resolveForUi(self::STAFF_CALENDAR_HINTS[$local]);
+            $hinted = $this->resolveForUi(self::STAFF_CALENDAR_HINTS[$local], $staff);
+            if ($officeKeys === [] || in_array($hinted, $officeKeys, true)) {
+                return $hinted;
+            }
         }
 
         $first = strtolower(trim((string) $staff->first_name));
         if ($first !== '' && isset(self::STAFF_CALENDAR_HINTS[$first])) {
-            return $this->resolveForUi(self::STAFF_CALENDAR_HINTS[$first]);
+            $hinted = $this->resolveForUi(self::STAFF_CALENDAR_HINTS[$first], $staff);
+            if ($officeKeys === [] || in_array($hinted, $officeKeys, true)) {
+                return $hinted;
+            }
+        }
+
+        if ($officeKeys !== []) {
+            return $officeKeys[0];
         }
 
         return self::DEFAULT_TYPE;
@@ -138,9 +189,9 @@ class StaffPersonalCalendarFeedService
      *
      * @return list<array{key: string, label: string}>
      */
-    public function calendarTypeOptions(): array
+    public function calendarTypeOptions(?int $officeId = null): array
     {
-        return $this->bookingCalendarTypeOptions();
+        return $this->bookingCalendarTypeOptions($officeId);
     }
 
     /**
@@ -148,8 +199,18 @@ class StaffPersonalCalendarFeedService
      *
      * @return list<array{key: string, label: string}>
      */
-    public function bookingCalendarTypeOptions(): array
+    public function bookingCalendarTypeOptions(?int $officeId = null): array
     {
+        $officeId ??= BranchBookingCalendar::officeIdForViewer();
+        $officeOptions = BranchBookingCalendar::optionsForOffice($officeId);
+        if ($officeOptions !== []) {
+            return $officeOptions;
+        }
+
+        if (BranchBookingCalendar::consultantsReady()) {
+            return [];
+        }
+
         $keys = array_values(array_diff(
             array_keys(self::CALENDAR_TYPES),
             self::RETIRED_BOOKING_CALENDAR_TYPES
@@ -180,15 +241,19 @@ class StaffPersonalCalendarFeedService
      */
     public function appointmentsForType(string $calendarType, Request $request): array
     {
-        $calendarType = $this->normalizeCalendarType($calendarType);
+        $staff = Auth::user() instanceof Staff ? Auth::user() : null;
+        $officeId = BranchBookingCalendar::officeIdForViewer($staff);
+        $calendarType = $this->resolveForUi($calendarType, $staff);
 
         if (! Schema::hasTable('booking_appointments')) {
             return [];
         }
 
         $query = BookingAppointment::query()->with(['client', 'consultant']);
-        $query->whereHas('consultant', function (Builder $q) use ($calendarType) {
+        BranchBookingCalendar::constrainAppointments($query, $officeId);
+        $query->whereHas('consultant', function (Builder $q) use ($calendarType, $officeId) {
             $q->where('calendar_type', $calendarType);
+            BranchBookingCalendar::constrainConsultants($q, $officeId);
         });
         $query->whereNotIn('status', ['cancelled', 'no_show']);
 
@@ -205,7 +270,9 @@ class StaffPersonalCalendarFeedService
      */
     public function statsForType(string $calendarType): array
     {
-        $calendarType = $this->normalizeCalendarType($calendarType);
+        $staff = Auth::user() instanceof Staff ? Auth::user() : null;
+        $officeId = BranchBookingCalendar::officeIdForViewer($staff);
+        $calendarType = $this->resolveForUi($calendarType, $staff);
         $tz = config('app.timezone');
         $today = Carbon::today($tz);
         $weekEnd = $today->copy()->endOfWeek();
@@ -215,8 +282,10 @@ class StaffPersonalCalendarFeedService
         }
 
         $base = BookingAppointment::query();
-        $base->whereHas('consultant', function (Builder $q) use ($calendarType) {
+        BranchBookingCalendar::constrainAppointments($base, $officeId);
+        $base->whereHas('consultant', function (Builder $q) use ($calendarType, $officeId) {
             $q->where('calendar_type', $calendarType);
+            BranchBookingCalendar::constrainConsultants($q, $officeId);
         });
         $base->whereNotIn('status', ['cancelled', 'no_show']);
         $base->where('appointment_datetime', '>=', $today);

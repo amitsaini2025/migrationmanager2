@@ -19,7 +19,7 @@ class CachedHeaderCounts
     public static function notificationUnread(int $userId): int
     {
         return (int) Cache::remember(
-            'header:notif_unread:v1:' . $userId,
+            'header:notif_unread:v1:'.$userId,
             self::ttl(),
             static fn () => Notification::query()
                 ->where('receiver_id', $userId)
@@ -30,13 +30,19 @@ class CachedHeaderCounts
 
     public static function bookingPendingPaid(): int
     {
+        $officeId = BranchBookingCalendar::officeIdForViewer() ?? 0;
+
         return (int) Cache::remember(
-            'header:booking_pending_paid:v1',
+            'header:booking_pending_paid:v2:'.$officeId,
             self::ttl(),
-            static fn () => BookingAppointment::query()
-                ->where('status', 'pending')
-                ->where('is_paid', 1)
-                ->count()
+            static function () use ($officeId) {
+                $query = BookingAppointment::query()
+                    ->where('status', 'pending')
+                    ->where('is_paid', 1);
+                BranchBookingCalendar::constrainAppointments($query, $officeId > 0 ? $officeId : null);
+
+                return $query->count();
+            }
         );
     }
 
@@ -45,7 +51,7 @@ class CachedHeaderCounts
      */
     public static function forgetNotificationUnread(int $userId): void
     {
-        Cache::forget('header:notif_unread:v1:' . $userId);
+        Cache::forget('header:notif_unread:v1:'.$userId);
     }
 
     public static function forgetBookingPending(): void

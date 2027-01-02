@@ -18,6 +18,9 @@
                    class="btn btn-sm btn-primary mb-1 mr-2">
                     @icon('fa-calendar-alt') {{ $calendarTitle }}
                 </a>
+                <a href="{{ route('booking.calendars.index') }}" class="btn btn-sm btn-outline-secondary mb-1 mr-2">
+                    @icon('fa-calendar') Manage calendars
+                </a>
                 <div class="dropdown d-inline-block mb-1">
                     <button class="btn btn-sm btn-outline-primary dropdown-toggle" type="button" id="otherCalendarsDropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                         Other calendars

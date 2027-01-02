@@ -2,8 +2,41 @@
 
 Working notes for making each branch an independent CRM. Issues are being locked one by one.
 
-**Status:** design in progress  
-**Last updated:** 23 December 2026
+**Status:** design in progress. Prep tools are in the code. Walls are not switched on.  
+**Last updated:** 2 January 2027
+
+---
+
+## Progress tracker
+
+Use this list to keep track. Tick an item only when it is done on the live CRM.
+
+### Already in the code
+
+- [x] Lead branch field, with current leads backfilled to Melbourne
+- [x] Incomplete files list in Admin Console
+- [x] Principal MARA agent on branch create/edit
+- [x] Monthly earnings review report in Admin Console
+- [x] Isolation stays off in this prep phase
+
+### Still to do
+
+- [ ] Apply the December branch-prep migrations on each live database
+- [ ] Clean incomplete files on the live CRM
+- [ ] Lock Adelaide accounting run-off details: wall date, who can post to the old book, and how run-off fees appear on the monthly report
+- [ ] Choose Melbourne and Adelaide principals
+- [ ] Set up Adelaide as its own firm: staff, teams, mailbox, SMS, templates, portal, invoice header
+- [ ] Split dual-branch clients
+- [x] Move India and Remote records to Melbourne, then close those branches. Production was already done. Local `bansallaw_crm_local` was closed on 2 January 2027.
+- [ ] Switch on branch walls
+- [ ] Freeze monthly reports and decide the platform fee
+- [ ] Build transfer inbox
+- [ ] Build basic-detail import
+- [ ] Open Sydney when its date is set
+
+### Local copy note, 2 January 2027
+
+The working local CRM database `bansallaw_crm_local` is not the production snapshot. On 2 January 2027, India staff and the India access grant were moved to Melbourne, and the India branch was closed. Remote was not present on this local copy. Only Melbourne remains. The December branch-prep migrations are still pending there. Cleanup counts in this file remain the earlier live snapshot until they are refreshed from production.
 
 ---
 
@@ -12,10 +45,11 @@ Working notes for making each branch an independent CRM. Issues are being locked
 Each branch works independently.
 
 - A branch cannot see another branch’s data.
-- Teams, staff, leads, files, and accounts belong to one branch.
+- Teams, staff, leads, files, emails, and accounts belong to one branch.
 - A client’s branch comes from each matter. A lead has its own branch, because a lead has no matter yet.
 - Nothing operational is shared: no shared teams, no offshore staff on another branch’s files, no shared accounting.
 - The platform owner receives a monthly earnings report for each branch and invoices that branch.
+- Melbourne and Adelaide run as independent CRMs on the **same server and the same database**. Independence is enforced by branch walls in the software.
 
 Valid working branches:
 
@@ -25,6 +59,8 @@ Valid working branches:
 | Adelaide | 7 |
 
 Sydney is planned for NSW and Canberra and is not live yet. India (ID 8) and Remote (ID 9) will be closed. Only valid branches will work.
+
+These IDs are from the live snapshot. A local or restored database may use different IDs. Match branches by name when checking a non-live copy.
 
 ---
 
@@ -41,26 +77,59 @@ Each branch has:
 - Its own client portal.
 - Its own invoice and receipt numbers, for example `MEL-INV-0001` and `ADL-INV-0001`.
 
-Email and phone uniqueness is **per branch**. The same person can exist in two branches with the same email, because those are two separate businesses.
+Email and phone uniqueness is **per branch**. The same person can exist in two branches with the same email, because those are two separate businesses. Today `admins.email` is unique across the whole CRM. That check must become per branch before isolation.
 
 Offshore staff do not sit on another branch’s files, teams, or accounts. India and Remote will be closed, so they will not operate as working branches.
 
 The platform owner sits above the branches. The owner can open a branch, set its fee, and pull the monthly earnings pack. Daily client work stays inside the branch.
 
+Shared server and shared database are allowed. A missed branch filter is a leak, so every list, search, file, email, account, export, and API must filter by the logged-in staff member’s branch.
+
 ### Same client, two branches
 
-If the same client approaches two branches, each branch creates its own client.
+If the same client approaches two branches, each branch keeps its own client file.
 
-- No shared history, passport pack, notes, or invoices.
-- No “this person already exists” warning, because that warning would leak the other branch’s data.
+- Each branch sees that person as its own client.
+- No shared history, notes, emails, documents, or invoices.
 - Two portal logins if they deal with two branches.
 - Two sets of documents, even if the passport is the same.
 
-The only controlled exception is a **transfer**, described in section 4.
+A branch must not browse the other branch’s CRM, and must not get a free “this person already exists” search of the other branch.
+
+Two controlled exceptions:
+
+1. **Basic-detail import**, described below. Copies identity only, so staff do not retype the same person.
+2. **Transfer**, described in section 4. Moves a frozen pack after the owner branch closes the work.
+
+### Basic-detail import
+
+Working rule from 2 January 2027.
+
+Import exists so a branch can open its own client without typing the same identity twice. After import, the two files stay separate.
+
+Import may copy basic details only:
+
+- Name, date of birth, gender
+- Phone, email, address
+- Passport number and country
+- Family names, if later confirmed
+
+Import does not copy notes, emails, documents, matters, accounts, portal history, or checklists.
+
+Closed path:
+
+1. The requesting branch enters name, email, and phone.
+2. The request goes to the owner branch.
+3. The owner branch matches inside its own CRM.
+4. If approved, the requesting branch receives a new client file with basic details only.
+5. If there is no match, the requesting branch is told only **not found**.
+6. The requesting branch then runs that person as its own client. The owner branch keeps the original file unchanged.
+
+A full transfer remains the heavier path: frozen pack, closed matters, Transferred status.
 
 ### Current data that will need a one-time split
 
-From the live database at the time of this note:
+From the live database at the time of the December 2026 note:
 
 - 91 clients already have matters in more than one branch.
 - 220 matters have no office.
@@ -70,7 +139,7 @@ From the live database at the time of this note:
 - Leads currently have no office of their own.
 - 390 invoice lines ($243,284) and 166 fee transfers ($181,873) sit on matters with no office.
 
-Those records need a branch owner before isolation can be switched on.
+Those records need a branch owner before isolation can be switched on. Refresh these counts from the live CRM before cutover.
 
 ### Current client ownership
 
@@ -78,11 +147,13 @@ A client does **not** have one branch. Branch lives on each matter, and that mat
 
 - One client can currently have an Adelaide matter and a Sydney matter.
 - Until isolation, that person can stay as one file, with each matter tagged to its branch.
-- Before isolation, a dual-branch client is split into one client record per branch, so each branch keeps its own matters, documents, and money.
-- After isolation, the same person dealing with two branches is two client files, unless a transfer is approved.
+- Before isolation, a dual-branch client is split into one client record per branch, so each branch keeps its own matters, documents, emails, and notes.
+- After isolation, the same person dealing with two branches is two client files, unless a transfer or basic-detail import is approved.
 - Company clients and their matters follow the same rule as any other client.
 
 Clients with no matter, or with a matter that has no office, will be assigned manually before go-live.
+
+Adelaide money on existing matters follows the run-off rule in section 3, not an immediate rewrite of old books.
 
 ### Lead ownership
 
@@ -96,9 +167,9 @@ If the other branch requests one of those current Melbourne leads, it is **autom
 
 ### Close India and Remote
 
-India and Remote will be closed. After that, only Melbourne and Adelaide operate as working branches.
+India and Remote are closed on production, and on local `bansallaw_crm_local` as of 2 January 2027. After Adelaide is opened, only Melbourne and Adelaide operate as working branches.
 
-At the time of this note:
+At the time of the December 2026 note:
 
 - India: 11 staff, 92 matters
 - Remote: 12 staff, 1 matter
@@ -118,6 +189,8 @@ Public enquiry, check-in, and booking forms can use address as a default hint:
 These ranges are not strict yet. The branch is more likely to follow who the client called. Staff can still set or change the branch. If the address is out of range, the form asks the person to choose a branch.
 
 Sydney is a planned branch for NSW and Canberra. It is not a live working branch until it is opened. Until then, only Melbourne and Adelaide operate.
+
+Until isolation, public enquiry still writes new leads to Melbourne.
 
 ### Client portal
 
@@ -141,6 +214,8 @@ Under the principal, the branch can have:
 There is exactly one principal MARA agent per branch. The principal is selected from existing staff, and only an existing MARA agent can be selected. If the principal leaves, another MARA agent in that branch can be selected as the replacement.
 
 The principal MARA agent is selected on the branch create/edit page, from existing MARA agents who belong to that branch. Branch admins and normal staff are created on the staff page, inside that branch only.
+
+On create, the principal dropdown stays empty until a MARA agent already belongs to that branch. Add the staff first, then choose the principal.
 
 ### Teams
 
@@ -166,6 +241,8 @@ A transfer request is matched inside the owner branch by name, email, and phone.
 - More than one match: the principal chooses the correct file.
 - No match: the requesting branch is told only **not found**.
 
+Basic-detail import uses the same matching rule.
+
 ### Rejected or unmatched requests
 
 The requesting branch sees status only. If a request is rejected or unmatched, they can request again later.
@@ -180,13 +257,23 @@ Separation should start as soon as possible, without disrupting live CRM work. T
 
 Until isolation is switched on, live lists, search, portal, invoices, and staff access stay as they are.
 
+### New branch
+
+Creating a branch today only saves the office record. It does not open an independent CRM.
+
+After walls exist, Create Branch can automatically open an empty independent CRM for that office: walls, empty lists, numbering, seed catalogues, monthly report row, and transfer inbox.
+
+People still set up by hand: staff, principal, mailbox, SMS, portal address, invoice header, Hubdoc, booking, and check-in.
+
+A new branch such as Sydney starts clean. It has no Adelaide-style accounting run-off.
+
 ---
 
-## 3. Monthly earnings report and branch invoice
+## 3. Monthly earnings report, branch invoice, and Adelaide run-off
 
 Each branch already records money against a matter, and the matter already has an office. That is the hook for the monthly report.
 
-All-time totals attributed by matter office, at the time of this note:
+All-time totals attributed by matter office, at the time of the December 2026 note:
 
 | Branch | Invoiced | Fees transferred | Client deposits |
 |--------|----------|------------------|-----------------|
@@ -194,6 +281,44 @@ All-time totals attributed by matter office, at the time of this note:
 | Adelaide | $4,036,981 | $3,847,200 | $4,064,095 |
 | India | $44,779 | $44,117 | $48,684 |
 | No office on the matter | $243,284 | $181,873 | $235,098 |
+
+### Day-to-day money after isolation
+
+Money follows the matter’s branch.
+
+- A Melbourne matter’s invoices, receipts, deposits, fee transfers, refunds, and disbursements belong to Melbourne.
+- A new Adelaide matter after the wall date belongs to the new Adelaide accounts.
+- One payment is not split across branches.
+- Each branch later gets its own invoice and receipt numbers.
+
+### Adelaide accounting run-off
+
+Working rule from 2 January 2027.
+
+When the walls go up for Adelaide:
+
+1. Freeze the current accounting book for existing Adelaide clients and money.
+2. Create a new Adelaide accounting section.
+3. Professional-fee reporting for new Adelaide work uses the new book.
+4. Old Adelaide clients and money keep the previous arrangement until those matters finish.
+5. A new branch does not get this run-off. It starts with its own accounts from day one.
+
+| Work | Accounts | Professional-fee reporting |
+|------|----------|----------------------------|
+| Adelaide matter already open at wall date | Old frozen book, previous arrangement | Old run-off until that matter finishes |
+| New Adelaide matter after wall date | New Adelaide accounts | New Adelaide reporting |
+| Melbourne matter | Current Melbourne books | Current Melbourne reporting |
+| Sydney, once opened | Sydney’s own new accounts | Sydney’s own reporting |
+
+The freeze is on the old ledger. Old Adelaide matters still need deposits, invoices, fee transfers, refunds, and leftover trust settled until they close. Those postings stay on the old book.
+
+Still to lock for run-off:
+
+- Wall date
+- Who can post to the old Adelaide book after walls
+- Whether run-off fees appear as Adelaide, Melbourne, or a separate run-off row on the monthly report
+- New matter on an old Adelaide client: new work after the wall date should use the new Adelaide accounts
+- End of run-off: last old Adelaide matter finished and money settled
 
 ### Earnings base
 
@@ -206,6 +331,8 @@ Until that decision, monthly reports should show all three measures side by side
 3. Client deposits
 
 Also show GST, disbursements, and leftover trust money so the later choice can be made from real monthly numbers.
+
+The current Admin Console monthly report is review only. It shows invoiced, fees collected, office receipts, refunds, deposits, disbursements, and GST. It does not freeze the month or invoice a branch.
 
 ### Monthly pack, per branch
 
@@ -237,7 +364,7 @@ If a receipt is voided after the month is closed, the issued invoice stays as is
 
 ## 4. Transfer between branches
 
-Transfer is the controlled exception to full separation.
+Transfer is the controlled exception for moving a working or closed file. Basic-detail import is the lighter identity-only exception.
 
 ### Locked rules
 
@@ -376,13 +503,43 @@ Only that branch’s authorised staff should approve. At first, only the **princ
 
 ## 5. What must be separated in the product
 
-Every operational record needs a branch owner: leads, matters, documents, receipts, appointments, staff, teams, branch-edited templates, and portal users. A client is visible to a branch through that branch’s matters.
+Every operational record needs a branch owner. A client is visible to a branch through that branch’s own client file and matters.
 
 Lists, search, dashboards, exports, and APIs must filter by the logged-in staff member’s branch. Search returns only that branch’s people.
 
 Cross-access grants stay inside the branch. A Melbourne user cannot request access to an Adelaide file.
 
-Shared catalogues can still exist at platform level so a new branch can start with the same visa types and blank templates. Once a branch edits a template, that copy belongs to the branch.
+### Must follow the branch
+
+- Staff, teams, roles, principal
+- Leads, clients, companies, matters
+- Notes, documents, checklists, appointments
+- Family members, related files, conflict parties, merge
+- Accounts: invoices, receipts, client funds, fee transfers, refunds, numbering
+- Client portal
+- Sender mailboxes, SMTP, signatures
+- Synced inbox and assignment
+- Client Emails tab, sent mail, uploaded `.eml` / `.msg`
+- Smart Email Import matching
+- Email templates and labels
+- System and invoice emails
+- SMS sender, templates, and logs
+- Calendar, booking, office check-in
+- Global search, follow-up queues, My Day, visa sheets
+- Notifications and activity feed
+- Cost agreements and e-sign
+- Reports, including professional fees
+- Hubdoc or the branch accounts destination
+- Super Admin / full-CRM access, which currently can see every file
+
+### Can stay shared as a starting catalogue
+
+- Visa types
+- Country lists
+- Blank templates
+- Blank workflows
+
+Once a branch edits a template, that copy belongs to the branch.
 
 ---
 
@@ -390,11 +547,15 @@ Shared catalogues can still exist at platform level so a new branch can start wi
 
 | Topic | Decision |
 |-------|----------|
-| Branch data | Fully separate. No shared teams, staff, clients, or accounts. |
-| Same client at two branches | Two independent records, unless a transfer is approved. |
+| Platform shape | Independent branch CRMs on the same server and database. Walls are enforced in the software. |
+| Branch data | Fully separate. No shared teams, staff, clients, emails, or accounts. |
+| Same client at two branches | Two independent records. Each branch sees the client as its own. |
+| Basic-detail import | Closed request. Owner branch matches. Copies identity only. No cross-branch browse. |
 | Monthly billing | Platform owner invoices each branch from a monthly earnings report. |
 | Earnings base | Not locked yet. Generate reports first, then decide the base, GST treatment, and platform fee. |
 | Month close | Australia/Melbourne timezone. Calendar month. Close on the 1st of the next month. Later voids go on the next month. |
+| Adelaide accounts | Freeze the old book at wall date. New Adelaide accounts for new work. Old Adelaide clients and money stay on the previous arrangement until those matters finish. |
+| New branch accounts | Clean start. No run-off. |
 | Transfer approval | Branch level. Owner branch approves. At first only the principal MARA agent can approve. Later, other staff in that branch can be given this permission. |
 | Lead ownership | After go-live, a lead belongs to the branch that creates it. Current leads stay with Melbourne for now. |
 | Lead transfer | Leads created after go-live: owner branch approves. Current Melbourne leads: other branch request auto-transfers with a note. |
@@ -420,11 +581,13 @@ Shared catalogues can still exist at platform level so a new branch can start wi
 | Rejected requests | Requesting branch sees status only and can request again later. |
 | Legal CRM | Totally separate from this CRM. |
 | Go-live date | Start as soon as possible, without disrupting live work. Transfer start is a later date. |
-| Principal MARA | One per branch. Selected from existing MARA agents only. A replacement can be selected if the principal leaves. |
+| Principal MARA | One per branch. Selected on the branch create/edit page from existing MARA agents in that branch. A replacement can be selected if the principal leaves. |
 | Clients with no matter branch | Matters with no office, and clients with no matter, are assigned manually. Dual-branch clients are split before isolation. |
 | Public intake range | VIC → Melbourne, SA → Adelaide, NSW and Canberra → Sydney. Not strict yet. More likely based on who the client called. |
 | Transfer matching | More than one match: principal chooses the file. No match: requesting branch is told only not found. |
 | Sydney | Planned branch for NSW and Canberra. Not live until opened. |
+| Create branch today | Saves the office record only. Does not open an independent CRM. |
+| Create branch later | Can automatically open an empty independent CRM. Staff, mailbox, SMS, portal, and accounts credentials are still set by hand. |
 
 ---
 
@@ -437,21 +600,26 @@ Tackle these one by one:
 3. **Transfer start date and account settlement:** set the date first, then confirm how unpaid invoices or leftover trust money are settled before transfers begin.
 4. **Go-live date:** start as soon as the no-disruption prep is done and isolation can be switched on safely.
 5. **Sydney open date:** planned for NSW and Canberra, not live yet.
+6. **Adelaide run-off wall date**, who can post to the old book, and how run-off fees appear on the monthly report.
+7. **Basic-detail import:** confirm whether family names are included.
 
 ---
 
-## 8. Suggested build order
+## 8. Practical steps
 
 ### Now, without disrupting live work
 
 Leave live lists, search, portal, invoices, and staff access unchanged.
 
+- [x] Lead branch, Incomplete files, Principal MARA, and monthly review report are in the code
+- [ ] Apply those migrations on the live database
+- [ ] Refresh the live cleanup counts
 - [ ] Produce a cleanup list of clients with no matter
 - [ ] Produce a cleanup list of clients whose matters have no office
 - [ ] Produce a cleanup list of clients with matters in more than one branch
 - [ ] Produce a cleanup list of matters with no office, including old office `4`
 - [ ] Produce a cleanup list of staff with no office
-- [ ] Produce a cleanup list of India and Remote staff, matters, leads, documents, and accounts
+- [x] Produce a cleanup list of India and Remote staff, matters, leads, documents, and accounts. Production close-out is already done. Local India records were moved to Melbourne on 2 January 2027.
 - [ ] Produce a cleanup list of invoices and fee transfers sitting on matters with no office
 - [ ] Assign missing matter branches manually
 - [ ] Assign a branch to clients with no matter, or split them onto a matter branch
@@ -461,19 +629,29 @@ Leave live lists, search, portal, invoices, and staff access unchanged.
 - [ ] Generate monthly earnings reports by current matter office, for review only
 - [ ] Leave teams, invoice numbers, portals, public forms, and staff access unchanged
 - [ ] Do not switch on branch walls yet
-- [ ] Do not close India or Remote yet
+- [x] India and Remote are closed on production, and locally on `bansallaw_crm_local` as of 2 January 2027.
 - [ ] Do not split portals or change invoice numbering yet
 
 ### Then, at cutover
 
-6. Give every staff member, lead, matter, invoice, and receipt a branch owner. Put all current leads with Melbourne. After go-live, new leads belong to the branch that creates them.
-7. Leave client branch on the matters. Split dual-branch clients so each branch keeps its own matters.
-8. Move India and Remote records to Melbourne, then close India and Remote. Leave only Melbourne and Adelaide as working branches. Later, update those moved records one by one.
-9. Create the per-branch setup listed in section 9: principal, staff, teams, portal, sending identity, intake, and numbering.
-10. Enforce branch isolation on lists, search, files, accounts, and portal.
-11. Freeze monthly reports on the Melbourne-time month close.
-12. Add lead transfer: after go-live, owner branch approves. For current Melbourne leads, the other branch request auto-transfers with a note. Freeze the source record and mark it Transferred.
-13. Add client transfer: complete the checklist, close all matters, then freeze and transfer.
+1. Give every staff member, lead, matter, invoice, and receipt a branch owner. Put all current leads with Melbourne. After go-live, new leads belong to the branch that creates them.
+2. Leave client branch on the matters. Split dual-branch clients so each branch keeps its own matters, documents, emails, and notes.
+3. Freeze the old Adelaide accounting book. Open the new Adelaide accounts for new work. Keep old Adelaide clients and money on the previous arrangement until those matters finish.
+4. India and Remote records have been moved to Melbourne and those branches are closed on production and on local `bansallaw_crm_local`. Later, update those moved records one by one. Adelaide is still to be opened as a working branch on this local copy.
+5. Create the per-branch setup listed in section 9: principal, staff, teams, portal, sending identity, intake, and numbering.
+6. Enforce branch isolation on lists, search, files, emails, inbox, SMS, accounts, portal, dashboards, and exports.
+7. Make email and phone uniqueness per branch.
+8. Freeze monthly reports on the Melbourne-time month close.
+9. Add lead transfer: after go-live, owner branch approves. For current Melbourne leads, the other branch request auto-transfers with a note. Freeze the source record and mark it Transferred.
+10. Add basic-detail import on the closed request path.
+11. Add client transfer: complete the checklist, close all matters, then freeze and transfer.
+
+### Later, when opening a new branch
+
+1. Create the branch.
+2. Let the platform open the empty independent CRM automatically, once that provision exists.
+3. Add staff, then choose the principal MARA agent.
+4. Set mailbox, SMS, portal, invoice header, Hubdoc, booking, and check-in by hand.
 
 ---
 
@@ -484,7 +662,7 @@ Each working branch needs its own copy of the following. Melbourne already has m
 ### Identity and access
 
 - Branch record: name, address, city, state, postcode, phone, email, contact person
-- Principal MARA agent, created on the staff page, acting as super admin for that branch only
+- Principal MARA agent, selected on the branch create/edit page, acting as super admin for that branch only
 - Branch admin staff
 - Normal staff logins that belong only to that branch
 - Teams created by that branch after separation
@@ -494,8 +672,8 @@ Each working branch needs its own copy of the following. Melbourne already has m
 
 - Leads created by that branch after go-live
 - Matters belonging to that branch, including company matters
-- Clients visible through that branch’s matters
-- Notes, documents, checklists, and appointments for those matters
+- Clients visible as that branch’s own files
+- Notes, documents, checklists, appointments, and emails for those matters
 - Related files and family links that stay inside the branch
 
 ### Portal and public intake
@@ -508,6 +686,7 @@ Each working branch needs its own copy of the following. Melbourne already has m
 ### Sending and documents
 
 - Email mailbox, SMTP, display name, and signature
+- Synced inbox for that branch only
 - SMS sender
 - Email templates
 - Cost agreement templates
@@ -520,12 +699,14 @@ Each working branch needs its own copy of the following. Melbourne already has m
 - Client fund ledger
 - Hubdoc or equivalent accounts destination
 - Monthly earnings report for that branch
+- For Adelaide only: old run-off book plus new accounts after the wall date
 
-### Transfer
+### Transfer and import
 
 - Transfer inbox: incoming, outgoing, approve, reject
 - Frozen transferred records
 - Transfer matching against that branch’s own files
+- Basic-detail import requests, matched inside the owner branch
 
 ### Catalogues the branch may later edit
 
@@ -537,33 +718,35 @@ Shared platform catalogues can still seed a new branch. Once the branch edits a 
 
 ---
 
-## 10. Implementation plan: incomplete files, lead branch, principal MARA, monthly report
+## 10. Prep phase: incomplete files, lead branch, principal MARA, monthly report
 
-**Status:** plan only. Do not apply until approved.
+**Status:** built in the code on 23 December 2026. Live cleanup and isolation are still ahead.
 
-This phase adds the admin tools needed to finish branch data, without switching on branch isolation. Live lists, search, portal, and staff access stay as they are.
+This phase added the admin tools needed to finish branch data, without switching on branch isolation. Live lists, search, portal, and staff access stay as they are.
 
 **Phase summary**
 
-1. **Lead branch:** add `office_id` on `admins` for leads only. A client does not get one branch. Client branch comes from each matter.
+1. **Lead branch:** `office_id` on `admins` for leads only. A client does not get one branch. Client branch comes from each matter.
 2. **Incomplete files:** Admin Console list for leads with no branch, matters with no branch, dual-branch clients, clients with no matter, staff with no branch, and money on matters with no branch.
 3. **Principal MARA:** `principal_staff_id` on the branch, chosen from active MARA agents in that branch.
 4. **Monthly report:** Admin Console review report by matter office, including a No office row.
 5. **Sydney:** create with the existing Create Branch screen. Isolation stays off.
-6. **Not in this phase:** branch walls, transfer inbox, closing India and Remote, per-branch invoice numbers, per-branch portals, Super Admin access changes.
+6. **Not in this phase:** branch walls, transfer inbox, basic-detail import, closing India and Remote, per-branch invoice numbers, per-branch portals, Super Admin access changes, Adelaide run-off books.
 
-### Current facts
+### Facts after the prep build
 
 - Matters already have `client_matters.office_id`, and staff can change it from the client file.
-- Leads and clients share the `admins` table. That table has no `office_id`.
+- Leads and clients share the `admins` table. Lead branch uses `admins.office_id`.
 - Branches are managed in Admin Console → Offices.
-- Branch create/edit already has an empty **Choose Admin** dropdown. It is not wired to staff.
-- There is no monthly branch earnings report in Admin Console.
-- Sydney is not a branch yet. Offices can already be created from Admin Console.
+- Branch create/edit uses **Principal MARA agent**.
+- Monthly report is in Admin Console, review only.
+- Incomplete files is in Admin Console, next to Offices.
+- Sydney is not a live working branch yet. Offices can already be created from Admin Console.
+- Creating a branch still does not provision mail, portal, numbering, or walls.
 
 ### 10.1 Lead branch field, client branch from matters
 
-A lead has no matter yet, so a lead needs its own branch. Add nullable `office_id` on `admins` and use it for leads.
+A lead has no matter yet, so a lead needs its own branch. `admins.office_id` is used for leads.
 
 A client can have one matter in Adelaide and another in Sydney. A client therefore does **not** get one branch on the person record. Client branch comes from each matter’s `client_matters.office_id`.
 
@@ -576,20 +759,20 @@ A client can have one matter in Adelaide and another in Sydney. A client therefo
 
 If one client currently has an Adelaide matter and a Sydney matter, that is a dual-branch client. Before isolation, split that person into one client record per branch, so Adelaide keeps the Adelaide matter and Sydney keeps the Sydney matter.
 
-After isolation, the same person dealing with two branches is two client files, unless a transfer is approved.
+After isolation, the same person dealing with two branches is two client files, unless a transfer or basic-detail import is approved.
 
 Do not hide records by branch in this phase.
 
 ### 10.2 Incomplete files list in Admin Console
 
-Add **Incomplete files** under Admin Console settings, next to Offices.
+**Incomplete files** sits under Admin Console settings, next to Offices.
 
 Show records that still need branch information:
 
 | Type | Incomplete when |
 |------|-----------------|
 | Lead | `admins.office_id` is empty |
-| Matter | `client_matters.office_id` is empty, or points at a closed/invalid office such as `4`, `8`, or `9` |
+| Matter | `client_matters.office_id` is empty, or points at a closed/invalid office such as `4`, India, or Remote |
 | Dual-branch client | matters exist in more than one office, for example Adelaide and Sydney |
 | Client with no matter | no matter exists, so there is no matter branch to follow |
 | Staff | `staff.office_id` is empty |
@@ -608,9 +791,9 @@ This list is the working queue for the manual cleanup.
 
 ### 10.3 Principal MARA agent on the branch
 
-Add `principal_staff_id` on `branches`.
+`principal_staff_id` is on `branches`.
 
-On branch create and edit, replace the empty Choose Admin dropdown with **Principal MARA agent**.
+On branch create and edit, **Principal MARA agent** replaces the old empty Choose Admin dropdown.
 
 Rules:
 
@@ -621,11 +804,11 @@ Rules:
 
 Show the principal name on the Offices list and branch view.
 
-Sydney can be created with the existing Create Branch screen, then given a principal once a Sydney MARA agent exists.
+Sydney can be created with the existing Create Branch screen, then given a principal once a Sydney MARA agent is on staff.
 
 ### 10.4 Monthly report
 
-Place it in Admin Console, next to Offices and Incomplete files. This report is for the platform owner to review branch earnings, not for daily CRM accounts work.
+It sits in Admin Console, next to Offices and Incomplete files. This report is for the platform owner to review branch earnings, not for daily CRM accounts work.
 
 - Timezone: Australia/Melbourne
 - Default period: previous calendar month
@@ -651,14 +834,16 @@ Do not switch on isolation when Sydney is created.
 
 ### 10.6 Out of scope for this phase
 
-- Branch walls on lists, search, portal, and accounts
+- Branch walls on lists, search, portal, emails, and accounts
 - Transfer inbox
+- Basic-detail import
 - Closing India and Remote
 - Per-branch invoice numbering
 - Per-branch portal
 - Changing Super Admin access
+- Adelaide old-book freeze and new Adelaide accounts
 
-### 10.7 Build order when approved
+### 10.7 Prep build order
 
 1. Migration: `admins.office_id` for leads, `branches.principal_staff_id`
 2. Lead branch field on create/edit/detail. Conversion copies the lead branch onto the first matter. New matters keep their own branch.

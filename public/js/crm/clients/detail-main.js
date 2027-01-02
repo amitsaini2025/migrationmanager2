@@ -9408,10 +9408,12 @@ success: function(response) {
         if (!window.composeChecklistSearchRegistered && $.fn.dataTable && $.fn.dataTable.ext) {
             window.composeChecklistSearchRegistered = true;
             $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
-            if ($(settings.nTable).attr('id') !== 'mychecklist-datatable') return true;
+            var tableApi = new $.fn.dataTable.Api(settings);
+            var tableNode = tableApi.table().node();
+            if (!tableNode || tableNode.id !== 'mychecklist-datatable') return true;
             var filterIds = window.composeChecklistFilterIds;
             if (filterIds === undefined || filterIds === null) return true;
-            var rowNode = settings.aoData && settings.aoData[dataIndex] ? settings.aoData[dataIndex].nTr : null;
+            var rowNode = tableApi.row(dataIndex).node();
             if (!rowNode) return true;
             var id = $(rowNode).attr('data-checklist-id') || $(rowNode).find('.checklistfile-cb').val();
             if (!id) return true;

@@ -310,7 +310,7 @@
     }
 
     /* Icon-only edit buttons in the Action column (AJAX DataTable rows) */
-    .dataTables_scrollBody .yajra-datatable .update_task,
+    .dt-scroll-body .yajra-datatable .update_task,
     .yajra-datatable .update_task {
         display: inline-flex;
         align-items: center;
@@ -325,8 +325,8 @@
         line-height: 1;
     }
 
-    .dataTables_scrollBody .yajra-datatable .update_task svg.lucide,
-    .dataTables_scrollBody .yajra-datatable .update_task i[data-lucide],
+    .dt-scroll-body .yajra-datatable .update_task svg.lucide,
+    .dt-scroll-body .yajra-datatable .update_task i[data-lucide],
     .yajra-datatable .update_task svg.lucide,
     .yajra-datatable .update_task i[data-lucide] {
         width: 16px;
@@ -363,17 +363,17 @@
     }
     
     /* DataTables customization */
-    .dataTables_wrapper {
+    .dt-container {
         width: 100%;
         max-width: 100%;
         overflow-x: hidden;
     }
     
-    .dataTables_wrapper .dataTables_length { 
+    .dt-container .dt-length { 
         margin-bottom: 0; 
     }
     
-    .dataTables_wrapper .dataTables_filter { 
+    .dt-container .dt-search { 
         display: none; 
     }
     
@@ -394,11 +394,11 @@
         border-radius: 10px;
     }
     
-    .dataTables_length {
+    .dt-length {
         flex-shrink: 0;
     }
     
-    .dataTables_length select {
+    .dt-length select {
         padding: 10px 15px;
         border: 2px solid #e9ecef;
         border-radius: 8px;
@@ -407,13 +407,13 @@
         transition: all 0.3s ease;
     }
     
-    .dataTables_length select:focus {
+    .dt-length select:focus {
         outline: none;
         border-color: #3498db;
         box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
     }
     
-    .dataTables_length label {
+    .dt-length label {
         font-size: 0.9em;
         color: #2c3e50;
         display: flex;
@@ -423,7 +423,7 @@
         font-weight: 600;
     }
     
-    .dataTables_info {
+    .dt-info {
         flex-grow: 1;
         text-align: center;
         font-size: 0.9em;
@@ -1122,7 +1122,7 @@ $(function () {
         if (actionDataTable && actionDataTable.table) {
             return actionDataTable.table().node();
         }
-        var scrollBodyTable = document.querySelector('.dataTables_scrollBody .yajra-datatable');
+        var scrollBodyTable = document.querySelector('.dt-scroll-body .yajra-datatable');
         if (scrollBodyTable) {
             return scrollBodyTable;
         }
@@ -1176,7 +1176,7 @@ $(function () {
             {data: 'note_description', name: 'note_description', orderable: true, searchable: true},
             {data: 'action', name: 'action', orderable: false, searchable: false}
         ],
-        "fnDrawCallback": function() {
+        drawCallback: function() {
             // Initialize any non-update_task popovers using Bootstrap 5 native API
             document.querySelectorAll('[data-bs-toggle="popover"]:not(.update_task)').forEach(function(el) {
                 var existing = bootstrap.Popover.getInstance(el);

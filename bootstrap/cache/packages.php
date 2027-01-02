@@ -58,13 +58,6 @@
       0 => 'Laravel\\Roster\\RosterServiceProvider',
     ),
   ),
-  'laravel/sail' => 
-  array (
-    'providers' => 
-    array (
-      0 => 'Laravel\\Sail\\SailServiceProvider',
-    ),
-  ),
   'laravel/sanctum' => 
   array (
     'providers' => 
@@ -91,17 +84,6 @@
     'providers' => 
     array (
       0 => 'Termwind\\Laravel\\TermwindServiceProvider',
-    ),
-  ),
-  'salmanzafar/laravel-geocode' => 
-  array (
-    'aliases' => 
-    array (
-      'GeoCode' => 'Salman\\GeoCode\\Facades\\GeoCode',
-    ),
-    'providers' => 
-    array (
-      0 => 'Salman\\GeoCode\\GeoCodeServiceProvider',
     ),
   ),
   'spatie/laravel-ignition' => 

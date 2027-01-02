@@ -5,7 +5,7 @@
 
 /**
  * A helper file for Laravel, to provide autocomplete information to your IDE
- * Generated for Laravel 13.25.0.
+ * Generated for Laravel 13.50.0.
  *
  * This file should not be included in your code, only analyzed by your IDE!
  *
@@ -20,7 +20,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Begin configuring a new Laravel application instance.
          *
-         * @param string|null $basePath
          * @return \Illuminate\Foundation\Configuration\ApplicationBuilder
          * @static
          */
@@ -68,7 +67,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback to run after loading the environment.
          *
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -82,7 +80,6 @@ namespace Illuminate\Support\Facades {
          * Register a callback to run before a bootstrapper.
          *
          * @param string $bootstrapper
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -96,7 +93,6 @@ namespace Illuminate\Support\Facades {
          * Register a callback to run after a bootstrapper.
          *
          * @param string $bootstrapper
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -445,7 +441,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get or check the current application environment.
          *
-         * @param string|array $environments
+         * @param \UnitEnum|string|array $environments
          * @return string|bool
          * @static
          */
@@ -482,7 +478,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Detect the application's current environment.
          *
-         * @param \Closure $callback
          * @return string
          * @static
          */
@@ -663,7 +658,6 @@ namespace Illuminate\Support\Facades {
          *
          * @template TClass of object
          * @param string|class-string<TClass> $abstract
-         * @param array $parameters
          * @return ($abstract is class-string<TClass> ? TClass : mixed)
          * @throws \Illuminate\Contracts\Container\BindingResolutionException
          * @static
@@ -740,7 +734,6 @@ namespace Illuminate\Support\Facades {
         /**
          * {@inheritdoc}
          *
-         * @return \Symfony\Component\HttpFoundation\Response
          * @static
          */
         public static function handle($request, $type = 1, $catch = true)
@@ -752,7 +745,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Handle the incoming HTTP request and send the response to the browser.
          *
-         * @param \Illuminate\Http\Request $request
          * @return void
          * @static
          */
@@ -765,7 +757,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Handle the incoming Artisan command.
          *
-         * @param \Symfony\Component\Console\Input\InputInterface $input
          * @return int
          * @static
          */
@@ -908,6 +899,18 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Get the path to the preload file.
+         *
+         * @return string
+         * @static
+         */
+        public static function getCachedPreloadPath()
+        {
+            /** @var \Illuminate\Foundation\Application $instance */
+            return $instance->getCachedPreloadPath();
+        }
+
+        /**
          * Add new prefix to list of absolute path prefixes.
          *
          * @param string $prefix
@@ -949,7 +952,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param int $code
          * @param string $message
-         * @param array $headers
          * @return never
          * @throws \Symfony\Component\HttpKernel\Exception\HttpException
          * @throws \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
@@ -1001,7 +1003,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the given service provider is loaded.
          *
-         * @param string $provider
          * @return bool
          * @static
          */
@@ -1026,7 +1027,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the application's deferred services.
          *
-         * @param array $services
          * @return void
          * @static
          */
@@ -1052,7 +1052,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Add an array of services to the application's deferred services.
          *
-         * @param array $services
          * @return void
          * @static
          */
@@ -1065,7 +1064,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Remove an array of services from the application's deferred services.
          *
-         * @param array $services
          * @return void
          * @static
          */
@@ -1198,6 +1196,57 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Foundation\Application $instance */
             return $instance->getNamespace();
+        }
+
+        /**
+         * Register a custom macro.
+         *
+         * @param string $name
+         * @param object|callable $macro
+         * @param-closure-this static  $macro
+         * @return void
+         * @static
+         */
+        public static function macro($name, $macro)
+        {
+            \Illuminate\Foundation\Application::macro($name, $macro);
+        }
+
+        /**
+         * Mix another object into the class.
+         *
+         * @param object $mixin
+         * @param bool $replace
+         * @return void
+         * @throws \ReflectionException
+         * @static
+         */
+        public static function mixin($mixin, $replace = true)
+        {
+            \Illuminate\Foundation\Application::mixin($mixin, $replace);
+        }
+
+        /**
+         * Checks if macro is registered.
+         *
+         * @param string $name
+         * @return bool
+         * @static
+         */
+        public static function hasMacro($name)
+        {
+            return \Illuminate\Foundation\Application::hasMacro($name);
+        }
+
+        /**
+         * Flush the existing macros.
+         *
+         * @return void
+         * @static
+         */
+        public static function flushMacros()
+        {
+            \Illuminate\Foundation\Application::flushMacros();
         }
 
         /**
@@ -1730,7 +1779,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the name of the binding the container is currently resolving.
          *
-         * @return class-string|string|null
+         * @return class-string|string|int|null
          * @static
          */
         public static function currentlyResolving()
@@ -1825,7 +1874,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the callback which determines the current container environment.
          *
-         * @param (callable(array<int, string>|string): bool|string)|null $callback
+         * @param (callable(array<int, string>|string): (bool|string))|null $callback
          * @return void
          * @static
          */
@@ -1865,7 +1914,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the shared instance of the container.
          *
-         * @return \Illuminate\Contracts\Container\Container|static
+         * @return \Illuminate\Contracts\Container\Container|static|null
          * @static
          */
         public static function setInstance($container = null)
@@ -1925,57 +1974,6 @@ namespace Illuminate\Support\Facades {
             //Method inherited from \Illuminate\Container\Container 
             /** @var \Illuminate\Foundation\Application $instance */
             return $instance->offsetUnset($offset);
-        }
-
-        /**
-         * Register a custom macro.
-         *
-         * @param string $name
-         * @param object|callable $macro
-         * @param-closure-this static  $macro
-         * @return void
-         * @static
-         */
-        public static function macro($name, $macro)
-        {
-            \Illuminate\Foundation\Application::macro($name, $macro);
-        }
-
-        /**
-         * Mix another object into the class.
-         *
-         * @param object $mixin
-         * @param bool $replace
-         * @return void
-         * @throws \ReflectionException
-         * @static
-         */
-        public static function mixin($mixin, $replace = true)
-        {
-            \Illuminate\Foundation\Application::mixin($mixin, $replace);
-        }
-
-        /**
-         * Checks if macro is registered.
-         *
-         * @param string $name
-         * @return bool
-         * @static
-         */
-        public static function hasMacro($name)
-        {
-            return \Illuminate\Foundation\Application::hasMacro($name);
-        }
-
-        /**
-         * Flush the existing macros.
-         *
-         * @return void
-         * @static
-         */
-        public static function flushMacros()
-        {
-            \Illuminate\Foundation\Application::flushMacros();
         }
 
             }
@@ -2072,7 +2070,6 @@ namespace Illuminate\Support\Facades {
          * Register a Closure based command with the application.
          *
          * @param string $signature
-         * @param \Closure $callback
          * @return \Illuminate\Foundation\Console\ClosureCommand
          * @static
          */
@@ -2101,7 +2098,6 @@ namespace Illuminate\Support\Facades {
          * Run an Artisan console command by name.
          *
          * @param \Symfony\Component\Console\Command\Command|string $command
-         * @param array $parameters
          * @param \Symfony\Component\Console\Output\OutputInterface|null $outputBuffer
          * @return int
          * @throws \Symfony\Component\Console\Exception\CommandNotFoundException
@@ -2118,7 +2114,6 @@ namespace Illuminate\Support\Facades {
          * Queue the given console command.
          *
          * @param string $command
-         * @param array $parameters
          * @return \Illuminate\Foundation\Bus\PendingDispatch
          * @static
          */
@@ -2127,6 +2122,20 @@ namespace Illuminate\Support\Facades {
             //Method inherited from \Illuminate\Foundation\Console\Kernel 
             /** @var \App\Console\Kernel $instance */
             return $instance->queue($command, $parameters);
+        }
+
+        /**
+         * Get the registered command instance with the given name, if any.
+         *
+         * @param string $name
+         * @return \Symfony\Component\Console\Command\Command|null
+         * @static
+         */
+        public static function findCommand($name)
+        {
+            //Method inherited from \Illuminate\Foundation\Console\Kernel 
+            /** @var \App\Console\Kernel $instance */
+            return $instance->findCommand($name);
         }
 
         /**
@@ -2198,7 +2207,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the Artisan commands provided by the application.
          *
-         * @param array $commands
          * @return \App\Console\Kernel
          * @static
          */
@@ -2212,7 +2220,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the paths that should have their Artisan commands automatically discovered.
          *
-         * @param array $paths
          * @return \App\Console\Kernel
          * @static
          */
@@ -2226,7 +2233,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the paths that should have their Artisan "routes" automatically discovered.
          *
-         * @param array $paths
          * @return \App\Console\Kernel
          * @static
          */
@@ -2235,6 +2241,56 @@ namespace Illuminate\Support\Facades {
             //Method inherited from \Illuminate\Foundation\Console\Kernel 
             /** @var \App\Console\Kernel $instance */
             return $instance->addCommandRoutePaths($paths);
+        }
+
+        /**
+         * Get the commands discovered in the command paths, or null if discovery has not run.
+         *
+         * @return array<int, string>|null
+         * @static
+         */
+        public static function discoveredCommands()
+        {
+            //Method inherited from \Illuminate\Foundation\Console\Kernel 
+            /** @var \App\Console\Kernel $instance */
+            return $instance->discoveredCommands();
+        }
+
+        /**
+         * Resolve the discovered commands using the given callback instead of scanning the command paths.
+         *
+         * @param (\Closure(): array<int, string>)|null $callback
+         * @static
+         */
+        public static function alwaysUseDiscoveredCommands($callback)
+        {
+            //Method inherited from \Illuminate\Foundation\Console\Kernel 
+            return \App\Console\Kernel::alwaysUseDiscoveredCommands($callback);
+        }
+
+        /**
+         * Get the Laravel application instance.
+         *
+         * @static
+         */
+        public static function getApplication()
+        {
+            //Method inherited from \Illuminate\Foundation\Console\Kernel 
+            /** @var \App\Console\Kernel $instance */
+            return $instance->getApplication();
+        }
+
+        /**
+         * Set the Laravel application instance.
+         *
+         * @return \App\Console\Kernel
+         * @static
+         */
+        public static function setApplication($app)
+        {
+            //Method inherited from \Illuminate\Foundation\Console\Kernel 
+            /** @var \App\Console\Kernel $instance */
+            return $instance->setApplication($app);
         }
 
             }
@@ -2326,7 +2382,6 @@ namespace Illuminate\Support\Facades {
          * Register a new callback based request guard.
          *
          * @param string $driver
-         * @param callable $callback
          * @return \Illuminate\Auth\AuthManager
          * @static
          */
@@ -2351,7 +2406,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the callback to be used to resolve users.
          *
-         * @param \Closure $userResolver
          * @return \Illuminate\Auth\AuthManager
          * @static
          */
@@ -2365,7 +2419,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom driver creator Closure.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @param-closure-this $this  $callback
          * @return \Illuminate\Auth\AuthManager
          * @static
@@ -2380,7 +2433,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom provider creator Closure.
          *
          * @param string $name
-         * @param \Closure $callback
          * @return \Illuminate\Auth\AuthManager
          * @static
          */
@@ -2480,7 +2532,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Log a user into the application without sessions or cookies.
          *
-         * @param array $credentials
          * @return bool
          * @static
          */
@@ -2506,7 +2557,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Validate a user's credentials.
          *
-         * @param array $credentials
          * @return bool
          * @static
          */
@@ -2549,7 +2599,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Attempt to authenticate a user using the given credentials.
          *
-         * @param array $credentials
          * @param bool $remember
          * @return bool
          * @static
@@ -2563,7 +2612,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Attempt to authenticate a user with credentials and additional callbacks.
          *
-         * @param array $credentials
          * @param array|callable|null $callbacks
          * @param bool $remember
          * @return bool
@@ -2592,7 +2640,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Log a user into the application.
          *
-         * @param \Illuminate\Contracts\Auth\Authenticatable $user
          * @param bool $remember
          * @return void
          * @static
@@ -2606,7 +2653,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a HMAC of the password hash for storage in cookies.
          *
-         * @param string $passwordHash
+         * @param string|null $passwordHash
          * @return string
          * @static
          */
@@ -2648,14 +2695,14 @@ namespace Illuminate\Support\Facades {
          * The application must be using the AuthenticateSession middleware.
          *
          * @param string $password
-         * @return \App\Models\User|null
+         * @return void
          * @throws \Illuminate\Auth\AuthenticationException
          * @static
          */
         public static function logoutOtherDevices($password)
         {
             /** @var \Illuminate\Auth\SessionGuard $instance */
-            return $instance->logoutOtherDevices($password);
+            $instance->logoutOtherDevices($password);
         }
 
         /**
@@ -2674,7 +2721,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the last user we attempted to authenticate.
          *
-         * @return \App\Models\User
+         * @return \App\Models\User|null
          * @static
          */
         public static function getLastAttempted()
@@ -2748,7 +2795,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the cookie creator instance used by the guard.
          *
-         * @param \Illuminate\Contracts\Cookie\QueueingFactory $cookie
          * @return void
          * @static
          */
@@ -2761,7 +2807,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the event dispatcher instance.
          *
-         * @return \Illuminate\Contracts\Events\Dispatcher
+         * @return \Illuminate\Contracts\Events\Dispatcher|null
          * @static
          */
         public static function getDispatcher()
@@ -2773,7 +2819,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the event dispatcher instance.
          *
-         * @param \Illuminate\Contracts\Events\Dispatcher $events
          * @return void
          * @static
          */
@@ -2810,7 +2855,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the current user.
          *
-         * @param \Illuminate\Contracts\Auth\Authenticatable $user
          * @return \Illuminate\Auth\SessionGuard
          * @static
          */
@@ -2835,7 +2879,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the current request instance.
          *
-         * @param \Symfony\Component\HttpFoundation\Request $request
          * @return \Illuminate\Auth\SessionGuard
          * @static
          */
@@ -2933,7 +2976,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the user provider used by the guard.
          *
-         * @param \Illuminate\Contracts\Auth\UserProvider $provider
          * @return void
          * @static
          */
@@ -3067,7 +3109,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Render a component instance to HTML.
          *
-         * @param \Illuminate\View\Component $component
          * @return string
          * @static
          */
@@ -3092,7 +3133,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a custom Blade compiler.
          *
-         * @param callable $compiler
          * @return void
          * @static
          */
@@ -3118,7 +3158,6 @@ namespace Illuminate\Support\Facades {
          * Register an "if" statement directive.
          *
          * @param string $name
-         * @param callable $callback
          * @return void
          * @static
          */
@@ -3160,7 +3199,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an array of class-based components.
          *
-         * @param array $components
          * @param string $prefix
          * @return void
          * @static
@@ -3186,8 +3224,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a new anonymous component path.
          *
-         * @param string $path
-         * @param string|null $prefix
          * @return void
          * @static
          */
@@ -3200,8 +3236,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an anonymous component namespace.
          *
-         * @param string $directory
-         * @param string|null $prefix
          * @return void
          * @static
          */
@@ -3307,7 +3341,6 @@ namespace Illuminate\Support\Facades {
          * Register a handler for custom directives, binding the handler to the compiler.
          *
          * @param string $name
-         * @param callable $handler
          * @return void
          * @throws \InvalidArgumentException
          * @static
@@ -3323,7 +3356,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $name
          * @param ($bind is true ? \Closure : callable) $handler
-         * @param bool $bind
          * @return void
          * @throws \InvalidArgumentException
          * @static
@@ -3349,7 +3381,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Indicate that the following callable should be used to prepare strings for compilation.
          *
-         * @param callable $callback
          * @return \Illuminate\View\Compilers\BladeCompiler
          * @static
          */
@@ -3362,7 +3393,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a new precompiler.
          *
-         * @param callable $precompiler
          * @return void
          * @static
          */
@@ -3373,10 +3403,22 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Get the path to the compiled version of a view.
+         *
+         * @param string $path
+         * @return string
+         * @static
+         */
+        public static function getCompiledPath($path)
+        {
+            /** @var \Illuminate\View\Compilers\BladeCompiler $instance */
+            return $instance->getCompiledPath($path);
+        }
+
+        /**
          * Execute the given callback using a custom echo format.
          *
          * @param string $format
-         * @param callable $callback
          * @return string
          * @static
          */
@@ -3436,38 +3478,8 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
-         * Get the path to the compiled version of a view.
-         *
-         * @param string $path
-         * @return string
-         * @static
-         */
-        public static function getCompiledPath($path)
-        {
-            //Method inherited from \Illuminate\View\Compilers\Compiler 
-            /** @var \Illuminate\View\Compilers\BladeCompiler $instance */
-            return $instance->getCompiledPath($path);
-        }
-
-        /**
-         * Determine if the view at the given path is expired.
-         *
-         * @param string $path
-         * @return bool
-         * @throws \ErrorException
-         * @static
-         */
-        public static function isExpired($path)
-        {
-            //Method inherited from \Illuminate\View\Compilers\Compiler 
-            /** @var \Illuminate\View\Compilers\BladeCompiler $instance */
-            return $instance->isExpired($path);
-        }
-
-        /**
          * Get a new component hash for a component name.
          *
-         * @param string $component
          * @return string
          * @static
          */
@@ -3479,10 +3491,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Compile a class component opening.
          *
-         * @param string $component
-         * @param string $alias
-         * @param string $data
-         * @param string $hash
          * @return string
          * @static
          */
@@ -3567,6 +3575,21 @@ namespace Illuminate\Support\Facades {
             return $instance->applyEchoHandler($value);
         }
 
+        /**
+         * Determine if the view at the given path is expired.
+         *
+         * @param string $path
+         * @return bool
+         * @throws \ErrorException
+         * @static
+         */
+        public static function isExpired($path)
+        {
+            //Method inherited from \Illuminate\View\Compilers\Compiler 
+            /** @var \Illuminate\View\Compilers\BladeCompiler $instance */
+            return $instance->isExpired($path);
+        }
+
             }
     /**
      * @method static mixed auth(\Illuminate\Http\Request $request)
@@ -3583,7 +3606,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register the routes for handling broadcast channel authentication and sockets.
          *
-         * @param array|null $attributes
          * @return void
          * @static
          */
@@ -3596,7 +3618,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register the routes for handling broadcast user authentication.
          *
-         * @param array|null $attributes
          * @return void
          * @static
          */
@@ -3609,10 +3630,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Register the routes for handling broadcast authentication and sockets.
          *
-         * Alias of "routes" method.
-         *
-         * @param array|null $attributes
          * @return void
+         * @deprecated Use the `routes()` method instead.
          * @static
          */
         public static function channelRoutes($attributes = null)
@@ -3722,7 +3741,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get a Pusher instance for the given configuration.
          *
-         * @param array $config
          * @return \Pusher\Pusher
          * @static
          */
@@ -3735,8 +3753,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get an Ably instance for the given configuration.
          *
-         * @param array $config
-         * @return \Ably\AblyRest
+         * @return \Ably\PubSub\PubSubHttpClient|\Ably\AblyRest
          * @static
          */
         public static function ably($config)
@@ -3787,7 +3804,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom driver creator Closure.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @param-closure-this $this  $callback
          * @return \Illuminate\Broadcasting\BroadcastManager
          * @static
@@ -3833,6 +3849,18 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Broadcasting\BroadcastManager $instance */
             return $instance->forgetDrivers();
+        }
+
+        /**
+         * Get a Mercure hub instance for the given configuration.
+         *
+         * @return \Symfony\Component\Mercure\HubInterface
+         * @static
+         */
+        public static function mercure($config)
+        {
+            /** @var \Illuminate\Broadcasting\BroadcastManager $instance */
+            return $instance->mercure($config);
         }
 
         /**
@@ -4106,7 +4134,7 @@ namespace Illuminate\Support\Facades {
          * Assert if a job was dispatched based on a truth-test callback.
          *
          * @param string|\Closure $command
-         * @param callable|int|null $callback
+         * @param callable|array<string, mixed>|int|null $callback
          * @return void
          * @static
          */
@@ -4147,7 +4175,7 @@ namespace Illuminate\Support\Facades {
          * Determine if a job was dispatched based on a truth-test callback.
          *
          * @param string|\Closure $command
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return void
          * @static
          */
@@ -4256,7 +4284,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Assert if a chain of jobs was dispatched.
          *
-         * @param array $expectedChain
          * @return void
          * @static
          */
@@ -4319,6 +4346,20 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Assert if a job was batched based on a truth-test callback.
+         *
+         * @param string|\Closure $command
+         * @param callable|array<string, mixed>|int|null $callback
+         * @return void
+         * @static
+         */
+        public static function assertBatchedJob($command, $callback = null)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\BusFake $instance */
+            $instance->assertBatchedJob($command, $callback);
+        }
+
+        /**
          * Assert the number of batches that have been dispatched.
          *
          * @param int $count
@@ -4359,7 +4400,7 @@ namespace Illuminate\Support\Facades {
          * Get all of the jobs matching a truth-test callback.
          *
          * @param string $command
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return \Illuminate\Support\Collection
          * @static
          */
@@ -4372,8 +4413,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get all of the jobs dispatched synchronously matching a truth-test callback.
          *
-         * @param string $command
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return \Illuminate\Support\Collection
          * @static
          */
@@ -4386,8 +4426,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get all of the jobs dispatched after the response was sent matching a truth-test callback.
          *
-         * @param string $command
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return \Illuminate\Support\Collection
          * @static
          */
@@ -4408,6 +4447,20 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Support\Testing\Fakes\BusFake $instance */
             return $instance->batched($callback);
+        }
+
+        /**
+         * Get all of the batched jobs, including chained jobs, matching a truth-test callback.
+         *
+         * @param string $command
+         * @param callable|array<string, mixed>|null $callback
+         * @return \Illuminate\Support\Collection
+         * @static
+         */
+        public static function batchedJobs($command, $callback = null)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\BusFake $instance */
+            return $instance->batchedJobs($command, $callback);
         }
 
         /**
@@ -4465,7 +4518,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Record the fake pending batch dispatch.
          *
-         * @param \Illuminate\Bus\PendingBatch $pendingBatch
          * @return \Illuminate\Bus\Batch
          * @static
          */
@@ -4478,7 +4530,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Specify if commands should be serialized and restored when being batched.
          *
-         * @param bool $serializeAndRestore
          * @return \Illuminate\Support\Testing\Fakes\BusFake
          * @static
          */
@@ -4562,7 +4613,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Build a cache repository with the given configuration.
          *
-         * @param array $config
          * @return \Illuminate\Cache\Repository
          * @throws \InvalidArgumentException
          * @static
@@ -4576,8 +4626,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new cache repository with the given implementation.
          *
-         * @param \Illuminate\Contracts\Cache\Store $store
-         * @param array $config
          * @return \Illuminate\Cache\Repository
          * @static
          */
@@ -4654,7 +4702,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom driver creator Closure.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @param-closure-this $this  $callback
          * @return \Illuminate\Cache\CacheManager
          * @static
@@ -4681,14 +4728,12 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback to be invoked when an unserializable class is encountered.
          *
-         * @param callable|null $callback
-         * @return void
          * @static
          */
         public static function handleUnserializableClassUsing($callback)
         {
             /** @var \Illuminate\Cache\CacheManager $instance */
-            $instance->handleUnserializableClassUsing($callback);
+            return $instance->handleUnserializableClassUsing($callback);
         }
 
         /**
@@ -5526,7 +5571,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the lock store is separate from the cache store.
          *
-         * @return bool
          * @static
          */
         public static function hasSeparateLockStore()
@@ -5583,9 +5627,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the specified string configuration value.
          *
-         * @param string $key
          * @param (\Closure():(string|null))|string|null $default
-         * @return string
          * @throws \InvalidArgumentException
          * @static
          */
@@ -5598,9 +5640,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the specified integer configuration value.
          *
-         * @param string $key
          * @param (\Closure():(int|null))|int|null $default
-         * @return int
          * @throws \InvalidArgumentException
          * @static
          */
@@ -5613,9 +5653,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the specified float configuration value.
          *
-         * @param string $key
          * @param (\Closure():(float|null))|float|null $default
-         * @return float
          * @throws \InvalidArgumentException
          * @static
          */
@@ -5628,9 +5666,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the specified boolean configuration value.
          *
-         * @param string $key
          * @param (\Closure():(bool|null))|bool|null $default
-         * @return bool
          * @throws \InvalidArgumentException
          * @static
          */
@@ -5643,7 +5679,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the specified array configuration value.
          *
-         * @param string $key
          * @param (\Closure():(array<array-key, mixed>|null))|array<array-key, mixed>|null $default
          * @return array<array-key, mixed>
          * @throws \InvalidArgumentException
@@ -5658,7 +5693,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the specified array configuration value as a collection.
          *
-         * @param string $key
          * @param (\Closure():(array<array-key, mixed>|null))|array<array-key, mixed>|null $default
          * @return Collection<array-key, mixed>
          * @static
@@ -5727,7 +5761,6 @@ namespace Illuminate\Support\Facades {
          * Determine if the given configuration option exists.
          *
          * @param string $offset
-         * @return bool
          * @static
          */
         public static function offsetExists($offset)
@@ -5740,7 +5773,6 @@ namespace Illuminate\Support\Facades {
          * Get a configuration option.
          *
          * @param string $offset
-         * @return mixed
          * @static
          */
         public static function offsetGet($offset)
@@ -5754,26 +5786,24 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $offset
          * @param mixed $value
-         * @return void
          * @static
          */
         public static function offsetSet($offset, $value)
         {
             /** @var \Illuminate\Config\Repository $instance */
-            $instance->offsetSet($offset, $value);
+            return $instance->offsetSet($offset, $value);
         }
 
         /**
          * Unset a configuration option.
          *
          * @param string $offset
-         * @return void
          * @static
          */
         public static function offsetUnset($offset)
         {
             /** @var \Illuminate\Config\Repository $instance */
-            $instance->offsetUnset($offset);
+            return $instance->offsetUnset($offset);
         }
 
         /**
@@ -6190,7 +6220,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the previous / legacy encryption keys that should be utilized if decryption fails.
          *
-         * @param array $keys
          * @return \Illuminate\Encryption\Encrypter
          * @throws \RuntimeException
          * @static
@@ -6222,7 +6251,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Build a database connection instance from the given configuration.
          *
-         * @param array $config
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -6235,7 +6263,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Calculate the dynamic connection name for an on-demand connection based on its configuration.
          *
-         * @param array $config
          * @return string
          * @static
          */
@@ -6247,9 +6274,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get a database connection instance from the given configuration.
          *
-         * @param \UnitEnum|string $name
-         * @param array $config
-         * @param bool $force
          * @return \Illuminate\Database\PostgresConnection
          * @throws \RuntimeException
          * @static
@@ -6329,7 +6353,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the default connection name.
          *
-         * @param string $name
+         * @param \UnitEnum|string $name
          * @return void
          * @static
          */
@@ -6367,7 +6391,6 @@ namespace Illuminate\Support\Facades {
          * Register an extension connection resolver.
          *
          * @param string $name
-         * @param callable $resolver
          * @return void
          * @static
          */
@@ -6405,7 +6428,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the database reconnector callback.
          *
-         * @param callable $reconnector
          * @return void
          * @static
          */
@@ -6509,7 +6531,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Prepare the query bindings for execution.
          *
-         * @param array $bindings
          * @return array
          * @static
          */
@@ -6517,6 +6538,45 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Database\PostgresConnection $instance */
             return $instance->prepareBindings($bindings);
+        }
+
+        /**
+         * Get the ID of the last committed transaction.
+         *
+         * @return string
+         * @static
+         */
+        public static function getLastCommitId()
+        {
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            return $instance->getLastCommitId();
+        }
+
+        /**
+         * Calculate the commit ID for a set of commit IDs that includes all of them.
+         *
+         * @param string[] $values
+         * @return string
+         * @throws \RuntimeException
+         * @static
+         */
+        public static function mergeCommitIds($values)
+        {
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            return $instance->mergeCommitIds($values);
+        }
+
+        /**
+         * Determine if the given commit ID has been applied.
+         *
+         * @return bool
+         * @throws \RuntimeException
+         * @static
+         */
+        public static function hasCommitId($value, $wait = 0)
+        {
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            return $instance->hasCommitId($value, $wait);
         }
 
         /**
@@ -6534,8 +6594,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the schema state for the connection.
          *
-         * @param \Illuminate\Filesystem\Filesystem|null $files
-         * @param callable|null $processFactory
          * @return \Illuminate\Database\Schema\PostgresSchemaState
          * @static
          */
@@ -6666,7 +6724,6 @@ namespace Illuminate\Support\Facades {
          * @param string $query
          * @param array $bindings
          * @param bool $useReadPdo
-         * @param array $fetchUsing
          * @return array
          * @static
          */
@@ -6683,7 +6740,6 @@ namespace Illuminate\Support\Facades {
          * @param string $query
          * @param array $bindings
          * @param bool $useReadPdo
-         * @param array $fetchUsing
          * @return array
          * @static
          */
@@ -6700,7 +6756,6 @@ namespace Illuminate\Support\Facades {
          * @param string $query
          * @param array $bindings
          * @param bool $useReadPdo
-         * @param array $fetchUsing
          * @return \Generator<int, \stdClass>
          * @static
          */
@@ -6928,6 +6983,21 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Register a callback to be invoked when a transaction runs for longer than a given amount of time.
+         *
+         * @param \DateTimeInterface|\Carbon\CarbonInterval|float|int $threshold
+         * @param (callable(\Illuminate\Database\Connection, \Illuminate\Database\Events\TransactionCommitted|\Illuminate\Database\Events\TransactionRolledBack, float): mixed) $handler
+         * @return void
+         * @static
+         */
+        public static function whenTransactionRunsLongerThan($threshold, $handler)
+        {
+            //Method inherited from \Illuminate\Database\Connection 
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            $instance->whenTransactionRunsLongerThan($threshold, $handler);
+        }
+
+        /**
          * Reconnect to the database if a PDO connection is missing.
          *
          * @return void
@@ -6943,7 +7013,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a hook to be run just before a database transaction is started.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -6957,7 +7026,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a hook to be run just before a database query is executed.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -6971,7 +7039,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a database query listener with the connection.
          *
-         * @param \Closure(\Illuminate\Database\Events\QueryExecuted) $callback
+         * @param \Closure(\Illuminate\Database\Events\QueryExecuted):  mixed  $callback
          * @return void
          * @static
          */
@@ -7042,7 +7110,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the record modification state.
          *
-         * @param bool $value
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7067,6 +7134,21 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Execute the given callback without affecting the connection's read / write stickiness.
+         *
+         * @template TReturn
+         * @param (\Closure($this): TReturn) $callback
+         * @return TReturn
+         * @static
+         */
+        public static function withoutAffectingStickiness($callback)
+        {
+            //Method inherited from \Illuminate\Database\Connection 
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            return $instance->withoutAffectingStickiness($callback);
+        }
+
+        /**
          * Indicate that the connection should use the write PDO connection for reads.
          *
          * @param bool $value
@@ -7078,6 +7160,36 @@ namespace Illuminate\Support\Facades {
             //Method inherited from \Illuminate\Database\Connection 
             /** @var \Illuminate\Database\PostgresConnection $instance */
             return $instance->useWriteConnectionWhenReading($value);
+        }
+
+        /**
+         * Execute the given callback using the write PDO connection for reads.
+         *
+         * @template TReturn
+         * @param (\Closure($this): TReturn) $callback
+         * @return TReturn
+         * @static
+         */
+        public static function usingWritePdo($callback)
+        {
+            //Method inherited from \Illuminate\Database\Connection 
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            return $instance->usingWritePdo($callback);
+        }
+
+        /**
+         * Execute the given callback using the read PDO connection for reads, even if the connection is sticky.
+         *
+         * @template TReturn
+         * @param (\Closure($this): TReturn) $callback
+         * @return TReturn
+         * @static
+         */
+        public static function usingReadPdo($callback)
+        {
+            //Method inherited from \Illuminate\Database\Connection 
+            /** @var \Illuminate\Database\PostgresConnection $instance */
+            return $instance->usingReadPdo($callback);
         }
 
         /**
@@ -7189,7 +7301,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the read PDO connection configuration.
          *
-         * @param array $config
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7217,7 +7328,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the direct PDO connection configuration.
          *
-         * @param array $config
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7323,7 +7433,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the query grammar used by the connection.
          *
-         * @param \Illuminate\Database\Query\Grammars\Grammar $grammar
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7350,7 +7459,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the schema grammar used by the connection.
          *
-         * @param \Illuminate\Database\Schema\Grammars\Grammar $grammar
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7377,7 +7485,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the query post processor used by the connection.
          *
-         * @param \Illuminate\Database\Query\Processors\Processor $processor
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7404,7 +7511,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the event dispatcher instance on the connection.
          *
-         * @param \Illuminate\Contracts\Events\Dispatcher $events
          * @return \Illuminate\Database\PostgresConnection
          * @static
          */
@@ -7632,7 +7738,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the server version for the connection.
          *
-         * @return string
          * @static
          */
         public static function getServerVersion()
@@ -7646,7 +7751,6 @@ namespace Illuminate\Support\Facades {
          * Register a connection resolver.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -7781,8 +7885,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an event listener with the dispatcher.
          *
-         * @param \Illuminate\Events\Queued\Closure|callable|array|class-string|string $events
-         * @param \Illuminate\Events\Queued\Closure|callable|array|class-string|null $listener
+         * @param \Illuminate\Events\QueuedClosure|callable|array|class-string|string $events
+         * @param \Illuminate\Events\QueuedClosure|callable|array|class-string|null $listener
          * @return void
          * @static
          */
@@ -8007,6 +8111,29 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Get the container instance used by the dispatcher.
+         *
+         * @static
+         */
+        public static function getContainer()
+        {
+            /** @var \Illuminate\Events\Dispatcher $instance */
+            return $instance->getContainer();
+        }
+
+        /**
+         * Set the container instance used by the dispatcher.
+         *
+         * @return \Illuminate\Events\Dispatcher
+         * @static
+         */
+        public static function setContainer($container)
+        {
+            /** @var \Illuminate\Events\Dispatcher $instance */
+            return $instance->setContainer($container);
+        }
+
+        /**
          * Register a custom macro.
          *
          * @param string $name
@@ -8114,7 +8241,7 @@ namespace Illuminate\Support\Facades {
          * Assert if an event was dispatched based on a truth-test callback.
          *
          * @param string|\Closure $event
-         * @param callable|int|null $callback
+         * @param callable|array<string, mixed>|int|null $callback
          * @return void
          * @static
          */
@@ -8155,7 +8282,7 @@ namespace Illuminate\Support\Facades {
          * Determine if an event was dispatched based on a truth-test callback.
          *
          * @param string|\Closure $event
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return void
          * @static
          */
@@ -8181,7 +8308,7 @@ namespace Illuminate\Support\Facades {
          * Get all of the events matching a truth-test callback.
          *
          * @param string $event
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return \Illuminate\Support\Collection
          * @static
          */
@@ -8295,7 +8422,6 @@ namespace Illuminate\Support\Facades {
          * Get the returned value of a file.
          *
          * @param string $path
-         * @param array $data
          * @return mixed
          * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
          * @static
@@ -8310,7 +8436,6 @@ namespace Illuminate\Support\Facades {
          * Require the given file once.
          *
          * @param string $path
-         * @param array $data
          * @return mixed
          * @throws \Illuminate\Contracts\Filesystem\FileNotFoundException
          * @static
@@ -8763,7 +8888,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get all the directories within a given directory (recursive).
          *
-         * @return array
          * @static
          */
         public static function allDirectories($directory)
@@ -9030,7 +9154,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $name
          * @param string $class
-         * @param array|null $abilities
          * @return \Illuminate\Auth\Access\Gate
          * @static
          */
@@ -9057,7 +9180,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback to run before all Gate checks.
          *
-         * @param callable $callback
          * @return \Illuminate\Auth\Access\Gate
          * @static
          */
@@ -9070,7 +9192,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback to run after all Gate checks.
          *
-         * @param callable $callback
          * @return \Illuminate\Auth\Access\Gate
          * @static
          */
@@ -9210,7 +9331,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Specify a callback to be used to guess policy names.
          *
-         * @param callable $callback
          * @return \Illuminate\Auth\Access\Gate
          * @static
          */
@@ -9274,7 +9394,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the default denial response for gates and policies.
          *
-         * @param \Illuminate\Auth\Access\Response $response
          * @return \Illuminate\Auth\Access\Gate
          * @static
          */
@@ -9287,7 +9406,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the container instance used by the gate.
          *
-         * @param \Illuminate\Contracts\Container\Container $container
          * @return \Illuminate\Auth\Access\Gate
          * @static
          */
@@ -9385,7 +9503,6 @@ namespace Illuminate\Support\Facades {
          * Hash the given value.
          *
          * @param string $value
-         * @param array $options
          * @return string
          * @static
          */
@@ -9400,7 +9517,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $value
          * @param string $hashedValue
-         * @param array $options
          * @return bool
          * @static
          */
@@ -9414,7 +9530,6 @@ namespace Illuminate\Support\Facades {
          * Check if the given hash has been hashed using the given options.
          *
          * @param string $hashedValue
-         * @param array $options
          * @return bool
          * @static
          */
@@ -9522,7 +9637,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the container instance used by the manager.
          *
-         * @param \Illuminate\Contracts\Container\Container $container
          * @return \Illuminate\Hashing\HashManager
          * @static
          */
@@ -9584,7 +9698,6 @@ namespace Illuminate\Support\Facades {
          * Get the translation for the given key.
          *
          * @param string $key
-         * @param array $replace
          * @param string|null $locale
          * @param bool $fallback
          * @return string|array
@@ -9626,7 +9739,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $key
          * @param \Countable|int|float|array $number
-         * @param array $replace
          * @param string|null $locale
          * @return string
          * @static
@@ -9640,7 +9752,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Add translation lines to the given locale.
          *
-         * @param array $lines
          * @param string $locale
          * @param string $namespace
          * @return void
@@ -9670,7 +9781,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback that is responsible for handling missing translation keys.
          *
-         * @param callable|null $callback
          * @return \Illuminate\Translation\Translator
          * @static
          */
@@ -9761,7 +9871,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the message selector instance.
          *
-         * @param \Illuminate\Translation\MessageSelector $selector
          * @return void
          * @static
          */
@@ -9849,7 +9958,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the loaded translation groups.
          *
-         * @param array $loaded
          * @return void
          * @static
          */
@@ -9871,34 +9979,6 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Translation\Translator $instance */
             $instance->stringable($class, $handler);
-        }
-
-        /**
-         * Set the parsed value of a key.
-         *
-         * @param string $key
-         * @param array $parsed
-         * @return void
-         * @static
-         */
-        public static function setParsedKey($key, $parsed)
-        {
-            //Method inherited from \Illuminate\Support\NamespacedItemResolver 
-            /** @var \Illuminate\Translation\Translator $instance */
-            $instance->setParsedKey($key, $parsed);
-        }
-
-        /**
-         * Flush the cache of parsed keys.
-         *
-         * @return void
-         * @static
-         */
-        public static function flushParsedKeys()
-        {
-            //Method inherited from \Illuminate\Support\NamespacedItemResolver 
-            /** @var \Illuminate\Translation\Translator $instance */
-            $instance->flushParsedKeys();
         }
 
         /**
@@ -9952,6 +10032,34 @@ namespace Illuminate\Support\Facades {
             \Illuminate\Translation\Translator::flushMacros();
         }
 
+        /**
+         * Set the parsed value of a key.
+         *
+         * @param string $key
+         * @param array $parsed
+         * @return void
+         * @static
+         */
+        public static function setParsedKey($key, $parsed)
+        {
+            //Method inherited from \Illuminate\Support\NamespacedItemResolver 
+            /** @var \Illuminate\Translation\Translator $instance */
+            $instance->setParsedKey($key, $parsed);
+        }
+
+        /**
+         * Flush the cache of parsed keys.
+         *
+         * @return void
+         * @static
+         */
+        public static function flushParsedKeys()
+        {
+            //Method inherited from \Illuminate\Support\NamespacedItemResolver 
+            /** @var \Illuminate\Translation\Translator $instance */
+            $instance->flushParsedKeys();
+        }
+
             }
     /**
      * @method static void write(string $level, \Illuminate\Contracts\Support\Arrayable|\Illuminate\Contracts\Support\Jsonable|\Illuminate\Support\Stringable|array|string $message, array $context = [])
@@ -9968,7 +10076,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Build an on-demand log channel.
          *
-         * @param array $config
          * @return \Psr\Log\LoggerInterface
          * @static
          */
@@ -9981,7 +10088,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new, on-demand aggregate logger instance.
          *
-         * @param array $channels
          * @param string|null $channel
          * @return \Psr\Log\LoggerInterface
          * @static
@@ -10021,7 +10127,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Share context across channels and stacks.
          *
-         * @param array $context
          * @return \Illuminate\Log\LogManager
          * @static
          */
@@ -10097,7 +10202,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom driver creator Closure.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @param-closure-this $this  $callback
          * @return \Illuminate\Log\LogManager
          * @static
@@ -10137,14 +10241,12 @@ namespace Illuminate\Support\Facades {
          * System is unusable.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function emergency($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->emergency($message, $context);
+            return $instance->emergency($message, $context);
         }
 
         /**
@@ -10154,14 +10256,12 @@ namespace Illuminate\Support\Facades {
          * trigger the SMS alerts and wake you up.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function alert($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->alert($message, $context);
+            return $instance->alert($message, $context);
         }
 
         /**
@@ -10170,14 +10270,12 @@ namespace Illuminate\Support\Facades {
          * Example: Application component unavailable, unexpected exception.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function critical($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->critical($message, $context);
+            return $instance->critical($message, $context);
         }
 
         /**
@@ -10185,14 +10283,12 @@ namespace Illuminate\Support\Facades {
          * be logged and monitored.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function error($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->error($message, $context);
+            return $instance->error($message, $context);
         }
 
         /**
@@ -10202,28 +10298,24 @@ namespace Illuminate\Support\Facades {
          * that are not necessarily wrong.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function warning($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->warning($message, $context);
+            return $instance->warning($message, $context);
         }
 
         /**
          * Normal but significant events.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function notice($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->notice($message, $context);
+            return $instance->notice($message, $context);
         }
 
         /**
@@ -10232,28 +10324,24 @@ namespace Illuminate\Support\Facades {
          * Example: User logs in, SQL logs.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function info($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->info($message, $context);
+            return $instance->info($message, $context);
         }
 
         /**
          * Detailed debug information.
          *
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function debug($message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->debug($message, $context);
+            return $instance->debug($message, $context);
         }
 
         /**
@@ -10261,14 +10349,12 @@ namespace Illuminate\Support\Facades {
          *
          * @param mixed $level
          * @param string|\Stringable $message
-         * @param array $context
-         * @return void
          * @static
          */
         public static function log($level, $message, $context = [])
         {
             /** @var \Illuminate\Log\LogManager $instance */
-            $instance->log($level, $message, $context);
+            return $instance->log($level, $message, $context);
         }
 
         /**
@@ -10290,8 +10376,6 @@ namespace Illuminate\Support\Facades {
      * @method static void alwaysReplyTo(string $address, string|null $name = null)
      * @method static void alwaysReturnPath(string $address)
      * @method static void alwaysTo(string $address, string|null $name = null)
-     * @method static \Illuminate\Mail\SentMessage|null html(string $html, mixed $callback)
-     * @method static \Illuminate\Mail\SentMessage|null plain(string $view, array $data, mixed $callback)
      * @method static string render(string|array $view, array $data = [])
      * @method static \Symfony\Component\Mailer\Transport\TransportInterface getSymfonyTransport()
      * @method static \Illuminate\Contracts\View\Factory getViewFactory()
@@ -10347,7 +10431,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new transport instance.
          *
-         * @param array $config
          * @return \Symfony\Component\Mailer\Transport\TransportInterface
          * @throws \InvalidArgumentException
          * @static
@@ -10400,7 +10483,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom transport creator Closure.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @return \Illuminate\Mail\MailManager
          * @static
          */
@@ -10473,6 +10555,19 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
             $instance->assertSentTimes($mailable, $times);
+        }
+
+        /**
+         * Assert if a mailable was sent exactly once.
+         *
+         * @param string $mailable
+         * @return void
+         * @static
+         */
+        public static function assertSentOnce($mailable)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
+            $instance->assertSentOnce($mailable);
         }
 
         /**
@@ -10553,6 +10648,19 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
             $instance->assertQueuedTimes($mailable, $times);
+        }
+
+        /**
+         * Assert if a mailable was queued exactly once.
+         *
+         * @param string $mailable
+         * @return void
+         * @static
+         */
+        public static function assertQueuedOnce($mailable)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
+            $instance->assertQueuedOnce($mailable);
         }
 
         /**
@@ -10714,6 +10822,20 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Send a new message with only an HTML part.
+         *
+         * @param string $html
+         * @param \Closure|string $callback
+         * @return void
+         * @static
+         */
+        public static function html($html, $callback)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
+            $instance->html($html, $callback);
+        }
+
+        /**
          * Send a new message with only a raw text part.
          *
          * @param string $text
@@ -10728,10 +10850,23 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Send a new message with only a plain part.
+         *
+         * @param string $view
+         * @param \Closure|string $callback
+         * @return void
+         * @static
+         */
+        public static function plain($view, $data, $callback)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
+            $instance->plain($view, $data, $callback);
+        }
+
+        /**
          * Send a new message using a view.
          *
          * @param \Illuminate\Contracts\Mail\Mailable|string|array $view
-         * @param array $data
          * @param \Closure|string|null $callback
          * @return mixed|void
          * @static
@@ -10746,7 +10881,6 @@ namespace Illuminate\Support\Facades {
          * Send a new message synchronously using a view.
          *
          * @param \Illuminate\Contracts\Mail\Mailable|string|array $mailable
-         * @param array $data
          * @param \Closure|string|null $callback
          * @return void
          * @static
@@ -10791,6 +10925,7 @@ namespace Illuminate\Support\Facades {
          * @param \BackedEnum|string|null $queue
          * @param \Illuminate\Contracts\Mail\Mailable $view
          * @return mixed
+         * @deprecated Use the `onQueue()` method instead.
          * @static
          */
         public static function queueOn($queue, $view)
@@ -10829,6 +10964,40 @@ namespace Illuminate\Support\Facades {
             return $instance->laterOn($queue, $delay, $view);
         }
 
+        /**
+         * Apply the callback if the given "value" is (or resolves to) truthy.
+         *
+         * @template TWhenParameter
+         * @template TWhenReturnType
+         * @param (\Closure($this): TWhenParameter)|TWhenParameter|null $value
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $callback
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $default
+         * @return $this|TWhenReturnType
+         * @static
+         */
+        public static function when($value = null, $callback = null, $default = null)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
+            return $instance->when($value, $callback, $default);
+        }
+
+        /**
+         * Apply the callback if the given "value" is (or resolves to) falsy.
+         *
+         * @template TUnlessParameter
+         * @template TUnlessReturnType
+         * @param (\Closure($this): TUnlessParameter)|TUnlessParameter|null $value
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $callback
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $default
+         * @return $this|TUnlessReturnType
+         * @static
+         */
+        public static function unless($value = null, $callback = null, $default = null)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\MailFake $instance */
+            return $instance->unless($value, $callback, $default);
+        }
+
             }
     /**
      * @see \Illuminate\Notifications\ChannelManager
@@ -10854,7 +11023,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param \Illuminate\Support\Collection|mixed $notifiables
          * @param mixed $notification
-         * @param array|null $channels
          * @return void
          * @static
          */
@@ -10878,19 +11046,6 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
-         * Get a driver instance.
-         *
-         * @param \UnitEnum|string|null $driver
-         * @return mixed
-         * @static
-         */
-        public static function driver($driver = null)
-        {
-            /** @var \Illuminate\Notifications\ChannelManager $instance */
-            return $instance->driver($driver);
-        }
-
-        /**
          * Get the default channel driver name.
          *
          * @return string
@@ -10906,6 +11061,7 @@ namespace Illuminate\Support\Facades {
          * Get the default channel driver name.
          *
          * @return string
+         * @deprecated Use the `getDefaultDriver()` method instead.
          * @static
          */
         public static function deliversVia()
@@ -10941,71 +11097,37 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
-         * Register a custom driver creator Closure.
+         * Apply the callback if the given "value" is (or resolves to) truthy.
          *
-         * @param string $driver
-         * @param-closure-this $this  $callback
-         * @return \Illuminate\Notifications\ChannelManager
+         * @template TWhenParameter
+         * @template TWhenReturnType
+         * @param (\Closure($this): TWhenParameter)|TWhenParameter|null $value
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $callback
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $default
+         * @return $this|TWhenReturnType
          * @static
          */
-        public static function extend($driver, $callback)
+        public static function when($value = null, $callback = null, $default = null)
         {
-            //Method inherited from \Illuminate\Support\Manager 
             /** @var \Illuminate\Notifications\ChannelManager $instance */
-            return $instance->extend($driver, $callback);
+            return $instance->when($value, $callback, $default);
         }
 
         /**
-         * Get all of the created "drivers".
+         * Apply the callback if the given "value" is (or resolves to) falsy.
          *
-         * @return array<string, mixed>
+         * @template TUnlessParameter
+         * @template TUnlessReturnType
+         * @param (\Closure($this): TUnlessParameter)|TUnlessParameter|null $value
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $callback
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $default
+         * @return $this|TUnlessReturnType
          * @static
          */
-        public static function getDrivers()
+        public static function unless($value = null, $callback = null, $default = null)
         {
-            //Method inherited from \Illuminate\Support\Manager 
             /** @var \Illuminate\Notifications\ChannelManager $instance */
-            return $instance->getDrivers();
-        }
-
-        /**
-         * Get the container instance used by the manager.
-         *
-         * @return \Illuminate\Contracts\Container\Container
-         * @static
-         */
-        public static function getContainer()
-        {
-            //Method inherited from \Illuminate\Support\Manager 
-            /** @var \Illuminate\Notifications\ChannelManager $instance */
-            return $instance->getContainer();
-        }
-
-        /**
-         * Set the container instance used by the manager.
-         *
-         * @param \Illuminate\Contracts\Container\Container $container
-         * @return \Illuminate\Notifications\ChannelManager
-         * @static
-         */
-        public static function setContainer($container)
-        {
-            //Method inherited from \Illuminate\Support\Manager 
-            /** @var \Illuminate\Notifications\ChannelManager $instance */
-            return $instance->setContainer($container);
-        }
-
-        /**
-         * Forget all of the resolved driver instances.
-         *
-         * @return \Illuminate\Notifications\ChannelManager
-         * @static
-         */
-        public static function forgetDrivers()
-        {
-            //Method inherited from \Illuminate\Support\Manager 
-            /** @var \Illuminate\Notifications\ChannelManager $instance */
-            return $instance->forgetDrivers();
+            return $instance->unless($value, $callback, $default);
         }
 
         /**
@@ -11086,6 +11208,88 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Get a driver instance.
+         *
+         * @param \UnitEnum|string|null $driver
+         * @return mixed
+         * @throws \InvalidArgumentException
+         * @static
+         */
+        public static function driver($driver = null)
+        {
+            //Method inherited from \Illuminate\Support\Manager 
+            /** @var \Illuminate\Notifications\ChannelManager $instance */
+            return $instance->driver($driver);
+        }
+
+        /**
+         * Register a custom driver creator Closure.
+         *
+         * @param string $driver
+         * @param-closure-this $this  $callback
+         * @return \Illuminate\Notifications\ChannelManager
+         * @static
+         */
+        public static function extend($driver, $callback)
+        {
+            //Method inherited from \Illuminate\Support\Manager 
+            /** @var \Illuminate\Notifications\ChannelManager $instance */
+            return $instance->extend($driver, $callback);
+        }
+
+        /**
+         * Get all of the created "drivers".
+         *
+         * @return array<string, mixed>
+         * @static
+         */
+        public static function getDrivers()
+        {
+            //Method inherited from \Illuminate\Support\Manager 
+            /** @var \Illuminate\Notifications\ChannelManager $instance */
+            return $instance->getDrivers();
+        }
+
+        /**
+         * Get the container instance used by the manager.
+         *
+         * @return \Illuminate\Contracts\Container\Container
+         * @static
+         */
+        public static function getContainer()
+        {
+            //Method inherited from \Illuminate\Support\Manager 
+            /** @var \Illuminate\Notifications\ChannelManager $instance */
+            return $instance->getContainer();
+        }
+
+        /**
+         * Set the container instance used by the manager.
+         *
+         * @return \Illuminate\Notifications\ChannelManager
+         * @static
+         */
+        public static function setContainer($container)
+        {
+            //Method inherited from \Illuminate\Support\Manager 
+            /** @var \Illuminate\Notifications\ChannelManager $instance */
+            return $instance->setContainer($container);
+        }
+
+        /**
+         * Forget all of the resolved driver instances.
+         *
+         * @return \Illuminate\Notifications\ChannelManager
+         * @static
+         */
+        public static function forgetDrivers()
+        {
+            //Method inherited from \Illuminate\Support\Manager 
+            /** @var \Illuminate\Notifications\ChannelManager $instance */
+            return $instance->forgetDrivers();
+        }
+
+        /**
          * Assert if a notification was sent on-demand based on a truth-test callback.
          *
          * @param string|\Closure $notification
@@ -11105,7 +11309,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param mixed $notifiable
          * @param string|\Closure $notification
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return void
          * @throws \Exception
          * @static
@@ -11131,6 +11335,19 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Assert if a notification was sent on-demand exactly once.
+         *
+         * @param string $notification
+         * @return void
+         * @static
+         */
+        public static function assertSentOnDemandOnce($notification)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\NotificationFake $instance */
+            $instance->assertSentOnDemandOnce($notification);
+        }
+
+        /**
          * Assert if a notification was sent a number of times.
          *
          * @param mixed $notifiable
@@ -11146,11 +11363,25 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Assert if a notification was sent exactly once.
+         *
+         * @param mixed $notifiable
+         * @param string $notification
+         * @return void
+         * @static
+         */
+        public static function assertSentToOnce($notifiable, $notification)
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\NotificationFake $instance */
+            $instance->assertSentToOnce($notifiable, $notification);
+        }
+
+        /**
          * Determine if a notification was sent based on a truth-test callback.
          *
          * @param mixed $notifiable
          * @param string|\Closure $notification
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return void
          * @throws \Exception
          * @static
@@ -11219,7 +11450,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param mixed $notifiable
          * @param string $notification
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return \Illuminate\Support\Collection
          * @static
          */
@@ -11246,7 +11477,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Specify if notification should be serialized and restored when being "pushed" to the queue.
          *
-         * @param bool $serializeAndRestore
          * @return \Illuminate\Support\Testing\Fakes\NotificationFake
          * @static
          */
@@ -11419,6 +11649,20 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Register a callback to be invoked when a job runs for longer than a given amount of time.
+         *
+         * @param \DateTimeInterface|\Carbon\CarbonInterval|float|int $threshold
+         * @param callable $handler
+         * @return void
+         * @static
+         */
+        public static function whenJobRunsLongerThan($threshold, $handler)
+        {
+            /** @var \Illuminate\Queue\QueueManager $instance */
+            $instance->whenJobRunsLongerThan($threshold, $handler);
+        }
+
+        /**
          * Set the queue route for the given class.
          *
          * @param array|class-string $class
@@ -11431,6 +11675,21 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Queue\QueueManager $instance */
             $instance->route($class, $queue, $connection);
+        }
+
+        /**
+         * Forward the given queue to another queue and/or connection.
+         *
+         * @param array<string, \UnitEnum|string>|\UnitEnum|string $queue
+         * @param \UnitEnum|string|null $to
+         * @param \UnitEnum|string|null $connection
+         * @return void
+         * @static
+         */
+        public static function forward($queue, $to = null, $connection = null)
+        {
+            /** @var \Illuminate\Queue\QueueManager $instance */
+            $instance->forward($queue, $to, $connection);
         }
 
         /**
@@ -11462,8 +11721,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Pause a queue by its connection and name.
          *
-         * @param string $connection
-         * @param string $queue
+         * @param \UnitEnum|string $connection
+         * @param \UnitEnum|string $queue
          * @return void
          * @static
          */
@@ -11476,8 +11735,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Pause a queue by its connection and name for a given amount of time.
          *
-         * @param string $connection
-         * @param string $queue
+         * @param \UnitEnum|string $connection
+         * @param \UnitEnum|string $queue
          * @param \DateTimeInterface|\DateInterval|int $ttl
          * @return void
          * @static
@@ -11503,8 +11762,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Resume a paused queue by its connection and name.
          *
-         * @param string $connection
-         * @param string $queue
+         * @param \UnitEnum|string $connection
+         * @param \UnitEnum|string $queue
          * @return void
          * @static
          */
@@ -11531,8 +11790,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if a queue is paused.
          *
-         * @param string $connection
-         * @param string $queue
+         * @param \UnitEnum|string $connection
+         * @param \UnitEnum|string $queue
          * @return bool
          * @static
          */
@@ -11574,7 +11833,6 @@ namespace Illuminate\Support\Facades {
          * Add a queue connection resolver.
          *
          * @param string $driver
-         * @param \Closure $resolver
          * @return void
          * @static
          */
@@ -11588,7 +11846,6 @@ namespace Illuminate\Support\Facades {
          * Add a queue connection resolver.
          *
          * @param string $driver
-         * @param \Closure $resolver
          * @return void
          * @static
          */
@@ -11662,6 +11919,19 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Register a callback to be executed when creating job payloads.
+         *
+         * @param callable|null $callback
+         * @return void
+         * @static
+         */
+        public static function createPayloadUsing($callback)
+        {
+            /** @var \Illuminate\Queue\QueueManager $instance */
+            $instance->createPayloadUsing($callback);
+        }
+
+        /**
          * Resolve the default connection name for a given queueable instance.
          *
          * @param object $queueable
@@ -11704,7 +11974,7 @@ namespace Illuminate\Support\Facades {
          * Assert if a job was pushed based on a truth-test callback.
          *
          * @param string|\Closure $job
-         * @param callable|int|null $callback
+         * @param callable|array<string, mixed>|int|null $callback
          * @return void
          * @static
          */
@@ -11746,7 +12016,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param \UnitEnum|string $queue
          * @param string|\Closure $job
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return void
          * @static
          */
@@ -11815,7 +12085,7 @@ namespace Illuminate\Support\Facades {
          * Determine if a job was pushed based on a truth-test callback.
          *
          * @param string|\Closure $job
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return void
          * @static
          */
@@ -11854,7 +12124,7 @@ namespace Illuminate\Support\Facades {
          * Get all of the jobs matching a truth-test callback.
          *
          * @param string $job
-         * @param callable|null $callback
+         * @param callable|array<string, mixed>|null $callback
          * @return \Illuminate\Support\Collection
          * @static
          */
@@ -11954,6 +12224,54 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Support\Testing\Fakes\QueueFake $instance */
             return $instance->reservedSize($queue);
+        }
+
+        /**
+         * Get the number of jobs across every queue.
+         *
+         * @return int
+         * @static
+         */
+        public static function totalSize()
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\QueueFake $instance */
+            return $instance->totalSize();
+        }
+
+        /**
+         * Get the number of pending jobs across every queue.
+         *
+         * @return int
+         * @static
+         */
+        public static function totalPendingSize()
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\QueueFake $instance */
+            return $instance->totalPendingSize();
+        }
+
+        /**
+         * Get the number of delayed jobs across every queue.
+         *
+         * @return int
+         * @static
+         */
+        public static function totalDelayedSize()
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\QueueFake $instance */
+            return $instance->totalDelayedSize();
+        }
+
+        /**
+         * Get the number of reserved jobs across every queue.
+         *
+         * @return int
+         * @static
+         */
+        public static function totalReservedSize()
+        {
+            /** @var \Illuminate\Support\Testing\Fakes\QueueFake $instance */
+            return $instance->totalReservedSize();
         }
 
         /**
@@ -12077,7 +12395,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $payload
          * @param \UnitEnum|string|null $queue
-         * @param array $options
          * @return mixed
          * @static
          */
@@ -12203,7 +12520,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Specify if jobs should be serialized and restored when being "pushed" to the queue.
          *
-         * @param bool $serializeAndRestore
          * @return \Illuminate\Support\Testing\Fakes\QueueFake
          * @static
          */
@@ -12240,7 +12556,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback to be invoked before pushing a job.
          *
-         * @param callable $callback
          * @return \Illuminate\Support\Testing\Fakes\QueueFake
          * @static
          */
@@ -12253,7 +12568,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register a callback to be invoked after pushing a job.
          *
-         * @param callable $callback
          * @return \Illuminate\Support\Testing\Fakes\QueueFake
          * @static
          */
@@ -12424,19 +12738,6 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
-         * Register a callback to be executed when creating job payloads.
-         *
-         * @param callable|null $callback
-         * @return void
-         * @static
-         */
-        public static function createPayloadUsing($callback)
-        {
-            //Method inherited from \Illuminate\Queue\Queue 
-            \Illuminate\Queue\RedisQueue::createPayloadUsing($callback);
-        }
-
-        /**
          * Get the queue configuration array.
          *
          * @return array
@@ -12525,7 +12826,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new redirect response, while putting the current URL in the session.
          *
-         * @param string $path
+         * @param \Illuminate\Support\Uri|string $path
          * @param int $status
          * @param array $headers
          * @param bool|null $secure
@@ -12557,7 +12858,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new redirect response to the given path.
          *
-         * @param string $path
+         * @param \Illuminate\Support\Uri|string $path
          * @param int $status
          * @param array $headers
          * @param bool|null $secure
@@ -12573,7 +12874,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new redirect response to an external URL (no validation).
          *
-         * @param string $path
+         * @param \Illuminate\Support\Uri|string $path
          * @param int $status
          * @param array $headers
          * @return \Illuminate\Http\RedirectResponse
@@ -12588,7 +12889,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new redirect response to the given HTTPS path.
          *
-         * @param string $path
+         * @param \Illuminate\Support\Uri|string $path
          * @param int $status
          * @param array $headers
          * @return \Illuminate\Http\RedirectResponse
@@ -12681,7 +12982,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the active session store.
          *
-         * @param \Illuminate\Session\Store $session
          * @return void
          * @static
          */
@@ -12858,7 +13158,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the full URL for the request with the added query string parameters.
          *
-         * @param array $query
          * @return string
          * @static
          */
@@ -13105,7 +13404,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Merge new input into the current request's input array.
          *
-         * @param array $input
          * @return \Illuminate\Http\Request
          * @static
          */
@@ -13118,7 +13416,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Merge new input into the request's input, but only when that key is missing from the request.
          *
-         * @param array $input
          * @return \Illuminate\Http\Request
          * @static
          */
@@ -13131,7 +13428,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Replace the input values for the current request.
          *
-         * @param array $input
          * @return \Illuminate\Http\Request
          * @static
          */
@@ -13146,9 +13442,6 @@ namespace Illuminate\Support\Facades {
          *
          * Instead, you may use the "input" method.
          *
-         * @param string $key
-         * @param mixed $default
-         * @return mixed
          * @deprecated use ->input() instead
          * @static
          */
@@ -13175,7 +13468,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new request instance from the given Laravel request.
          *
-         * @param \Illuminate\Http\Request $from
          * @param \Illuminate\Http\Request|null $to
          * @return static
          * @static
@@ -13188,7 +13480,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create an Illuminate request from a Symfony instance.
          *
-         * @param \Symfony\Component\HttpFoundation\Request $request
          * @return static
          * @static
          */
@@ -13200,7 +13491,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Clones a request and overrides some of its parameters.
          *
-         * @return static
          * @param array|null $query The GET parameters
          * @param array|null $request The POST parameters
          * @param array|null $attributes The request attributes (parameters parsed from the PATH_INFO, ...)
@@ -13273,7 +13563,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the locale for the request instance.
          *
-         * @param string $locale
          * @return void
          * @static
          */
@@ -13286,7 +13575,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the default locale for the request instance.
          *
-         * @param string $locale
          * @return void
          * @static
          */
@@ -13314,7 +13602,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param string|null $param
          * @param mixed $default
-         * @return ($param is null ? \Illuminate\Routing\Route : object|string|null)
+         * @return ($param is null ? \Illuminate\Routing\Route|null : object|string|null)
          * @static
          */
         public static function route($param = null, $default = null)
@@ -13364,7 +13652,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the user resolver callback.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Http\Request
          * @static
          */
@@ -13389,7 +13676,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the route resolver callback.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Http\Request
          * @static
          */
@@ -13402,7 +13688,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get all of the input and files for the request.
          *
-         * @return array
          * @static
          */
         public static function toArray()
@@ -13415,7 +13700,6 @@ namespace Illuminate\Support\Facades {
          * Determine if the given offset exists.
          *
          * @param string $offset
-         * @return bool
          * @static
          */
         public static function offsetExists($offset)
@@ -13428,7 +13712,6 @@ namespace Illuminate\Support\Facades {
          * Get the value at the given offset.
          *
          * @param string $offset
-         * @return mixed
          * @static
          */
         public static function offsetGet($offset)
@@ -13442,26 +13725,1012 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $offset
          * @param mixed $value
-         * @return void
          * @static
          */
         public static function offsetSet($offset, $value)
         {
             /** @var \Illuminate\Http\Request $instance */
-            $instance->offsetSet($offset, $value);
+            return $instance->offsetSet($offset, $value);
         }
 
         /**
          * Remove the value at the given offset.
          *
          * @param string $offset
-         * @return void
          * @static
          */
         public static function offsetUnset($offset)
         {
             /** @var \Illuminate\Http\Request $instance */
-            $instance->offsetUnset($offset);
+            return $instance->offsetUnset($offset);
+        }
+
+        /**
+         * Filter the given array of rules into an array of rules that are included in precognitive headers.
+         *
+         * @param array $rules
+         * @return array
+         * @static
+         */
+        public static function filterPrecognitiveRules($rules)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->filterPrecognitiveRules($rules);
+        }
+
+        /**
+         * Determine if the request is attempting to be precognitive.
+         *
+         * @return bool
+         * @static
+         */
+        public static function isAttemptingPrecognition()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->isAttemptingPrecognition();
+        }
+
+        /**
+         * Determine if the request is precognitive.
+         *
+         * @return bool
+         * @static
+         */
+        public static function isPrecognitive()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->isPrecognitive();
+        }
+
+        /**
+         * Determine if the request is sending JSON.
+         *
+         * @return bool
+         * @static
+         */
+        public static function isJson()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->isJson();
+        }
+
+        /**
+         * Determine if the current request probably expects a JSON response.
+         *
+         * @return bool
+         * @static
+         */
+        public static function expectsJson()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->expectsJson();
+        }
+
+        /**
+         * Determine if the current request is asking for JSON.
+         *
+         * @return bool
+         * @static
+         */
+        public static function wantsJson()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->wantsJson();
+        }
+
+        /**
+         * Determine if the current request is asking for Markdown.
+         *
+         * @return bool
+         * @static
+         */
+        public static function wantsMarkdown()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->wantsMarkdown();
+        }
+
+        /**
+         * Determines whether the current requests accepts a given content type.
+         *
+         * @param string|array $contentTypes
+         * @return bool
+         * @static
+         */
+        public static function accepts($contentTypes)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->accepts($contentTypes);
+        }
+
+        /**
+         * Return the most suitable content type from the given array based on content negotiation.
+         *
+         * @param string|array $contentTypes
+         * @return string|null
+         * @static
+         */
+        public static function prefers($contentTypes)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->prefers($contentTypes);
+        }
+
+        /**
+         * Determine if the current request accepts any content type.
+         *
+         * @return bool
+         * @static
+         */
+        public static function acceptsAnyContentType()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->acceptsAnyContentType();
+        }
+
+        /**
+         * Determines whether a request accepts JSON.
+         *
+         * @return bool
+         * @static
+         */
+        public static function acceptsJson()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->acceptsJson();
+        }
+
+        /**
+         * Determines whether a request accepts Markdown.
+         *
+         * @return bool
+         * @static
+         */
+        public static function acceptsMarkdown()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->acceptsMarkdown();
+        }
+
+        /**
+         * Determines whether a request accepts HTML.
+         *
+         * @return bool
+         * @static
+         */
+        public static function acceptsHtml()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->acceptsHtml();
+        }
+
+        /**
+         * Determine if the given content types match.
+         *
+         * @param string $actual
+         * @param string $type
+         * @return bool
+         * @static
+         */
+        public static function matchesType($actual, $type)
+        {
+            return \Illuminate\Http\Request::matchesType($actual, $type);
+        }
+
+        /**
+         * Get the data format expected in the response.
+         *
+         * @param string $default
+         * @return string
+         * @static
+         */
+        public static function format($default = 'html')
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->format($default);
+        }
+
+        /**
+         * Retrieve an old input item.
+         *
+         * @param string|null $key
+         * @param \Illuminate\Database\Eloquent\Model|string|array|null $default
+         * @return string|array|null
+         * @static
+         */
+        public static function old($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->old($key, $default);
+        }
+
+        /**
+         * Flash the input for the current request to the session.
+         *
+         * @return void
+         * @static
+         */
+        public static function flash()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            $instance->flash();
+        }
+
+        /**
+         * Flash only some of the input to the session.
+         *
+         * @param mixed $keys
+         * @return void
+         * @static
+         */
+        public static function flashOnly($keys)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            $instance->flashOnly($keys);
+        }
+
+        /**
+         * Flash only some of the input to the session.
+         *
+         * @param mixed $keys
+         * @return void
+         * @static
+         */
+        public static function flashExcept($keys)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            $instance->flashExcept($keys);
+        }
+
+        /**
+         * Flush all of the old input from the session.
+         *
+         * @return void
+         * @static
+         */
+        public static function flush()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            $instance->flush();
+        }
+
+        /**
+         * Retrieve a server variable from the request.
+         *
+         * @param string|null $key
+         * @param string|array|null $default
+         * @return string|array|null
+         * @static
+         */
+        public static function server($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->server($key, $default);
+        }
+
+        /**
+         * Determine if a header is set on the request.
+         *
+         * @param string $key
+         * @return bool
+         * @static
+         */
+        public static function hasHeader($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->hasHeader($key);
+        }
+
+        /**
+         * Retrieve a header from the request.
+         *
+         * @param string|null $key
+         * @param string|array|null $default
+         * @return string|array|null
+         * @static
+         */
+        public static function header($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->header($key, $default);
+        }
+
+        /**
+         * Get the bearer token from the request headers.
+         *
+         * @return string|null
+         * @static
+         */
+        public static function bearerToken()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->bearerToken();
+        }
+
+        /**
+         * Get the keys for all of the input and files.
+         *
+         * @return array
+         * @static
+         */
+        public static function keys()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->keys();
+        }
+
+        /**
+         * Get all of the input and files for the request.
+         *
+         * @param mixed $keys
+         * @return array
+         * @static
+         */
+        public static function all($keys = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->all($keys);
+        }
+
+        /**
+         * Get the keys of non-empty input values that collide with uploaded files.
+         *
+         * Because only one of the colliding values is validated, the values that
+         * are returned by "input()" or "file()" may not have been validated.
+         *
+         * @return list<string>
+         * @static
+         */
+        public static function inputFileCollisions()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->inputFileCollisions();
+        }
+
+        /**
+         * Retrieve an input item from the request.
+         *
+         * @param string|null $key
+         * @param mixed $default
+         * @return mixed
+         * @static
+         */
+        public static function input($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->input($key, $default);
+        }
+
+        /**
+         * Retrieve input from the request as a Fluent object instance.
+         *
+         * @param array|string|null $key
+         * @return \Illuminate\Support\Fluent
+         * @static
+         */
+        public static function fluent($key = null, $default = [])
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->fluent($key, $default);
+        }
+
+        /**
+         * Retrieve a query string item from the request.
+         *
+         * @param string|null $key
+         * @param string|array|null $default
+         * @return string|array|null
+         * @static
+         */
+        public static function query($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->query($key, $default);
+        }
+
+        /**
+         * Retrieve a request payload item from the request.
+         *
+         * @param string|null $key
+         * @param string|array|null $default
+         * @return string|array|null
+         * @static
+         */
+        public static function post($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->post($key, $default);
+        }
+
+        /**
+         * Determine if a cookie is set on the request.
+         *
+         * @param string $key
+         * @return bool
+         * @static
+         */
+        public static function hasCookie($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->hasCookie($key);
+        }
+
+        /**
+         * Retrieve a cookie from the request.
+         *
+         * @param string|null $key
+         * @param string|array|null $default
+         * @return string|array|null
+         * @static
+         */
+        public static function cookie($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->cookie($key, $default);
+        }
+
+        /**
+         * Get an array of all of the files on the request.
+         *
+         * @return array<string, \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]>
+         * @static
+         */
+        public static function allFiles()
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->allFiles();
+        }
+
+        /**
+         * Determine if the uploaded data contains a file.
+         *
+         * @param string $key
+         * @return bool
+         * @static
+         */
+        public static function hasFile($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->hasFile($key);
+        }
+
+        /**
+         * Retrieve a file from the request.
+         *
+         * @param string|null $key
+         * @param mixed $default
+         * @return ($key is null ? array<string, \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]> : \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]|null)
+         * @static
+         */
+        public static function file($key = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->file($key, $default);
+        }
+
+        /**
+         * Retrieve a file from the request as an image instance.
+         *
+         * @static
+         */
+        public static function image($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->image($key);
+        }
+
+        /**
+         * Dump the items.
+         *
+         * @param mixed $keys
+         * @return \Illuminate\Http\Request
+         * @static
+         */
+        public static function dump($keys = [])
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->dump($keys);
+        }
+
+        /**
+         * Dump the given arguments and terminate execution.
+         *
+         * @param mixed $args
+         * @return never
+         * @static
+         */
+        public static function dd(...$args)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->dd(...$args);
+        }
+
+        /**
+         * Determine if the data contains a given key.
+         *
+         * @param string|array $key
+         * @return bool
+         * @static
+         */
+        public static function exists($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->exists($key);
+        }
+
+        /**
+         * Determine if the data contains a given key.
+         *
+         * @param string|array $key
+         * @return bool
+         * @static
+         */
+        public static function has($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->has($key);
+        }
+
+        /**
+         * Determine if the instance contains any of the given keys.
+         *
+         * @param string|array $keys
+         * @return bool
+         * @static
+         */
+        public static function hasAny($keys)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->hasAny($keys);
+        }
+
+        /**
+         * Apply the callback if the instance contains the given key.
+         *
+         * @template TReturn
+         * @template TReturnDefault = never
+         * @param string $key
+         * @param callable(mixed):  TReturn  $callback
+         * @param (callable(): TReturnDefault)|null $default
+         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
+         * @static
+         */
+        public static function whenHas($key, $callback, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->whenHas($key, $callback, $default);
+        }
+
+        /**
+         * Determine if the instance contains a non-empty value for the given key.
+         *
+         * @param string|array $key
+         * @return bool
+         * @static
+         */
+        public static function filled($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->filled($key);
+        }
+
+        /**
+         * Determine if the instance contains an empty value for the given key.
+         *
+         * @param string|array $key
+         * @return bool
+         * @static
+         */
+        public static function isNotFilled($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->isNotFilled($key);
+        }
+
+        /**
+         * Determine if the instance contains a non-empty value for any of the given keys.
+         *
+         * @param string|array $keys
+         * @return bool
+         * @static
+         */
+        public static function anyFilled($keys)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->anyFilled($keys);
+        }
+
+        /**
+         * Apply the callback if the instance contains a non-empty value for the given key.
+         *
+         * @template TReturn
+         * @template TReturnDefault = never
+         * @param string $key
+         * @param callable(mixed):  TReturn  $callback
+         * @param (callable(): TReturnDefault)|null $default
+         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
+         * @static
+         */
+        public static function whenFilled($key, $callback, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->whenFilled($key, $callback, $default);
+        }
+
+        /**
+         * Apply the callback if the instance contains a valid enum value for the given key.
+         *
+         * @template TEnum of \BackedEnum
+         * @template TReturn
+         * @template TReturnDefault = never
+         * @param string $key
+         * @param class-string<TEnum> $enumClass
+         * @param callable(TEnum):TReturn $callback
+         * @param (callable(): TReturnDefault)|null $default
+         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
+         * @static
+         */
+        public static function whenEnum($key, $enumClass, $callback, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->whenEnum($key, $enumClass, $callback, $default);
+        }
+
+        /**
+         * Determine if the instance is missing a given key.
+         *
+         * @param string|array $key
+         * @return bool
+         * @static
+         */
+        public static function missing($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->missing($key);
+        }
+
+        /**
+         * Apply the callback if the instance is missing the given key.
+         *
+         * @template TReturn
+         * @template TReturnDefault = never
+         * @param string $key
+         * @param callable(mixed):  TReturn  $callback
+         * @param (callable(): TReturnDefault)|null $default
+         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
+         * @static
+         */
+        public static function whenMissing($key, $callback, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->whenMissing($key, $callback, $default);
+        }
+
+        /**
+         * Retrieve data from the instance as a Stringable instance.
+         *
+         * @param string $key
+         * @param mixed $default
+         * @param bool $strict
+         * @return \Illuminate\Support\Stringable
+         * @static
+         */
+        public static function str($key, $default = null, $strict = false)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->str($key, $default, $strict);
+        }
+
+        /**
+         * Retrieve data from the instance as a Stringable instance.
+         *
+         * When strict, values that are not strings, numbers, or Stringable objects return the default.
+         *
+         * @param string $key
+         * @param mixed $default
+         * @param bool $strict
+         * @return \Illuminate\Support\Stringable
+         * @static
+         */
+        public static function string($key, $default = null, $strict = false)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->string($key, $default, $strict);
+        }
+
+        /**
+         * Retrieve data as a boolean value.
+         *
+         * Returns true when value is "1", "true", "on", and "yes". Otherwise, returns false.
+         * When strict, values other than "1", "true", "on", "yes", "0", "false", "off", and "no" return the default.
+         *
+         * @param string|null $key
+         * @param bool $default
+         * @param bool $strict
+         * @return bool
+         * @static
+         */
+        public static function boolean($key = null, $default = false, $strict = false)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->boolean($key, $default, $strict);
+        }
+
+        /**
+         * Retrieve data as an integer value.
+         *
+         * When strict, values that are not valid integers return the default.
+         *
+         * @param string $key
+         * @param int $default
+         * @param bool $strict
+         * @return int
+         * @static
+         */
+        public static function integer($key, $default = 0, $strict = false)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->integer($key, $default, $strict);
+        }
+
+        /**
+         * Retrieve data as a float value.
+         *
+         * When strict, values that are not valid numbers return the default.
+         *
+         * @param string $key
+         * @param float $default
+         * @param bool $strict
+         * @return float
+         * @static
+         */
+        public static function float($key, $default = 0.0, $strict = false)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->float($key, $default, $strict);
+        }
+
+        /**
+         * Retrieve data clamped between min and max values.
+         *
+         * @param string $key
+         * @param int|float $min
+         * @param int|float $max
+         * @param int|float $default
+         * @return float|int
+         * @static
+         */
+        public static function clamp($key, $min, $max, $default = 0)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->clamp($key, $min, $max, $default);
+        }
+
+        /**
+         * Retrieve data from the instance as a Carbon instance.
+         *
+         * @param string $key
+         * @param string|null $format
+         * @param \UnitEnum|string|null $tz
+         * @return \Illuminate\Support\Carbon|null
+         * @throws \Carbon\Exceptions\InvalidFormatException
+         * @static
+         */
+        public static function date($key, $format = null, $tz = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->date($key, $format, $tz);
+        }
+
+        /**
+         * Retrieve data from the instance as a CarbonInterval instance.
+         *
+         * @param string $key
+         * @param \Carbon\Unit|string|null $unit
+         * @return \Carbon\CarbonInterval|null
+         * @static
+         */
+        public static function interval($key, $unit = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->interval($key, $unit);
+        }
+
+        /**
+         * Retrieve data from the instance as a UUID instance.
+         *
+         * @param string $key
+         * @return \Ramsey\Uuid\UuidInterface|null
+         * @throws \Ramsey\Uuid\Exception\InvalidUuidStringException
+         * @static
+         */
+        public static function uuid($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->uuid($key);
+        }
+
+        /**
+         * Retrieve data from the instance as a ULID instance.
+         *
+         * @param string $key
+         * @return \Symfony\Component\Uid\Ulid|null
+         * @throws \InvalidArgumentException
+         * @static
+         */
+        public static function ulid($key)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->ulid($key);
+        }
+
+        /**
+         * Retrieve data from the instance as an enum.
+         *
+         * @template TEnum of \BackedEnum
+         * @template TDefault of TEnum|null
+         * @param string $key
+         * @param class-string<TEnum> $enumClass
+         * @param TDefault $default
+         * @return TEnum|TDefault
+         * @static
+         */
+        public static function enum($key, $enumClass, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->enum($key, $enumClass, $default);
+        }
+
+        /**
+         * Retrieve data from the instance as an array of enums.
+         *
+         * @template TEnum of \BackedEnum
+         * @param string $key
+         * @param class-string<TEnum> $enumClass
+         * @return TEnum[]
+         * @static
+         */
+        public static function enums($key, $enumClass)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->enums($key, $enumClass);
+        }
+
+        /**
+         * Retrieve data from the instance as an array.
+         *
+         * @param array|string|null $key
+         * @return array
+         * @static
+         */
+        public static function array($key = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->array($key);
+        }
+
+        /**
+         * Retrieve data from the instance as a collection.
+         *
+         * @param array|string|null $key
+         * @return \Illuminate\Support\Collection
+         * @static
+         */
+        public static function collect($key = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->collect($key);
+        }
+
+        /**
+         * Get a subset containing the provided keys with values from the instance data.
+         *
+         * @param mixed $keys
+         * @return array
+         * @static
+         */
+        public static function only($keys)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->only($keys);
+        }
+
+        /**
+         * Get all of the data except for a specified array of items.
+         *
+         * @param mixed $keys
+         * @return array
+         * @static
+         */
+        public static function except($keys)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->except($keys);
+        }
+
+        /**
+         * Apply the callback if the given "value" is (or resolves to) truthy.
+         *
+         * @template TWhenParameter
+         * @template TWhenReturnType
+         * @param (\Closure($this): TWhenParameter)|TWhenParameter|null $value
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $callback
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $default
+         * @return $this|TWhenReturnType
+         * @static
+         */
+        public static function when($value = null, $callback = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->when($value, $callback, $default);
+        }
+
+        /**
+         * Apply the callback if the given "value" is (or resolves to) falsy.
+         *
+         * @template TUnlessParameter
+         * @template TUnlessReturnType
+         * @param (\Closure($this): TUnlessParameter)|TUnlessParameter|null $value
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $callback
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $default
+         * @return $this|TUnlessReturnType
+         * @static
+         */
+        public static function unless($value = null, $callback = null, $default = null)
+        {
+            /** @var \Illuminate\Http\Request $instance */
+            return $instance->unless($value, $callback, $default);
+        }
+
+        /**
+         * Register a custom macro.
+         *
+         * @param string $name
+         * @param object|callable $macro
+         * @param-closure-this static  $macro
+         * @return void
+         * @static
+         */
+        public static function macro($name, $macro)
+        {
+            \Illuminate\Http\Request::macro($name, $macro);
+        }
+
+        /**
+         * Mix another object into the class.
+         *
+         * @param object $mixin
+         * @param bool $replace
+         * @return void
+         * @throws \ReflectionException
+         * @static
+         */
+        public static function mixin($mixin, $replace = true)
+        {
+            \Illuminate\Http\Request::mixin($mixin, $replace);
+        }
+
+        /**
+         * Checks if macro is registered.
+         *
+         * @param string $name
+         * @return bool
+         * @static
+         */
+        public static function hasMacro($name)
+        {
+            return \Illuminate\Http\Request::hasMacro($name);
+        }
+
+        /**
+         * Flush the existing macros.
+         *
+         * @return void
+         * @static
+         */
+        public static function flushMacros()
+        {
+            \Illuminate\Http\Request::flushMacros();
         }
 
         /**
@@ -13553,7 +14822,7 @@ namespace Illuminate\Support\Facades {
          *
          * You should only list the reverse proxies that you manage directly.
          *
-         * @param array $proxies A list of trusted proxies, the string 'REMOTE_ADDR' will be replaced with $_SERVER['REMOTE_ADDR'] and 'PRIVATE_SUBNETS' by IpUtils::PRIVATE_SUBNETS
+         * @param array $proxies A list of trusted proxies, the string 'REMOTE_ADDR' will be replaced with $_SERVER['REMOTE_ADDR'], and 'private_ranges' or 'PRIVATE_SUBNETS' by IpUtils::PRIVATE_RANGES
          * @param int-mask-of<Request::HEADER_*> $trustedHeaderSet A bit field to set which headers to trust from your proxies
          * @static
          */
@@ -14126,17 +15395,33 @@ namespace Illuminate\Support\Facades {
          * @param bool $subtypeFallback Whether to fall back to the subtype if no exact match is found
          * @static
          */
-        public static function getFormat($mimeType)
+        public static function getFormat($mimeType, $subtypeFallback = false)
         {
             //Method inherited from \Symfony\Component\HttpFoundation\Request 
             /** @var \Illuminate\Http\Request $instance */
-            return $instance->getFormat($mimeType);
+            return $instance->getFormat($mimeType, $subtypeFallback);
+        }
+
+        /**
+         * Gets the format associated with the structured syntax suffix of the mime type.
+         *
+         * Unlike getFormat(), registered formats take no part in the resolution: only
+         * the "+suffix" of an "application/*" mime type is considered, e.g.
+         * "application/vnd.api+json" -> "json". Use it when the underlying
+         * serialization format matters more than the registered alias.
+         *
+         * @see https://datatracker.ietf.org/doc/html/rfc6839
+         * @static
+         */
+        public static function getStructuredSuffixFormat($mimeType)
+        {
+            //Method inherited from \Symfony\Component\HttpFoundation\Request 
+            return \Illuminate\Http\Request::getStructuredSuffixFormat($mimeType);
         }
 
         /**
          * Associates a format with mime types.
          *
-         * @param string $format The format to set
          * @param string|string[] $mimeTypes The associated mime types (the preferred one must be the first as it will be used as the content type)
          * @static
          */
@@ -14337,8 +15622,7 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
-         * Gets the Etags.
-         *
+         * @return list<string>
          * @static
          */
         public static function getETags()
@@ -14472,940 +15756,6 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
-         * Filter the given array of rules into an array of rules that are included in precognitive headers.
-         *
-         * @param array $rules
-         * @return array
-         * @static
-         */
-        public static function filterPrecognitiveRules($rules)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->filterPrecognitiveRules($rules);
-        }
-
-        /**
-         * Determine if the request is attempting to be precognitive.
-         *
-         * @return bool
-         * @static
-         */
-        public static function isAttemptingPrecognition()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->isAttemptingPrecognition();
-        }
-
-        /**
-         * Determine if the request is precognitive.
-         *
-         * @return bool
-         * @static
-         */
-        public static function isPrecognitive()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->isPrecognitive();
-        }
-
-        /**
-         * Determine if the request is sending JSON.
-         *
-         * @return bool
-         * @static
-         */
-        public static function isJson()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->isJson();
-        }
-
-        /**
-         * Determine if the current request probably expects a JSON response.
-         *
-         * @return bool
-         * @static
-         */
-        public static function expectsJson()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->expectsJson();
-        }
-
-        /**
-         * Determine if the current request is asking for JSON.
-         *
-         * @return bool
-         * @static
-         */
-        public static function wantsJson()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->wantsJson();
-        }
-
-        /**
-         * Determine if the current request is asking for Markdown.
-         *
-         * @return bool
-         * @static
-         */
-        public static function wantsMarkdown()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->wantsMarkdown();
-        }
-
-        /**
-         * Determines whether the current requests accepts a given content type.
-         *
-         * @param string|array $contentTypes
-         * @return bool
-         * @static
-         */
-        public static function accepts($contentTypes)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->accepts($contentTypes);
-        }
-
-        /**
-         * Return the most suitable content type from the given array based on content negotiation.
-         *
-         * @param string|array $contentTypes
-         * @return string|null
-         * @static
-         */
-        public static function prefers($contentTypes)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->prefers($contentTypes);
-        }
-
-        /**
-         * Determine if the current request accepts any content type.
-         *
-         * @return bool
-         * @static
-         */
-        public static function acceptsAnyContentType()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->acceptsAnyContentType();
-        }
-
-        /**
-         * Determines whether a request accepts JSON.
-         *
-         * @return bool
-         * @static
-         */
-        public static function acceptsJson()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->acceptsJson();
-        }
-
-        /**
-         * Determines whether a request accepts Markdown.
-         *
-         * @return bool
-         * @static
-         */
-        public static function acceptsMarkdown()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->acceptsMarkdown();
-        }
-
-        /**
-         * Determines whether a request accepts HTML.
-         *
-         * @return bool
-         * @static
-         */
-        public static function acceptsHtml()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->acceptsHtml();
-        }
-
-        /**
-         * Determine if the given content types match.
-         *
-         * @param string $actual
-         * @param string $type
-         * @return bool
-         * @static
-         */
-        public static function matchesType($actual, $type)
-        {
-            return \Illuminate\Http\Request::matchesType($actual, $type);
-        }
-
-        /**
-         * Get the data format expected in the response.
-         *
-         * @param string $default
-         * @return string
-         * @static
-         */
-        public static function format($default = 'html')
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->format($default);
-        }
-
-        /**
-         * Retrieve an old input item.
-         *
-         * @param string|null $key
-         * @param \Illuminate\Database\Eloquent\Model|string|array|null $default
-         * @return string|array|null
-         * @static
-         */
-        public static function old($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->old($key, $default);
-        }
-
-        /**
-         * Flash the input for the current request to the session.
-         *
-         * @return void
-         * @static
-         */
-        public static function flash()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            $instance->flash();
-        }
-
-        /**
-         * Flash only some of the input to the session.
-         *
-         * @param mixed $keys
-         * @return void
-         * @static
-         */
-        public static function flashOnly($keys)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            $instance->flashOnly($keys);
-        }
-
-        /**
-         * Flash only some of the input to the session.
-         *
-         * @param mixed $keys
-         * @return void
-         * @static
-         */
-        public static function flashExcept($keys)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            $instance->flashExcept($keys);
-        }
-
-        /**
-         * Flush all of the old input from the session.
-         *
-         * @return void
-         * @static
-         */
-        public static function flush()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            $instance->flush();
-        }
-
-        /**
-         * Retrieve a server variable from the request.
-         *
-         * @param string|null $key
-         * @param string|array|null $default
-         * @return string|array|null
-         * @static
-         */
-        public static function server($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->server($key, $default);
-        }
-
-        /**
-         * Determine if a header is set on the request.
-         *
-         * @param string $key
-         * @return bool
-         * @static
-         */
-        public static function hasHeader($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->hasHeader($key);
-        }
-
-        /**
-         * Retrieve a header from the request.
-         *
-         * @param string|null $key
-         * @param string|array|null $default
-         * @return string|array|null
-         * @static
-         */
-        public static function header($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->header($key, $default);
-        }
-
-        /**
-         * Get the bearer token from the request headers.
-         *
-         * @return string|null
-         * @static
-         */
-        public static function bearerToken()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->bearerToken();
-        }
-
-        /**
-         * Get the keys for all of the input and files.
-         *
-         * @return array
-         * @static
-         */
-        public static function keys()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->keys();
-        }
-
-        /**
-         * Get all of the input and files for the request.
-         *
-         * @param mixed $keys
-         * @return array
-         * @static
-         */
-        public static function all($keys = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->all($keys);
-        }
-
-        /**
-         * Retrieve an input item from the request.
-         *
-         * @param string|null $key
-         * @param mixed $default
-         * @return mixed
-         * @static
-         */
-        public static function input($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->input($key, $default);
-        }
-
-        /**
-         * Retrieve input from the request as a Fluent object instance.
-         *
-         * @param array|string|null $key
-         * @param array $default
-         * @return \Illuminate\Support\Fluent
-         * @static
-         */
-        public static function fluent($key = null, $default = [])
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->fluent($key, $default);
-        }
-
-        /**
-         * Retrieve a query string item from the request.
-         *
-         * @param string|null $key
-         * @param string|array|null $default
-         * @return string|array|null
-         * @static
-         */
-        public static function query($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->query($key, $default);
-        }
-
-        /**
-         * Retrieve a request payload item from the request.
-         *
-         * @param string|null $key
-         * @param string|array|null $default
-         * @return string|array|null
-         * @static
-         */
-        public static function post($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->post($key, $default);
-        }
-
-        /**
-         * Determine if a cookie is set on the request.
-         *
-         * @param string $key
-         * @return bool
-         * @static
-         */
-        public static function hasCookie($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->hasCookie($key);
-        }
-
-        /**
-         * Retrieve a cookie from the request.
-         *
-         * @param string|null $key
-         * @param string|array|null $default
-         * @return string|array|null
-         * @static
-         */
-        public static function cookie($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->cookie($key, $default);
-        }
-
-        /**
-         * Get an array of all of the files on the request.
-         *
-         * @return array<string, \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]>
-         * @static
-         */
-        public static function allFiles()
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->allFiles();
-        }
-
-        /**
-         * Determine if the uploaded data contains a file.
-         *
-         * @param string $key
-         * @return bool
-         * @static
-         */
-        public static function hasFile($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->hasFile($key);
-        }
-
-        /**
-         * Retrieve a file from the request.
-         *
-         * @param string|null $key
-         * @param mixed $default
-         * @return ($key is null ? array<string, \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]> : \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]|null)
-         * @static
-         */
-        public static function file($key = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->file($key, $default);
-        }
-
-        /**
-         * Retrieve a file from the request as an image instance.
-         *
-         * @static
-         */
-        public static function image($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->image($key);
-        }
-
-        /**
-         * Dump the items.
-         *
-         * @param mixed $keys
-         * @return \Illuminate\Http\Request
-         * @static
-         */
-        public static function dump($keys = [])
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->dump($keys);
-        }
-
-        /**
-         * Dump the given arguments and terminate execution.
-         *
-         * @param mixed $args
-         * @return never
-         * @static
-         */
-        public static function dd(...$args)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->dd(...$args);
-        }
-
-        /**
-         * Determine if the data contains a given key.
-         *
-         * @param string|array $key
-         * @return bool
-         * @static
-         */
-        public static function exists($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->exists($key);
-        }
-
-        /**
-         * Determine if the data contains a given key.
-         *
-         * @param string|array $key
-         * @return bool
-         * @static
-         */
-        public static function has($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->has($key);
-        }
-
-        /**
-         * Determine if the instance contains any of the given keys.
-         *
-         * @param string|array $keys
-         * @return bool
-         * @static
-         */
-        public static function hasAny($keys)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->hasAny($keys);
-        }
-
-        /**
-         * Apply the callback if the instance contains the given key.
-         *
-         * @template TReturn
-         * @template TReturnDefault = never
-         * @param string $key
-         * @param callable(mixed):  TReturn  $callback
-         * @param (callable(): TReturnDefault)|null $default
-         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
-         * @static
-         */
-        public static function whenHas($key, $callback, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->whenHas($key, $callback, $default);
-        }
-
-        /**
-         * Determine if the instance contains a non-empty value for the given key.
-         *
-         * @param string|array $key
-         * @return bool
-         * @static
-         */
-        public static function filled($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->filled($key);
-        }
-
-        /**
-         * Determine if the instance contains an empty value for the given key.
-         *
-         * @param string|array $key
-         * @return bool
-         * @static
-         */
-        public static function isNotFilled($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->isNotFilled($key);
-        }
-
-        /**
-         * Determine if the instance contains a non-empty value for any of the given keys.
-         *
-         * @param string|array $keys
-         * @return bool
-         * @static
-         */
-        public static function anyFilled($keys)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->anyFilled($keys);
-        }
-
-        /**
-         * Apply the callback if the instance contains a non-empty value for the given key.
-         *
-         * @template TReturn
-         * @template TReturnDefault = never
-         * @param string $key
-         * @param callable(mixed):  TReturn  $callback
-         * @param (callable(): TReturnDefault)|null $default
-         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
-         * @static
-         */
-        public static function whenFilled($key, $callback, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->whenFilled($key, $callback, $default);
-        }
-
-        /**
-         * Apply the callback if the instance contains a valid enum value for the given key.
-         *
-         * @template TEnum of \BackedEnum
-         * @template TReturn
-         * @template TReturnDefault = never
-         * @param string $key
-         * @param class-string<TEnum> $enumClass
-         * @param callable(TEnum):TReturn $callback
-         * @param (callable(): TReturnDefault)|null $default
-         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
-         * @static
-         */
-        public static function whenEnum($key, $enumClass, $callback, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->whenEnum($key, $enumClass, $callback, $default);
-        }
-
-        /**
-         * Determine if the instance is missing a given key.
-         *
-         * @param string|array $key
-         * @return bool
-         * @static
-         */
-        public static function missing($key)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->missing($key);
-        }
-
-        /**
-         * Apply the callback if the instance is missing the given key.
-         *
-         * @template TReturn
-         * @template TReturnDefault = never
-         * @param string $key
-         * @param callable(mixed):  TReturn  $callback
-         * @param (callable(): TReturnDefault)|null $default
-         * @return $this|TReturn|\Illuminate\Http\TReturnDefault
-         * @static
-         */
-        public static function whenMissing($key, $callback, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->whenMissing($key, $callback, $default);
-        }
-
-        /**
-         * Retrieve data from the instance as a Stringable instance.
-         *
-         * @param string $key
-         * @param mixed $default
-         * @return \Illuminate\Support\Stringable
-         * @static
-         */
-        public static function str($key, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->str($key, $default);
-        }
-
-        /**
-         * Retrieve data from the instance as a Stringable instance.
-         *
-         * @param string $key
-         * @param mixed $default
-         * @return \Illuminate\Support\Stringable
-         * @static
-         */
-        public static function string($key, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->string($key, $default);
-        }
-
-        /**
-         * Retrieve data as a boolean value.
-         *
-         * Returns true when value is "1", "true", "on", and "yes". Otherwise, returns false.
-         *
-         * @param string|null $key
-         * @param bool $default
-         * @return bool
-         * @static
-         */
-        public static function boolean($key = null, $default = false)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->boolean($key, $default);
-        }
-
-        /**
-         * Retrieve data as an integer value.
-         *
-         * @param string $key
-         * @param int $default
-         * @return int
-         * @static
-         */
-        public static function integer($key, $default = 0)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->integer($key, $default);
-        }
-
-        /**
-         * Retrieve data as a float value.
-         *
-         * @param string $key
-         * @param float $default
-         * @return float
-         * @static
-         */
-        public static function float($key, $default = 0.0)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->float($key, $default);
-        }
-
-        /**
-         * Retrieve data clamped between min and max values.
-         *
-         * @param string $key
-         * @param int|float $min
-         * @param int|float $max
-         * @param int|float $default
-         * @return float|int
-         * @static
-         */
-        public static function clamp($key, $min, $max, $default = 0)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->clamp($key, $min, $max, $default);
-        }
-
-        /**
-         * Retrieve data from the instance as a Carbon instance.
-         *
-         * @param string $key
-         * @param string|null $format
-         * @param \UnitEnum|string|null $tz
-         * @return \Illuminate\Support\Carbon|null
-         * @throws \Carbon\Exceptions\InvalidFormatException
-         * @static
-         */
-        public static function date($key, $format = null, $tz = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->date($key, $format, $tz);
-        }
-
-        /**
-         * Retrieve data from the instance as a CarbonInterval instance.
-         *
-         * @param string $key
-         * @param \Carbon\Unit|string|null $unit
-         * @return \Carbon\CarbonInterval|null
-         * @static
-         */
-        public static function interval($key, $unit = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->interval($key, $unit);
-        }
-
-        /**
-         * Retrieve data from the instance as an enum.
-         *
-         * @template TEnum of \BackedEnum
-         * @template TDefault of TEnum|null
-         * @param string $key
-         * @param class-string<TEnum> $enumClass
-         * @param TDefault $default
-         * @return TEnum|TDefault
-         * @static
-         */
-        public static function enum($key, $enumClass, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->enum($key, $enumClass, $default);
-        }
-
-        /**
-         * Retrieve data from the instance as an array of enums.
-         *
-         * @template TEnum of \BackedEnum
-         * @param string $key
-         * @param class-string<TEnum> $enumClass
-         * @return TEnum[]
-         * @static
-         */
-        public static function enums($key, $enumClass)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->enums($key, $enumClass);
-        }
-
-        /**
-         * Retrieve data from the instance as an array.
-         *
-         * @param array|string|null $key
-         * @return array
-         * @static
-         */
-        public static function array($key = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->array($key);
-        }
-
-        /**
-         * Retrieve data from the instance as a collection.
-         *
-         * @param array|string|null $key
-         * @return \Illuminate\Support\Collection
-         * @static
-         */
-        public static function collect($key = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->collect($key);
-        }
-
-        /**
-         * Get a subset containing the provided keys with values from the instance data.
-         *
-         * @param mixed $keys
-         * @return array
-         * @static
-         */
-        public static function only($keys)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->only($keys);
-        }
-
-        /**
-         * Get all of the data except for a specified array of items.
-         *
-         * @param mixed $keys
-         * @return array
-         * @static
-         */
-        public static function except($keys)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->except($keys);
-        }
-
-        /**
-         * Apply the callback if the given "value" is (or resolves to) truthy.
-         *
-         * @template TWhenParameter
-         * @template TWhenReturnType
-         * @param (\Closure($this): TWhenParameter)|TWhenParameter|null $value
-         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $callback
-         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $default
-         * @return $this|TWhenReturnType
-         * @static
-         */
-        public static function when($value = null, $callback = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->when($value, $callback, $default);
-        }
-
-        /**
-         * Apply the callback if the given "value" is (or resolves to) falsy.
-         *
-         * @template TUnlessParameter
-         * @template TUnlessReturnType
-         * @param (\Closure($this): TUnlessParameter)|TUnlessParameter|null $value
-         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $callback
-         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $default
-         * @return $this|TUnlessReturnType
-         * @static
-         */
-        public static function unless($value = null, $callback = null, $default = null)
-        {
-            /** @var \Illuminate\Http\Request $instance */
-            return $instance->unless($value, $callback, $default);
-        }
-
-        /**
-         * Register a custom macro.
-         *
-         * @param string $name
-         * @param object|callable $macro
-         * @param-closure-this static  $macro
-         * @return void
-         * @static
-         */
-        public static function macro($name, $macro)
-        {
-            \Illuminate\Http\Request::macro($name, $macro);
-        }
-
-        /**
-         * Mix another object into the class.
-         *
-         * @param object $mixin
-         * @param bool $replace
-         * @return void
-         * @throws \ReflectionException
-         * @static
-         */
-        public static function mixin($mixin, $replace = true)
-        {
-            \Illuminate\Http\Request::mixin($mixin, $replace);
-        }
-
-        /**
-         * Checks if macro is registered.
-         *
-         * @param string $name
-         * @return bool
-         * @static
-         */
-        public static function hasMacro($name)
-        {
-            return \Illuminate\Http\Request::hasMacro($name);
-        }
-
-        /**
-         * Flush the existing macros.
-         *
-         * @return void
-         * @static
-         */
-        public static function flushMacros()
-        {
-            \Illuminate\Http\Request::flushMacros();
-        }
-
-        /**
          * @see \Illuminate\Foundation\Providers\FoundationServiceProvider::registerRequestValidation()
          * @param array $rules
          * @param mixed $params
@@ -15488,7 +15838,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param mixed $content
          * @param int $status
-         * @param array $headers
          * @return \Illuminate\Http\Response
          * @static
          */
@@ -15502,7 +15851,6 @@ namespace Illuminate\Support\Facades {
          * Create a new "no content" response.
          *
          * @param int $status
-         * @param array $headers
          * @return \Illuminate\Http\Response
          * @static
          */
@@ -15518,7 +15866,6 @@ namespace Illuminate\Support\Facades {
          * @param string|array $view
          * @param array $data
          * @param int $status
-         * @param array $headers
          * @return \Illuminate\Http\Response
          * @static
          */
@@ -15533,7 +15880,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param mixed $data
          * @param int $status
-         * @param array $headers
          * @param int $options
          * @return \Illuminate\Http\JsonResponse
          * @static
@@ -15550,7 +15896,6 @@ namespace Illuminate\Support\Facades {
          * @param string $callback
          * @param mixed $data
          * @param int $status
-         * @param array $headers
          * @param int $options
          * @return \Illuminate\Http\JsonResponse
          * @static
@@ -15562,11 +15907,22 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Create a new Markdown response instance.
+         *
+         * @param string $content
+         * @param int $status
+         * @return \Illuminate\Http\Response
+         * @static
+         */
+        public static function markdown($content = '', $status = 200, $headers = [])
+        {
+            /** @var \Illuminate\Routing\ResponseFactory $instance */
+            return $instance->markdown($content, $status, $headers);
+        }
+
+        /**
          * Create a new event stream response.
          *
-         * @param \Closure $callback
-         * @param array $headers
-         * @param \Illuminate\Http\StreamedEvent|string|null $endStreamWith
          * @return \Symfony\Component\HttpFoundation\StreamedResponse
          * @static
          */
@@ -15581,7 +15937,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param callable|null $callback
          * @param int $status
-         * @param array $headers
          * @return \Symfony\Component\HttpFoundation\StreamedResponse
          * @static
          */
@@ -15612,7 +15967,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param callable $callback
          * @param string|null $name
-         * @param array $headers
          * @param string|null $disposition
          * @return \Symfony\Component\HttpFoundation\StreamedResponse
          * @throws \Illuminate\Routing\Exceptions\StreamedResponseException
@@ -15629,7 +15983,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param \SplFileInfo|string $file
          * @param string|null $name
-         * @param array $headers
          * @param string|null $disposition
          * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
          * @static
@@ -15644,7 +15997,6 @@ namespace Illuminate\Support\Facades {
          * Return the raw contents of a binary file.
          *
          * @param \SplFileInfo|string $file
-         * @param array $headers
          * @return \Symfony\Component\HttpFoundation\BinaryFileResponse
          * @static
          */
@@ -15657,7 +16009,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new redirect response to the given path.
          *
-         * @param string $path
+         * @param \Illuminate\Support\Uri|string $path
          * @param int $status
          * @param array $headers
          * @param bool|null $secure
@@ -15705,7 +16057,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new redirect response, while putting the current URL in the session.
          *
-         * @param string $path
+         * @param \Illuminate\Support\Uri|string $path
          * @param int $status
          * @param array $headers
          * @param bool|null $secure
@@ -15896,6 +16248,20 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Register a new QUERY route with the router.
+         *
+         * @param string $uri
+         * @param array|string|callable|null $action
+         * @return \Illuminate\Routing\Route
+         * @static
+         */
+        public static function query($uri, $action = null)
+        {
+            /** @var \Illuminate\Routing\Router $instance */
+            return $instance->query($uri, $action);
+        }
+
+        /**
          * Register a new route responding to all verbs.
          *
          * @param string $uri
@@ -15958,7 +16324,6 @@ namespace Illuminate\Support\Facades {
          * @param string $view
          * @param array $data
          * @param int|array $status
-         * @param array $headers
          * @return \Illuminate\Routing\Route
          * @static
          */
@@ -15986,8 +16351,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an array of resource controllers.
          *
-         * @param array $resources
-         * @param array $options
          * @return void
          * @static
          */
@@ -16000,8 +16363,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an array of resource controllers that can be soft deleted.
          *
-         * @param array $resources
-         * @param array $options
          * @return void
          * @static
          */
@@ -16016,7 +16377,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $name
          * @param string $controller
-         * @param array $options
          * @return \Illuminate\Routing\PendingResourceRegistration
          * @static
          */
@@ -16029,8 +16389,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an array of API resource controllers.
          *
-         * @param array $resources
-         * @param array $options
          * @return void
          * @static
          */
@@ -16045,7 +16403,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $name
          * @param string $controller
-         * @param array $options
          * @return \Illuminate\Routing\PendingResourceRegistration
          * @static
          */
@@ -16058,8 +16415,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an array of singleton resource controllers.
          *
-         * @param array $singletons
-         * @param array $options
          * @return void
          * @static
          */
@@ -16074,7 +16429,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $name
          * @param string $controller
-         * @param array $options
          * @return \Illuminate\Routing\PendingSingletonResourceRegistration
          * @static
          */
@@ -16087,8 +16441,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register an array of API singleton resource controllers.
          *
-         * @param array $singletons
-         * @param array $options
          * @return void
          * @static
          */
@@ -16103,7 +16455,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $name
          * @param string $controller
-         * @param array $options
          * @return \Illuminate\Routing\PendingSingletonResourceRegistration
          * @static
          */
@@ -16116,7 +16467,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a route group with shared attributes.
          *
-         * @param array $attributes
          * @param \Closure|array|string $routes
          * @return \Illuminate\Routing\Router
          * @static
@@ -16199,7 +16549,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Dispatch the request to the application.
          *
-         * @param \Illuminate\Http\Request $request
          * @return \Symfony\Component\HttpFoundation\Response
          * @static
          */
@@ -16212,7 +16561,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Dispatch the request to a route and return the response.
          *
-         * @param \Illuminate\Http\Request $request
          * @return \Symfony\Component\HttpFoundation\Response
          * @static
          */
@@ -16225,7 +16573,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Gather the middleware for the given route with resolved class names.
          *
-         * @param \Illuminate\Routing\Route $route
          * @return array
          * @static
          */
@@ -16238,8 +16585,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Resolve a flat array of middleware classes from the provided array.
          *
-         * @param array $middleware
-         * @param array $excluded
          * @return array
          * @static
          */
@@ -16387,7 +16732,6 @@ namespace Illuminate\Support\Facades {
          * Register a group of middleware.
          *
          * @param string $name
-         * @param array $middleware
          * @return \Illuminate\Routing\Router
          * @static
          */
@@ -16474,7 +16818,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $key
          * @param string $class
-         * @param \Closure|null $callback
          * @return void
          * @static
          */
@@ -16590,6 +16933,7 @@ namespace Illuminate\Support\Facades {
          * Get the currently dispatched route instance.
          *
          * @return \Illuminate\Routing\Route|null
+         * @deprecated Use the `current()` method instead.
          * @static
          */
         public static function getCurrentRoute()
@@ -16715,7 +17059,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the global resource parameter mapping.
          *
-         * @param array $parameters
          * @return void
          * @static
          */
@@ -16728,7 +17071,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get or set the verbs used in the resource URIs.
          *
-         * @param array $verbs
          * @return array|null
          * @static
          */
@@ -16753,7 +17095,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the route collection instance.
          *
-         * @param \Illuminate\Routing\RouteCollection $routes
          * @return void
          * @static
          */
@@ -16766,7 +17107,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the compiled route collection instance.
          *
-         * @param array $routes
          * @return void
          * @static
          */
@@ -16779,7 +17119,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Remove any duplicate middleware from the given array.
          *
-         * @param array $middleware
          * @return array
          * @static
          */
@@ -16791,7 +17130,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the container instance used by the router.
          *
-         * @param \Illuminate\Container\Container $container
          * @return \Illuminate\Routing\Router
          * @static
          */
@@ -16871,7 +17209,7 @@ namespace Illuminate\Support\Facades {
          * Call the given Closure with this instance then return the instance.
          *
          * @param (callable($this): mixed)|null $callback
-         * @return ($callback is null ? \Illuminate\Support\HigherOrderTapProxy : $this)
+         * @return ($callback is null ? \Illuminate\Support\HigherOrderTapProxy<$this> : $this)
          * @static
          */
         public static function tap($callback = null)
@@ -16971,7 +17309,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the default morph key type for migrations.
          *
-         * @param string $type
          * @return void
          * @throws \InvalidArgumentException
          * @static
@@ -17165,9 +17502,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Execute a table builder callback if the given table has a given column.
          *
-         * @param string $table
-         * @param string $column
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -17181,9 +17515,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Execute a table builder callback if the given table doesn't have a given column.
          *
-         * @param string $table
-         * @param string $column
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -17197,10 +17528,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Execute a table builder callback if the given table has a given index.
          *
-         * @param string $table
-         * @param string|array $index
-         * @param \Closure $callback
-         * @param string|null $type
          * @return void
          * @static
          */
@@ -17214,10 +17541,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Execute a table builder callback if the given table doesn't have a given index.
          *
-         * @param string $table
-         * @param string|array $index
-         * @param \Closure $callback
-         * @param string|null $type
          * @return void
          * @static
          */
@@ -17257,6 +17580,21 @@ namespace Illuminate\Support\Facades {
             //Method inherited from \Illuminate\Database\Schema\Builder 
             /** @var \Illuminate\Database\Schema\PostgresBuilder $instance */
             return $instance->getColumnListing($table);
+        }
+
+        /**
+         * Get the column for a given table.
+         *
+         * @param string $table
+         * @param string $column
+         * @return \Illuminate\Database\Schema\array{name: string, type: string, type_name: string, collation: string|null, nullable: bool, default: mixed, auto_increment: bool, comment: string|null, generation: array{type: string, expression: string|null}|null}
+         * @static
+         */
+        public static function getColumn($table, $column)
+        {
+            //Method inherited from \Illuminate\Database\Schema\Builder 
+            /** @var \Illuminate\Database\Schema\PostgresBuilder $instance */
+            return $instance->getColumn($table, $column);
         }
 
         /**
@@ -17350,7 +17688,6 @@ namespace Illuminate\Support\Facades {
          * Modify a table on the schema.
          *
          * @param string $table
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -17365,7 +17702,6 @@ namespace Illuminate\Support\Facades {
          * Create a new table on the schema.
          *
          * @param string $table
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -17765,7 +18101,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the container instance used by the manager.
          *
-         * @param \Illuminate\Contracts\Container\Container $container
          * @return \Illuminate\Session\SessionManager
          * @static
          */
@@ -17840,7 +18175,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get a subset of the session data.
          *
-         * @param array $keys
          * @return array
          * @static
          */
@@ -17853,7 +18187,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get all the session data except for a specified array of items.
          *
-         * @param array $keys
          * @return array
          * @static
          */
@@ -17973,7 +18306,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Replace the given session attributes entirely.
          *
-         * @param array $attributes
          * @return void
          * @static
          */
@@ -18001,7 +18333,6 @@ namespace Illuminate\Support\Facades {
          * Get an item from the session, or store the default value.
          *
          * @param \UnitEnum|string $key
-         * @param \Closure $callback
          * @return mixed
          * @static
          */
@@ -18056,7 +18387,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Flash a key / value pair to the session.
          *
-         * @param \UnitEnum|string $key
          * @param mixed $value
          * @return void
          * @static
@@ -18109,7 +18439,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Flash an input array to the session.
          *
-         * @param array $value
          * @return void
          * @static
          */
@@ -18433,7 +18762,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the underlying session handler implementation.
          *
-         * @param \SessionHandlerInterface $handler
          * @return \SessionHandlerInterface
          * @static
          */
@@ -18536,6 +18864,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param \UnitEnum|string|null $name
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
+         * @deprecated Use the `disk()` method instead.
          * @static
          */
         public static function drive($name = null)
@@ -18585,8 +18914,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create an instance of the local driver.
          *
-         * @param array $config
-         * @param string $name
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
          * @static
          */
@@ -18599,7 +18926,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create an instance of the ftp driver.
          *
-         * @param array $config
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
          * @static
          */
@@ -18612,7 +18938,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create an instance of the sftp driver.
          *
-         * @param array $config
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
          * @static
          */
@@ -18625,7 +18950,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create an instance of the Amazon S3 driver.
          *
-         * @param array $config
          * @return \Illuminate\Contracts\Filesystem\Cloud
          * @static
          */
@@ -18636,9 +18960,20 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Create a read-through filesystem driver.
+         *
+         * @return \Illuminate\Filesystem\LocalFilesystemAdapter
+         * @static
+         */
+        public static function createReadThroughDriver($config, $name = 'read-through')
+        {
+            /** @var \Illuminate\Filesystem\FilesystemManager $instance */
+            return $instance->createReadThroughDriver($config, $name);
+        }
+
+        /**
          * Create a scoped driver.
          *
-         * @param array $config
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
          * @throws \InvalidArgumentException
          * @static
@@ -18652,7 +18987,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the given disk instance.
          *
-         * @param string $name
+         * @param \UnitEnum|string $name
          * @param mixed $disk
          * @return \Illuminate\Filesystem\FilesystemManager
          * @static
@@ -18690,7 +19025,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Unset the given disk instances.
          *
-         * @param array|string $disk
+         * @param array<\UnitEnum|string>|\UnitEnum|string $disk
          * @return \Illuminate\Filesystem\FilesystemManager
          * @static
          */
@@ -18703,7 +19038,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Disconnect the given disk and remove from local cache.
          *
-         * @param string|null $name
+         * @param \UnitEnum|string|null $name
          * @return void
          * @static
          */
@@ -18717,7 +19052,6 @@ namespace Illuminate\Support\Facades {
          * Register a custom driver creator Closure.
          *
          * @param string $driver
-         * @param \Closure $callback
          * @param-closure-this $this  $callback
          * @return \Illuminate\Filesystem\FilesystemManager
          * @static
@@ -18770,7 +19104,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $path
          * @param \DateTimeInterface $expiration
-         * @param array $options
          * @return string
          * @throws \RuntimeException
          * @static
@@ -18786,7 +19119,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $path
          * @param \DateTimeInterface $expiration
-         * @param array $options
          * @return array
          * @throws \RuntimeException
          * @static
@@ -18800,7 +19132,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Specify the name of the disk the adapter is managing.
          *
-         * @param string $disk
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
          * @static
          */
@@ -18813,8 +19144,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Indicate that signed URLs should serve the corresponding files.
          *
-         * @param bool $serve
-         * @param \Closure|null $urlGeneratorResolver
          * @return \Illuminate\Filesystem\LocalFilesystemAdapter
          * @static
          */
@@ -18822,6 +19151,40 @@ namespace Illuminate\Support\Facades {
         {
             /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
             return $instance->shouldServeSignedUrls($serve, $urlGeneratorResolver);
+        }
+
+        /**
+         * Apply the callback if the given "value" is (or resolves to) truthy.
+         *
+         * @template TWhenParameter
+         * @template TWhenReturnType
+         * @param (\Closure($this): TWhenParameter)|TWhenParameter|null $value
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $callback
+         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $default
+         * @return $this|TWhenReturnType
+         * @static
+         */
+        public static function when($value = null, $callback = null, $default = null)
+        {
+            /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
+            return $instance->when($value, $callback, $default);
+        }
+
+        /**
+         * Apply the callback if the given "value" is (or resolves to) falsy.
+         *
+         * @template TUnlessParameter
+         * @template TUnlessReturnType
+         * @param (\Closure($this): TUnlessParameter)|TUnlessParameter|null $value
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $callback
+         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $default
+         * @return $this|TUnlessReturnType
+         * @static
+         */
+        public static function unless($value = null, $callback = null, $default = null)
+        {
+            /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
+            return $instance->unless($value, $callback, $default);
         }
 
         /**
@@ -19028,7 +19391,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $path
          * @param string|null $name
-         * @param array $headers
          * @param string|null $disposition
          * @return \Symfony\Component\HttpFoundation\StreamedResponse
          * @throws UnableToRetrieveMetadata
@@ -19044,10 +19406,8 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a streamed download response for a given file.
          *
-         * @param \Illuminate\Http\Request $request
          * @param string $path
          * @param string|null $name
-         * @param array $headers
          * @return \Symfony\Component\HttpFoundation\StreamedResponse
          * @throws UnableToRetrieveMetadata
          * @static
@@ -19064,7 +19424,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $path
          * @param string|null $name
-         * @param array $headers
          * @return \Symfony\Component\HttpFoundation\StreamedResponse
          * @throws UnableToRetrieveMetadata
          * @static
@@ -19245,6 +19604,40 @@ namespace Illuminate\Support\Facades {
         }
 
         /**
+         * Copy a file to another disk.
+         *
+         * @param \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem $disk
+         * @param string $from
+         * @param string|null $to
+         * @param mixed $options
+         * @return bool
+         * @static
+         */
+        public static function copyToDisk($disk, $from, $to = null, $options = [])
+        {
+            //Method inherited from \Illuminate\Filesystem\FilesystemAdapter 
+            /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
+            return $instance->copyToDisk($disk, $from, $to, $options);
+        }
+
+        /**
+         * Move a file to another disk.
+         *
+         * @param \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem $disk
+         * @param string $from
+         * @param string|null $to
+         * @param mixed $options
+         * @return bool
+         * @static
+         */
+        public static function moveToDisk($disk, $from, $to = null, $options = [])
+        {
+            //Method inherited from \Illuminate\Filesystem\FilesystemAdapter 
+            /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
+            return $instance->moveToDisk($disk, $from, $to, $options);
+        }
+
+        /**
          * Get the file size of a given file.
          *
          * @param string $path
@@ -19320,7 +19713,6 @@ namespace Illuminate\Support\Facades {
          *
          * @param string $path
          * @param resource $resource
-         * @param array $options
          * @return bool
          * @static
          */
@@ -19351,7 +19743,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param string|null $directory
          * @param bool $recursive
-         * @return array<string>
+         * @return list<string>
          * @static
          */
         public static function files($directory = null, $recursive = false)
@@ -19365,7 +19757,7 @@ namespace Illuminate\Support\Facades {
          * Get all of the files from the given directory (recursive).
          *
          * @param string|null $directory
-         * @return array<string>
+         * @return list<string>
          * @static
          */
         public static function allFiles($directory = null)
@@ -19380,7 +19772,7 @@ namespace Illuminate\Support\Facades {
          *
          * @param string|null $directory
          * @param bool $recursive
-         * @return array<string>
+         * @return list<string>
          * @static
          */
         public static function directories($directory = null, $recursive = false)
@@ -19394,7 +19786,7 @@ namespace Illuminate\Support\Facades {
          * Get all the directories within a given directory (recursive).
          *
          * @param string|null $directory
-         * @return array<string>
+         * @return list<string>
          * @static
          */
         public static function allDirectories($directory = null)
@@ -19474,7 +19866,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Define a custom callback that generates file download responses.
          *
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -19488,7 +19879,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Define a custom temporary URL builder callback.
          *
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -19502,7 +19892,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Define a custom temporary upload URL builder callback.
          *
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -19511,40 +19900,6 @@ namespace Illuminate\Support\Facades {
             //Method inherited from \Illuminate\Filesystem\FilesystemAdapter 
             /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
             $instance->buildTemporaryUploadUrlsUsing($callback);
-        }
-
-        /**
-         * Apply the callback if the given "value" is (or resolves to) truthy.
-         *
-         * @template TWhenParameter
-         * @template TWhenReturnType
-         * @param (\Closure($this): TWhenParameter)|TWhenParameter|null $value
-         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $callback
-         * @param (callable($this, TWhenParameter): TWhenReturnType)|null $default
-         * @return $this|TWhenReturnType
-         * @static
-         */
-        public static function when($value = null, $callback = null, $default = null)
-        {
-            /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
-            return $instance->when($value, $callback, $default);
-        }
-
-        /**
-         * Apply the callback if the given "value" is (or resolves to) falsy.
-         *
-         * @template TUnlessParameter
-         * @template TUnlessReturnType
-         * @param (\Closure($this): TUnlessParameter)|TUnlessParameter|null $value
-         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $callback
-         * @param (callable($this, TUnlessParameter): TUnlessReturnType)|null $default
-         * @return $this|TUnlessReturnType
-         * @static
-         */
-        public static function unless($value = null, $callback = null, $default = null)
-        {
-            /** @var \Illuminate\Filesystem\LocalFilesystemAdapter $instance */
-            return $instance->unless($value, $callback, $default);
         }
 
         /**
@@ -19809,9 +20164,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the given request has a valid signature.
          *
-         * @param \Illuminate\Http\Request $request
          * @param bool $absolute
-         * @param \Closure|array $ignoreQuery
          * @return bool
          * @static
          */
@@ -19824,8 +20177,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the given request has a valid signature for a relative URL.
          *
-         * @param \Illuminate\Http\Request $request
-         * @param \Closure|array $ignoreQuery
          * @return bool
          * @static
          */
@@ -19838,9 +20189,7 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the signature from the given request matches the URL.
          *
-         * @param \Illuminate\Http\Request $request
          * @param bool $absolute
-         * @param \Closure|array $ignoreQuery
          * @return bool
          * @static
          */
@@ -19853,7 +20202,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the expires timestamp from the given request is not from the past.
          *
-         * @param \Illuminate\Http\Request $request
          * @return bool
          * @static
          */
@@ -19969,7 +20317,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the default named parameters used by the URL generator.
          *
-         * @param array $defaults
          * @return void
          * @static
          */
@@ -20020,7 +20367,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the URL origin for all generated URLs.
          *
-         * @param string|null $root
          * @return void
          * @static
          */
@@ -20047,7 +20393,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the URL origin for all generated asset URLs.
          *
-         * @param string|null $root
          * @return void
          * @static
          */
@@ -20060,7 +20405,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set a callback to be used to format the host of generated URLs.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20073,7 +20417,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set a callback to be used to format the path of generated URLs.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20110,7 +20453,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the current request instance.
          *
-         * @param \Illuminate\Http\Request $request
          * @return void
          * @static
          */
@@ -20123,7 +20465,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the route collection.
          *
-         * @param \Illuminate\Routing\RouteCollectionInterface $routes
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20136,7 +20477,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the session resolver for the generator.
          *
-         * @param callable $sessionResolver
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20149,7 +20489,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the encryption key resolver.
          *
-         * @param callable $keyResolver
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20162,7 +20501,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Clone a new instance of the URL generator with a different encryption key resolver.
          *
-         * @param callable $keyResolver
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20175,7 +20513,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the callback that should be used to attempt to resolve missing named routes.
          *
-         * @param callable $missingNamedRouteResolver
          * @return \Illuminate\Routing\UrlGenerator
          * @static
          */
@@ -20269,10 +20606,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Create a new Validator instance.
          *
-         * @param array $data
-         * @param array $rules
-         * @param array $messages
-         * @param array $attributes
          * @return \Illuminate\Validation\Validator
          * @static
          */
@@ -20285,10 +20618,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Validate the given data against the provided rules.
          *
-         * @param array $data
-         * @param array $rules
-         * @param array $messages
-         * @param array $attributes
          * @return array
          * @throws \Illuminate\Validation\ValidationException
          * @static
@@ -20398,7 +20727,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the Validator instance resolver.
          *
-         * @param \Closure $resolver
          * @return void
          * @static
          */
@@ -20435,7 +20763,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the Presence Verifier implementation.
          *
-         * @param \Illuminate\Validation\PresenceVerifierInterface $presenceVerifier
          * @return void
          * @static
          */
@@ -20460,7 +20787,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the container instance used by the validation factory.
          *
-         * @param \Illuminate\Contracts\Container\Container $container
          * @return \Illuminate\Validation\Factory
          * @static
          */
@@ -20508,7 +20834,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the first view that actually exists from the given list.
          *
-         * @param array $views
          * @param \Illuminate\Contracts\Support\Arrayable|array $data
          * @param array $mergeData
          * @return \Illuminate\Contracts\View\View
@@ -20649,7 +20974,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Determine if the given once token has been rendered.
          *
-         * @param string $id
          * @return bool
          * @static
          */
@@ -20662,7 +20986,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Mark the given once token as having been rendered.
          *
-         * @param string $id
          * @return void
          * @static
          */
@@ -20818,7 +21141,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the view finder instance.
          *
-         * @param \Illuminate\View\ViewFinderInterface $finder
          * @return void
          * @static
          */
@@ -20855,7 +21177,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the event dispatcher instance.
          *
-         * @param \Illuminate\Contracts\Events\Dispatcher $events
          * @return void
          * @static
          */
@@ -20880,7 +21201,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Set the IoC container instance.
          *
-         * @param \Illuminate\Contracts\Container\Container $container
          * @return void
          * @static
          */
@@ -20971,7 +21291,6 @@ namespace Illuminate\Support\Facades {
          * Start a component rendering process.
          *
          * @param \Illuminate\Contracts\View\View|\Illuminate\Contracts\Support\Htmlable|\Closure|string $view
-         * @param array $data
          * @return void
          * @static
          */
@@ -20984,8 +21303,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Get the first view that actually exists from the given list, and start a component.
          *
-         * @param array $names
-         * @param array $data
          * @return void
          * @static
          */
@@ -21065,7 +21382,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Register multiple view composers via an array.
          *
-         * @param array $composers
          * @return array
          * @static
          */
@@ -21092,7 +21408,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Call the composer for a given view.
          *
-         * @param \Illuminate\Contracts\View\View $view
          * @return void
          * @static
          */
@@ -21105,7 +21420,6 @@ namespace Illuminate\Support\Facades {
         /**
          * Call the creator for a given view.
          *
-         * @param \Illuminate\Contracts\View\View $view
          * @return void
          * @static
          */
@@ -22104,12 +22418,13 @@ namespace Laravel\Mcp\Facades {
         /**
          * @param \Closure(string, TokenSet):  mixed|array{0: class-string, 1: string}  $handler
          * @param array<int, string>|string $middleware
+         * @param array<string, mixed> $clientMetadata
          * @static
          */
-        public static function oAuthRoutesFor($client, $handler, $middleware = 'web', $connectUri = null, $callbackUri = null)
+        public static function oAuthRoutesFor($client, $handler, $middleware = 'web', $connectUri = null, $callbackUri = null, $clientMetadataUri = null, $clientMetadata = [])
         {
             /** @var \Laravel\Mcp\Server\Registrar $instance */
-            return $instance->oAuthRoutesFor($client, $handler, $middleware, $connectUri, $callbackUri);
+            return $instance->oAuthRoutesFor($client, $handler, $middleware, $connectUri, $callbackUri, $clientMetadataUri, $clientMetadata);
         }
 
         /**
@@ -22143,10 +22458,10 @@ namespace Laravel\Mcp\Facades {
         /**
          * @static
          */
-        public static function oauthRoutes($oauthPrefix = 'oauth')
+        public static function oauthRoutes($oauthPrefix = 'oauth', $registration = true)
         {
             /** @var \Laravel\Mcp\Server\Registrar $instance */
-            return $instance->oauthRoutes($oauthPrefix);
+            return $instance->oauthRoutes($oauthPrefix, $registration);
         }
 
         /**
@@ -22207,22 +22522,6 @@ namespace Laravel\Mcp\Facades {
         public static function flushMacros()
         {
             \Laravel\Mcp\Server\Registrar::flushMacros();
-        }
-
-            }
-    }
-
-namespace Salman\GeoCode\Facades {
-    /**
-     */
-    class GeoCode {
-        /**
-         * @static
-         */
-        public static function getLatAndLong($address)
-        {
-            /** @var \Salman\GeoCode\Services\GeoCode $instance */
-            return $instance->getLatAndLong($address);
         }
 
             }
@@ -22736,7 +23035,6 @@ namespace  {
     class Eloquent extends \Illuminate\Database\Eloquent\Model {        /**
          * Create and return an un-saved model instance.
          *
-         * @param array $attributes
          * @return TModel
          * @static
          */
@@ -22776,7 +23074,6 @@ namespace  {
         /**
          * Remove all or passed registered global scopes.
          *
-         * @param array|null $scopes
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -22789,7 +23086,6 @@ namespace  {
         /**
          * Remove all global scopes except the given scopes.
          *
-         * @param array $scopes
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -22838,12 +23134,37 @@ namespace  {
         }
 
         /**
+         * Add an "or where" clause on the primary key to the query.
+         *
+         * @param mixed $id
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function orWhereKey($id)
+        {
+            /** @var \Illuminate\Database\Eloquent\Builder $instance */
+            return $instance->orWhereKey($id);
+        }
+
+        /**
+         * Add an "or where not" clause on the primary key to the query.
+         *
+         * @param mixed $id
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function orWhereKeyNot($id)
+        {
+            /** @var \Illuminate\Database\Eloquent\Builder $instance */
+            return $instance->orWhereKeyNot($id);
+        }
+
+        /**
          * Add a basic where clause to the query.
          *
          * @param (\Closure(static): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression $column
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -22859,7 +23180,6 @@ namespace  {
          * @param (\Closure(static): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression $column
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return TModel|null
          * @static
          */
@@ -22890,7 +23210,6 @@ namespace  {
          * @param (\Closure(static): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression $column
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -22918,7 +23237,7 @@ namespace  {
         /**
          * Add an "order by" clause for a timestamp to the query.
          *
-         * @param string|\Illuminate\Contracts\Database\Query\Expression $column
+         * @param string|\Illuminate\Contracts\Database\Query\Expression|null $column
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -22931,7 +23250,7 @@ namespace  {
         /**
          * Add an "order by" clause for a timestamp to the query.
          *
-         * @param string|\Illuminate\Contracts\Database\Query\Expression $column
+         * @param string|\Illuminate\Contracts\Database\Query\Expression|null $column
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -22944,7 +23263,6 @@ namespace  {
         /**
          * Create a collection of models from plain arrays.
          *
-         * @param array $items
          * @return \Illuminate\Database\Eloquent\Collection<int, TModel>
          * @static
          */
@@ -23028,7 +23346,7 @@ namespace  {
          * @return ($id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TModel> : TModel|null)
          * @static
          */
-        public static function find($id, $columns = [])
+        public static function find($id, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->find($id, $columns);
@@ -23044,7 +23362,7 @@ namespace  {
          * @throws \Illuminate\Database\MultipleRecordsFoundException
          * @static
          */
-        public static function findSole($id, $columns = [])
+        public static function findSole($id, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->findSole($id, $columns);
@@ -23058,7 +23376,7 @@ namespace  {
          * @return \Illuminate\Database\Eloquent\Collection<int, TModel>
          * @static
          */
-        public static function findMany($ids, $columns = [])
+        public static function findMany($ids, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->findMany($ids, $columns);
@@ -23073,7 +23391,7 @@ namespace  {
          * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<TModel>
          * @static
          */
-        public static function findOrFail($id, $columns = [])
+        public static function findOrFail($id, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->findOrFail($id, $columns);
@@ -23087,7 +23405,7 @@ namespace  {
          * @return ($id is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TModel> : TModel)
          * @static
          */
-        public static function findOrNew($id, $columns = [])
+        public static function findOrNew($id, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->findOrNew($id, $columns);
@@ -23106,7 +23424,7 @@ namespace  {
          * )
          * @static
          */
-        public static function findOr($id, $columns = [], $callback = null)
+        public static function findOr($id, $columns = ['*'], $callback = null)
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->findOr($id, $columns, $callback);
@@ -23115,7 +23433,6 @@ namespace  {
         /**
          * Get the first record matching the attributes or instantiate it.
          *
-         * @param array $attributes
          * @param (\Closure(): array)|array $values
          * @return TModel
          * @static
@@ -23129,7 +23446,6 @@ namespace  {
         /**
          * Get the first record matching the attributes. If the record is not found, create it.
          *
-         * @param array $attributes
          * @param (\Closure(): array)|array $values
          * @return TModel
          * @static
@@ -23143,7 +23459,6 @@ namespace  {
         /**
          * Attempt to create the record. If a unique constraint violation occurs, attempt to find the matching record.
          *
-         * @param array $attributes
          * @param (\Closure(): array)|array $values
          * @return TModel
          * @throws \Illuminate\Database\UniqueConstraintViolationException
@@ -23158,7 +23473,6 @@ namespace  {
         /**
          * Create or update a record matching the attributes, and fill it with values.
          *
-         * @param array $attributes
          * @param (\Closure(): array)|array $values
          * @return TModel
          * @static
@@ -23172,11 +23486,6 @@ namespace  {
         /**
          * Create a record matching the attributes, or increment the existing record.
          *
-         * @param array $attributes
-         * @param string $column
-         * @param int|float $default
-         * @param int|float $step
-         * @param array $extra
          * @return TModel
          * @static
          */
@@ -23194,7 +23503,7 @@ namespace  {
          * @throws \Illuminate\Database\Eloquent\ModelNotFoundException<TModel>
          * @static
          */
-        public static function firstOrFail($columns = [])
+        public static function firstOrFail($columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->firstOrFail($columns);
@@ -23209,7 +23518,7 @@ namespace  {
          * @return TModel|TValue
          * @static
          */
-        public static function firstOr($columns = [], $callback = null)
+        public static function firstOr($columns = ['*'], $callback = null)
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->firstOr($columns, $callback);
@@ -23224,7 +23533,7 @@ namespace  {
          * @throws \Illuminate\Database\MultipleRecordsFoundException
          * @static
          */
-        public static function sole($columns = [])
+        public static function sole($columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->sole($columns);
@@ -23279,7 +23588,7 @@ namespace  {
          * @return \Illuminate\Database\Eloquent\Collection<int, TModel>
          * @static
          */
-        public static function get($columns = [])
+        public static function get($columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->get($columns);
@@ -23292,7 +23601,7 @@ namespace  {
          * @return array<int, TModel>
          * @static
          */
-        public static function getModels($columns = [])
+        public static function getModels($columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->getModels($columns);
@@ -23314,7 +23623,6 @@ namespace  {
         /**
          * Register a closure to be invoked after the query is executed.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -23380,14 +23688,13 @@ namespace  {
          *
          * @param int|null|\Closure $perPage
          * @param array|string $columns
-         * @param string $pageName
          * @param int|null $page
          * @param \Closure|int|null $total
          * @return \Illuminate\Pagination\LengthAwarePaginator<int, TModel>
          * @throws \InvalidArgumentException
          * @static
          */
-        public static function paginate($perPage = null, $columns = [], $pageName = 'page', $page = null, $total = null)
+        public static function paginate($perPage = null, $columns = ['*'], $pageName = 'page', $page = null, $total = null)
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->paginate($perPage, $columns, $pageName, $page, $total);
@@ -23398,12 +23705,11 @@ namespace  {
          *
          * @param int|null $perPage
          * @param array|string $columns
-         * @param string $pageName
          * @param int|null $page
          * @return \Illuminate\Pagination\Paginator<int, TModel>
          * @static
          */
-        public static function simplePaginate($perPage = null, $columns = [], $pageName = 'page', $page = null)
+        public static function simplePaginate($perPage = null, $columns = ['*'], $pageName = 'page', $page = null)
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->simplePaginate($perPage, $columns, $pageName, $page);
@@ -23414,12 +23720,11 @@ namespace  {
          *
          * @param int|null $perPage
          * @param array|string $columns
-         * @param string $cursorName
          * @param \Illuminate\Pagination\Cursor|string|null $cursor
          * @return \Illuminate\Pagination\CursorPaginator<int, TModel>
          * @static
          */
-        public static function cursorPaginate($perPage = null, $columns = [], $cursorName = 'cursor', $cursor = null)
+        public static function cursorPaginate($perPage = null, $columns = ['*'], $cursorName = 'cursor', $cursor = null)
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->cursorPaginate($perPage, $columns, $cursorName, $cursor);
@@ -23428,7 +23733,6 @@ namespace  {
         /**
          * Save a new model and return the instance.
          *
-         * @param array $attributes
          * @return TModel
          * @static
          */
@@ -23441,7 +23745,6 @@ namespace  {
         /**
          * Save a new model and return the instance without raising model events.
          *
-         * @param array $attributes
          * @return TModel
          * @static
          */
@@ -23454,7 +23757,6 @@ namespace  {
         /**
          * Save a new model and return the instance. Allow mass-assignment.
          *
-         * @param array $attributes
          * @return TModel
          * @static
          */
@@ -23467,7 +23769,6 @@ namespace  {
         /**
          * Save a new model instance with mass assignment without raising model events.
          *
-         * @param array $attributes
          * @return TModel
          * @static
          */
@@ -23480,7 +23781,6 @@ namespace  {
         /**
          * Insert new records or update the existing ones.
          *
-         * @param array $values
          * @param array|string $uniqueBy
          * @param array|null $update
          * @return int
@@ -23493,37 +23793,8 @@ namespace  {
         }
 
         /**
-         * Increment the given column's values by the given amounts.
-         *
-         * @param array<string, float|int|numeric-string> $columns
-         * @param array<string, mixed> $extra
-         * @return int
-         * @static
-         */
-        public static function incrementEach($columns, $extra = [])
-        {
-            /** @var \Illuminate\Database\Eloquent\Builder $instance */
-            return $instance->incrementEach($columns, $extra);
-        }
-
-        /**
-         * Decrement the given column's values by the given amounts.
-         *
-         * @param array<string, float|int|numeric-string> $columns
-         * @param array<string, mixed> $extra
-         * @return int
-         * @static
-         */
-        public static function decrementEach($columns, $extra = [])
-        {
-            /** @var \Illuminate\Database\Eloquent\Builder $instance */
-            return $instance->decrementEach($columns, $extra);
-        }
-
-        /**
          * Register a replacement for the default delete function.
          *
-         * @param \Closure $callback
          * @return void
          * @static
          */
@@ -23602,9 +23873,7 @@ namespace  {
          *
          * The given key / value pairs will also be added as where conditions to the query.
          *
-         * @param \Illuminate\Contracts\Database\Query\Expression|array|string $attributes
          * @param mixed $value
-         * @param bool $asConditions
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -23693,7 +23962,6 @@ namespace  {
         /**
          * Set the relationships being eagerly loaded.
          *
-         * @param array $eagerLoad
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -23706,7 +23974,6 @@ namespace  {
         /**
          * Indicate that the given relationships should not be eagerly loaded.
          *
-         * @param array $relations
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -23843,7 +24110,6 @@ namespace  {
         /**
          * Register a closure to be invoked on a clone.
          *
-         * @param \Closure $callback
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -23872,7 +24138,6 @@ namespace  {
          *
          * @template TReturn
          * @param callable(TValue):  TReturn  $callback
-         * @param int $count
          * @return \Illuminate\Support\Collection<int, TReturn>
          * @static
          */
@@ -23886,7 +24151,6 @@ namespace  {
          * Execute a callback over each item while chunking.
          *
          * @param callable(TValue, int):  mixed  $callback
-         * @param int $count
          * @return bool
          * @throws \RuntimeException
          * @static
@@ -23936,7 +24200,6 @@ namespace  {
          * @param callable(\Illuminate\Support\Collection<int, TValue>, int):  mixed  $callback
          * @param string|null $column
          * @param string|null $alias
-         * @param \SortDirection|bool $descending
          * @return bool
          * @throws \RuntimeException
          * @static
@@ -23951,7 +24214,6 @@ namespace  {
          * Execute a callback over each item while chunking by ID.
          *
          * @param callable(TValue, int):  mixed  $callback
-         * @param int $count
          * @param string|null $column
          * @param string|null $alias
          * @return bool
@@ -23966,7 +24228,6 @@ namespace  {
         /**
          * Query lazily, by chunks of the given size.
          *
-         * @param int $chunkSize
          * @return \Illuminate\Support\LazyCollection<int, TValue>
          * @throws \InvalidArgumentException
          * @static
@@ -23980,7 +24241,6 @@ namespace  {
         /**
          * Query lazily, by chunking the results of a query by comparing IDs.
          *
-         * @param int $chunkSize
          * @param string|null $column
          * @param string|null $alias
          * @return \Illuminate\Support\LazyCollection<int, TValue>
@@ -23996,7 +24256,6 @@ namespace  {
         /**
          * Query lazily, by chunking the results of a query by comparing IDs in descending order.
          *
-         * @param int $chunkSize
          * @param string|null $column
          * @param string|null $alias
          * @return \Illuminate\Support\LazyCollection<int, TValue>
@@ -24016,7 +24275,7 @@ namespace  {
          * @return TValue|null
          * @static
          */
-        public static function first($columns = [])
+        public static function first($columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->first($columns);
@@ -24031,7 +24290,7 @@ namespace  {
          * @throws \Illuminate\Database\MultipleRecordsFoundException
          * @static
          */
-        public static function baseSole($columns = [])
+        public static function baseSole($columns = ['*'])
         {
             /** @var \Illuminate\Database\Eloquent\Builder $instance */
             return $instance->baseSole($columns);
@@ -24103,9 +24362,6 @@ namespace  {
          *
          * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
          * @param \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string $relation
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
-         * @param string $boolean
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null $callback
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \RuntimeException
@@ -24121,8 +24377,6 @@ namespace  {
          * Add a relationship count / exists condition to the query with an "or".
          *
          * @param \Illuminate\Database\Eloquent\Relations\Relation<*, *, *>|string $relation
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24137,7 +24391,6 @@ namespace  {
          *
          * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
          * @param \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string $relation
-         * @param string $boolean
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null $callback
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
@@ -24167,8 +24420,6 @@ namespace  {
          * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
          * @param \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string $relation
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null $callback
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24185,8 +24436,6 @@ namespace  {
          *
          * @param string $relation
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Database\Eloquent\Relations\Relation<*, *, *>): mixed)|null $callback
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24202,8 +24451,6 @@ namespace  {
          * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
          * @param \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string $relation
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|null $callback
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24249,9 +24496,6 @@ namespace  {
          * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
          * @param \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string $relation
          * @param string|array<int, string> $types
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
-         * @param string $boolean
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null $callback
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
@@ -24267,8 +24511,6 @@ namespace  {
          *
          * @param \Illuminate\Database\Eloquent\Relations\MorphTo<*, *>|string $relation
          * @param string|array<int, string> $types
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24284,7 +24526,6 @@ namespace  {
          * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
          * @param \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string $relation
          * @param string|array<int, string> $types
-         * @param string $boolean
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null $callback
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
@@ -24316,8 +24557,6 @@ namespace  {
          * @param \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string $relation
          * @param string|array<int, string> $types
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null $callback
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24334,8 +24573,6 @@ namespace  {
          * @param \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, *>|string $relation
          * @param string|array<int, string> $types
          * @param (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, string): mixed)|null $callback
-         * @param string $operator
-         * @param \Illuminate\Contracts\Database\Query\Expression|int $count
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24594,9 +24831,8 @@ namespace  {
         /**
          * Add a "belongs to" relationship where clause to the query.
          *
-         * @param \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, \Illuminate\Database\Eloquent\Model> $related
+         * @param \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model> $related
          * @param string|null $relationshipName
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @throws \Illuminate\Database\Eloquent\RelationNotFoundException
@@ -24611,7 +24847,7 @@ namespace  {
         /**
          * Add a "BelongsTo" relationship with an "or where" clause to the query.
          *
-         * @param \Illuminate\Database\Eloquent\Model $related
+         * @param \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model> $related
          * @param string|null $relationshipName
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
@@ -24625,9 +24861,8 @@ namespace  {
         /**
          * Add a "belongs to many" relationship where clause to the query.
          *
-         * @param \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, \Illuminate\Database\Eloquent\Model> $related
+         * @param \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model> $related
          * @param string|null $relationshipName
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @throws \Illuminate\Database\Eloquent\RelationNotFoundException
@@ -24642,7 +24877,7 @@ namespace  {
         /**
          * Add a "belongs to many" relationship with an "or where" clause to the query.
          *
-         * @param \Illuminate\Database\Eloquent\Model $related
+         * @param \Illuminate\Database\Eloquent\Model|\Illuminate\Database\Eloquent\Collection<int, covariant \Illuminate\Database\Eloquent\Model> $related
          * @param string|null $relationshipName
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \RuntimeException
@@ -24771,7 +25006,7 @@ namespace  {
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
-        public static function select($columns = [])
+        public static function select($columns = ['*'])
         {
             /** @var \Illuminate\Database\Query\Builder $instance */
             return $instance->select($columns);
@@ -24949,8 +25184,6 @@ namespace  {
          * @param \Closure|\Illuminate\Contracts\Database\Query\Expression|string $first
          * @param string|null $operator
          * @param \Illuminate\Contracts\Database\Query\Expression|string|null $second
-         * @param string $type
-         * @param bool $where
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24967,7 +25200,6 @@ namespace  {
          * @param \Closure|\Illuminate\Contracts\Database\Query\Expression|string $first
          * @param string $operator
          * @param \Illuminate\Contracts\Database\Query\Expression|string $second
-         * @param string $type
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -24985,8 +25217,6 @@ namespace  {
          * @param \Closure|\Illuminate\Contracts\Database\Query\Expression|string $first
          * @param string|null $operator
          * @param \Illuminate\Contracts\Database\Query\Expression|string|null $second
-         * @param string $type
-         * @param bool $where
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @static
@@ -25219,7 +25449,6 @@ namespace  {
          *
          * @param string $value
          * @param string $operator
-         * @param bool $useDefault
          * @return array
          * @throws \InvalidArgumentException
          * @static
@@ -25236,7 +25465,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string|array $first
          * @param string|null $operator
          * @param string|null $second
-         * @param string|null $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25266,8 +25494,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \Illuminate\Support\Collection<int, float>|\Illuminate\Contracts\Support\Arrayable|array<int, float>|string $vector
-         * @param float $minSimilarity A value between 0.0 and 1.0, where 1.0 is identical.
-         * @param bool $order
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25283,7 +25509,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \Illuminate\Support\Collection<int, float>|\Illuminate\Contracts\Support\Arrayable|array<int, float>|string $vector
          * @param float $maxDistance
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \JsonException
          * @static
@@ -25314,7 +25539,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|literal-string $sql
          * @param mixed $bindings
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25339,13 +25563,66 @@ namespace  {
         }
 
         /**
+         * Add a "where binary" clause to the query.
+         *
+         * @param \Illuminate\Contracts\Database\Query\Expression|string $column
+         * @param string $value
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function whereBinary($column, $value, $boolean = 'and', $not = false)
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->whereBinary($column, $value, $boolean, $not);
+        }
+
+        /**
+         * Add an "or where binary" clause to the query.
+         *
+         * @param \Illuminate\Contracts\Database\Query\Expression|string $column
+         * @param string $value
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function orWhereBinary($column, $value)
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->orWhereBinary($column, $value);
+        }
+
+        /**
+         * Add a "where not binary" clause to the query.
+         *
+         * @param \Illuminate\Contracts\Database\Query\Expression|string $column
+         * @param string $value
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function whereNotBinary($column, $value, $boolean = 'and')
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->whereNotBinary($column, $value, $boolean);
+        }
+
+        /**
+         * Add an "or where not binary" clause to the query.
+         *
+         * @param \Illuminate\Contracts\Database\Query\Expression|string $column
+         * @param string $value
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function orWhereNotBinary($column, $value)
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->orWhereNotBinary($column, $value);
+        }
+
+        /**
          * Add a "where like" clause to the query.
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param string $value
-         * @param bool $caseSensitive
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25360,7 +25637,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param string $value
-         * @param bool $caseSensitive
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25375,8 +25651,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param string $value
-         * @param bool $caseSensitive
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25391,7 +25665,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param string $value
-         * @param bool $caseSensitive
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25406,7 +25679,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25435,8 +25707,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param mixed $values
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @static
@@ -25466,7 +25736,6 @@ namespace  {
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param mixed $values
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25495,8 +25764,6 @@ namespace  {
          *
          * @param string $column
          * @param \Illuminate\Contracts\Support\Arrayable|array $values
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25525,7 +25792,6 @@ namespace  {
          *
          * @param string $column
          * @param \Illuminate\Contracts\Support\Arrayable|array $values
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25553,8 +25819,6 @@ namespace  {
          * Add a "where null" clause to the query.
          *
          * @param string|array|\Illuminate\Contracts\Database\Query\Expression $columns
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25581,7 +25845,6 @@ namespace  {
          * Add a "where not null" clause to the query.
          *
          * @param string|array|\Illuminate\Contracts\Database\Query\Expression $columns
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25595,8 +25858,6 @@ namespace  {
          * Add a "where between" statement to the query.
          *
          * @param \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Contracts\Database\Query\Expression|string $column
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25610,8 +25871,6 @@ namespace  {
          * Add a "where between" statement using columns to the query.
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25651,7 +25910,6 @@ namespace  {
          * Add a "where not between" statement to the query.
          *
          * @param \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Contracts\Database\Query\Expression|string $column
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25665,7 +25923,6 @@ namespace  {
          * Add a "where not between" statement using columns to the query.
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25706,8 +25963,6 @@ namespace  {
          *
          * @param mixed $value
          * @param array{\Illuminate\Contracts\Database\Query\Expression|string, \Illuminate\Contracts\Database\Query\Expression|string} $columns
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25736,7 +25991,6 @@ namespace  {
          *
          * @param mixed $value
          * @param array{\Illuminate\Contracts\Database\Query\Expression|string, \Illuminate\Contracts\Database\Query\Expression|string} $columns
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25779,7 +26033,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \DateTimeInterface|string|null $operator
          * @param \DateTimeInterface|string|null $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25810,7 +26063,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \DateTimeInterface|string|null $operator
          * @param \DateTimeInterface|string|null $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25841,7 +26093,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \DateTimeInterface|string|int|null $operator
          * @param \DateTimeInterface|string|int|null $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25872,7 +26123,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \DateTimeInterface|string|int|null $operator
          * @param \DateTimeInterface|string|int|null $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25903,7 +26153,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @param \DateTimeInterface|string|int|null $operator
          * @param \DateTimeInterface|string|int|null $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25931,7 +26180,6 @@ namespace  {
         /**
          * Add a nested "where" statement to the query.
          *
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25957,7 +26205,6 @@ namespace  {
          * Add another query builder as a nested where to the query builder.
          *
          * @param \Illuminate\Database\Query\Builder $query
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25971,8 +26218,6 @@ namespace  {
          * Add an "exists" clause to the query.
          *
          * @param \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*> $callback
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -25986,7 +26231,6 @@ namespace  {
          * Add an "or where exists" clause to the query.
          *
          * @param \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*> $callback
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26000,7 +26244,6 @@ namespace  {
          * Add a "where not exists" clause to the query.
          *
          * @param \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*> $callback
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26026,8 +26269,6 @@ namespace  {
         /**
          * Add an "exists" clause to the query.
          *
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26043,7 +26284,6 @@ namespace  {
          * @param array $columns
          * @param string $operator
          * @param array $values
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @static
@@ -26074,8 +26314,6 @@ namespace  {
          *
          * @param string $column
          * @param mixed $value
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26104,7 +26342,6 @@ namespace  {
          *
          * @param string $column
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26133,8 +26370,6 @@ namespace  {
          *
          * @param string $column
          * @param mixed $value
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26163,7 +26398,6 @@ namespace  {
          *
          * @param string $column
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26191,8 +26425,6 @@ namespace  {
          * Add a clause that determines if a JSON path exists to the query.
          *
          * @param string $column
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26219,7 +26451,6 @@ namespace  {
          * Add a clause that determines if a JSON path does not exist to the query.
          *
          * @param string $column
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26248,7 +26479,6 @@ namespace  {
          * @param string $column
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26292,7 +26522,6 @@ namespace  {
          *
          * @param string|string[] $columns
          * @param string $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26322,7 +26551,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression[]|\Closure[]|string[] $columns
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26353,7 +26581,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression[]|\Closure[]|string[] $columns
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26384,7 +26611,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression[]|\Closure[]|string[] $columns
          * @param mixed $operator
          * @param mixed $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26441,7 +26667,6 @@ namespace  {
          * @param \Illuminate\Contracts\Database\Query\Expression|\Closure|string $column
          * @param \DateTimeInterface|string|int|float|null $operator
          * @param \Illuminate\Contracts\Database\Query\Expression|\DateTimeInterface|string|int|float|null $value
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26469,7 +26694,6 @@ namespace  {
         /**
          * Add a nested "having" statement to the query.
          *
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26483,7 +26707,6 @@ namespace  {
          * Add another query builder as a nested having to the query builder.
          *
          * @param \Illuminate\Database\Query\Builder $query
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26497,8 +26720,6 @@ namespace  {
          * Add a "having null" clause to the query.
          *
          * @param array|string $columns
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26525,7 +26746,6 @@ namespace  {
          * Add a "having not null" clause to the query.
          *
          * @param array|string $columns
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26552,8 +26772,6 @@ namespace  {
          * Add a "having between" clause to the query.
          *
          * @param string $column
-         * @param string $boolean
-         * @param bool $not
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26567,8 +26785,6 @@ namespace  {
          * Add a "having not between" clause to the query.
          *
          * @param string $column
-         * @param iterable $values
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26582,7 +26798,6 @@ namespace  {
          * Add an "or having between" clause to the query.
          *
          * @param string $column
-         * @param iterable $values
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26596,7 +26811,6 @@ namespace  {
          * Add an "or having not between" clause to the query.
          *
          * @param string $column
-         * @param iterable $values
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26610,7 +26824,6 @@ namespace  {
          * Add a raw "having" clause to the query.
          *
          * @param literal-string $sql
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26665,7 +26878,7 @@ namespace  {
          * Add a vector-distance "order by" clause to the query.
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
-         * @param \Illuminate\Support\Collection<int, float>|\Illuminate\Contracts\Support\Arrayable|array<int, float> $vector
+         * @param \Illuminate\Support\Collection<int, float>|\Illuminate\Contracts\Support\Arrayable|array<int, float>|string $vector
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \JsonException
          * @static
@@ -26679,7 +26892,6 @@ namespace  {
         /**
          * Put the query's results in random order.
          *
-         * @param string|int $seed
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26693,7 +26905,7 @@ namespace  {
          * Add an "order by" clause to order results by a given sequence of values.
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
-         * @param \Illuminate\Contracts\Support\Arrayable|array $values
+         * @param \Illuminate\Contracts\Support\Arrayable|array<\UnitEnum|string|int|float|bool> $values
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26746,7 +26958,7 @@ namespace  {
         /**
          * Alias to set the "limit" value of the query.
          *
-         * @param int $value
+         * @param int|null $value
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26759,7 +26971,7 @@ namespace  {
         /**
          * Set the "limit" value of the query.
          *
-         * @param int $value
+         * @param int|null $value
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26787,7 +26999,6 @@ namespace  {
          * Set the limit and offset for a given page.
          *
          * @param int $page
-         * @param int $perPage
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26800,9 +27011,6 @@ namespace  {
         /**
          * Constrain the query to the previous "page" of results before a given ID.
          *
-         * @param int $perPage
-         * @param int|null $lastId
-         * @param string $column
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26815,9 +27023,6 @@ namespace  {
         /**
          * Constrain the query to the next "page" of results after a given ID.
          *
-         * @param int $perPage
-         * @param int|null $lastId
-         * @param string $column
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26858,7 +27063,6 @@ namespace  {
          * Add a "union" statement to the query.
          *
          * @param \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*> $query
-         * @param bool $all
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26884,7 +27088,6 @@ namespace  {
         /**
          * Lock the selected rows in the table.
          *
-         * @param string|bool $value
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -26907,6 +27110,18 @@ namespace  {
         }
 
         /**
+         * Lock the selected rows in the table for updating without blocking foreign key checks.
+         *
+         * @return \Illuminate\Database\Eloquent\Builder<static>
+         * @static
+         */
+        public static function lockForNoKeyUpdate()
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->lockForNoKeyUpdate();
+        }
+
+        /**
          * Share lock the selected rows in the table.
          *
          * @return \Illuminate\Database\Eloquent\Builder<static>
@@ -26921,7 +27136,6 @@ namespace  {
         /**
          * Set a query execution timeout in seconds.
          *
-         * @param int|null $seconds
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws InvalidArgumentException
          * @static
@@ -27000,7 +27214,7 @@ namespace  {
          * @return int<0, max>
          * @static
          */
-        public static function getCountForPagination($columns = [])
+        public static function getCountForPagination($columns = ['*'])
         {
             /** @var \Illuminate\Database\Query\Builder $instance */
             return $instance->getCountForPagination($columns);
@@ -27010,7 +27224,6 @@ namespace  {
          * Concatenate values of a given column as a string.
          *
          * @param string $column
-         * @param string $glue
          * @return string
          * @static
          */
@@ -27071,7 +27284,6 @@ namespace  {
         /**
          * Retrieve the "count" result of the query.
          *
-         * @param \Illuminate\Contracts\Database\Query\Expression|string $columns
          * @return int<0, max>
          * @static
          */
@@ -27134,10 +27346,11 @@ namespace  {
         }
 
         /**
-         * Alias for the "avg" method.
+         * Retrieve the average of the values of a given column.
          *
          * @param \Illuminate\Contracts\Database\Query\Expression|string $column
          * @return mixed
+         * @deprecated Use the `avg()` method instead.
          * @static
          */
         public static function average($column)
@@ -27154,7 +27367,7 @@ namespace  {
          * @return mixed
          * @static
          */
-        public static function aggregate($function, $columns = [])
+        public static function aggregate($function, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Query\Builder $instance */
             return $instance->aggregate($function, $columns);
@@ -27168,7 +27381,7 @@ namespace  {
          * @return float|int
          * @static
          */
-        public static function numericAggregate($function, $columns = [])
+        public static function numericAggregate($function, $columns = ['*'])
         {
             /** @var \Illuminate\Database\Query\Builder $instance */
             return $instance->numericAggregate($function, $columns);
@@ -27199,6 +27412,19 @@ namespace  {
         }
 
         /**
+         * Insert new records into the database and return the specified columns.
+         *
+         * @param non-empty-array<non-empty-string> $returning
+         * @return \Illuminate\Support\Collection
+         * @static
+         */
+        public static function insertReturning($values, $returning = ['*'])
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->insertReturning($values, $returning);
+        }
+
+        /**
          * Insert new records into the database and returning specified columns with optional ignoring specific conflicts.
          *
          * @param non-empty-array<non-empty-string> $returning
@@ -27206,7 +27432,7 @@ namespace  {
          * @return \Illuminate\Support\Collection
          * @static
          */
-        public static function insertOrIgnoreReturning($values, $returning = [], $uniqueBy = null)
+        public static function insertOrIgnoreReturning($values, $returning = ['*'], $uniqueBy = null)
         {
             /** @var \Illuminate\Database\Query\Builder $instance */
             return $instance->insertOrIgnoreReturning($values, $returning, $uniqueBy);
@@ -27249,6 +27475,19 @@ namespace  {
         {
             /** @var \Illuminate\Database\Query\Builder $instance */
             return $instance->insertOrIgnoreUsing($columns, $query);
+        }
+
+        /**
+         * Update records in the database and return the specified columns of the updated records.
+         *
+         * @param non-empty-array<non-empty-string> $returning
+         * @return \Illuminate\Support\Collection
+         * @static
+         */
+        public static function updateReturning($values, $returning = ['*'])
+        {
+            /** @var \Illuminate\Database\Query\Builder $instance */
+            return $instance->updateReturning($values, $returning);
         }
 
         /**
@@ -27350,7 +27589,6 @@ namespace  {
          * Set the bindings on the query builder.
          *
          * @param list<mixed> $bindings
-         * @param "select"|"from"|"join"|"where"|"groupBy"|"having"|"order"|"union"|"unionOrder" $type
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @static
@@ -27365,7 +27603,6 @@ namespace  {
          * Add a binding to the query.
          *
          * @param mixed $value
-         * @param "select"|"from"|"join"|"where"|"groupBy"|"having"|"order"|"union"|"unionOrder" $type
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @throws \InvalidArgumentException
          * @static
@@ -27392,7 +27629,6 @@ namespace  {
         /**
          * Merge an array of bindings into our bindings.
          *
-         * @param self $query
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -27645,7 +27881,6 @@ namespace  {
          * Add a "where date" clause to determine if a "date" column is today to the query.
          *
          * @param array|string $columns
-         * @param string $boolean
          * @return \Illuminate\Database\Eloquent\Builder<static>
          * @static
          */
@@ -27802,7 +28037,6 @@ namespace  {
          * Mix another object into the class.
          *
          * @param object $mixin
-         * @param bool $replace
          * @return void
          * @throws \ReflectionException
          * @static
@@ -27868,7 +28102,6 @@ namespace  {
     class DataTables extends \Yajra\DataTables\Facades\DataTables {}
     class Pdf extends \Barryvdh\DomPDF\Facade\Pdf {}
     class Mcp extends \Laravel\Mcp\Facades\Mcp {}
-    class GeoCode extends \Salman\GeoCode\Facades\GeoCode {}
     class Flare extends \Spatie\LaravelIgnition\Facades\Flare {}
 }
 

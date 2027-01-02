@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ed13782327aab8aeb0af556e7b7242ee",
+    "content-hash": "e2fc72577391a7adcc7674f4a5219c6e",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -5964,91 +5964,6 @@
             "published-time": "2026-09-20T15:20:25+00:00"
         },
         {
-            "name": "salmanzafar/laravel-geocode",
-            "version": "v1.0.4",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/salmanzafar949/laravel-geocode.git",
-                "reference": "b922bb1588948cc305817169ee959f41891a3240"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/salmanzafar949/laravel-geocode/zipball/b922bb1588948cc305817169ee959f41891a3240",
-                "reference": "b922bb1588948cc305817169ee959f41891a3240",
-                "shasum": ""
-            },
-            "require": {
-                "laravel/framework": ">=8.0.0",
-                "php": ">=7.3.0"
-            },
-            "require-dev": {
-                "ext-curl": "*"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "aliases": {
-                        "GeoCode": "Salman\\GeoCode\\Facades\\GeoCode"
-                    },
-                    "providers": [
-                        "Salman\\GeoCode\\GeoCodeServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "files": [
-                    "src/Helper/Helpers.php"
-                ],
-                "psr-4": {
-                    "Salman\\GeoCode\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Salman Zafar",
-                    "email": "salmanzafar949@gmail.com"
-                }
-            ],
-            "description": "A Laravel Package to find Lat and Long of a given Specific Address",
-            "keywords": [
-                "geocode-laravel",
-                "google maps laravel geocode",
-                "google maps laravel geocoder",
-                "laravel",
-                "laravel-geocode",
-                "laravel5",
-                "laravel6",
-                "laravel7",
-                "laravel8",
-                "php",
-                "php 7.0",
-                "php 7.1",
-                "php 7.2",
-                "php 7.3",
-                "php 7.4"
-            ],
-            "support": {
-                "issues": "https://github.com/salmanzafar949/laravel-geocode/issues",
-                "source": "https://github.com/salmanzafar949/laravel-geocode/tree/v1.0.4"
-            },
-            "funding": [
-                {
-                    "url": "https://www.buymeacoffee.com/salmanzafar949",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://www.patreon.com/salmanzafar949",
-                    "type": "patreon"
-                }
-            ],
-            "time": "2020-10-07T11:43:01+00:00",
-            "published-time": "2020-10-07T11:43:46+00:00"
-        },
-        {
             "name": "spatie/laravel-package-tools",
             "version": "1.93.3",
             "source": {
@@ -9872,78 +9787,6 @@
             "published-time": "2024-11-21T13:47:18+00:00"
         },
         {
-            "name": "filp/whoops",
-            "version": "2.19.5",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/filp/whoops.git",
-                "reference": "02574d08703aa9999b33dd91e847804fd149167a"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/filp/whoops/zipball/02574d08703aa9999b33dd91e847804fd149167a",
-                "reference": "02574d08703aa9999b33dd91e847804fd149167a",
-                "shasum": ""
-            },
-            "require": {
-                "php": "^7.1 || ^8.0",
-                "psr/log": "^1.0.1 || ^2.0 || ^3.0"
-            },
-            "require-dev": {
-                "mockery/mockery": "^1.0",
-                "phpunit/phpunit": "^7.5.20 || ^8.5.8 || ^9.3.3 || ^10.5.58",
-                "symfony/var-dumper": "^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0"
-            },
-            "suggest": {
-                "symfony/var-dumper": "Pretty print complex values better with var-dumper available",
-                "whoops/soap": "Formats errors as SOAP responses"
-            },
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-master": "2.7-dev"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Whoops\\": "src/Whoops/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Filipe Dobreira",
-                    "homepage": "https://github.com/filp",
-                    "role": "Developer"
-                }
-            ],
-            "description": "php error handling for cool kids",
-            "homepage": "https://filp.github.io/whoops/",
-            "keywords": [
-                "error",
-                "exception",
-                "handling",
-                "library",
-                "throwable",
-                "whoops"
-            ],
-            "support": {
-                "issues": "https://github.com/filp/whoops/issues",
-                "source": "https://github.com/filp/whoops/tree/2.19.5"
-            },
-            "funding": [
-                {
-                    "url": "https://github.com/denis-sokolov",
-                    "type": "github"
-                }
-            ],
-            "time": "2026-12-14T00:10:13+00:00",
-            "published-time": "2026-12-14T00:10:49+00:00"
-        },
-        {
             "name": "hamcrest/hamcrest-php",
             "version": "v3.0.0",
             "source": {
@@ -10201,70 +10044,6 @@
             },
             "time": "2026-12-16T09:52:45+00:00",
             "published-time": "2026-12-16T11:57:25+00:00"
-        },
-        {
-            "name": "laravel/sail",
-            "version": "v1.72.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/laravel/sail.git",
-                "reference": "d54969d15214053fa2286f59eeb4921da1257ecf"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/laravel/sail/zipball/d54969d15214053fa2286f59eeb4921da1257ecf",
-                "reference": "d54969d15214053fa2286f59eeb4921da1257ecf",
-                "shasum": ""
-            },
-            "require": {
-                "illuminate/console": "^12.0|^13.0",
-                "illuminate/contracts": "^12.0|^13.0",
-                "illuminate/support": "^12.0|^13.0",
-                "php": "^8.2",
-                "symfony/console": "^7.0|^8.0",
-                "symfony/yaml": "^7.0|^8.0"
-            },
-            "require-dev": {
-                "orchestra/testbench": "^10.0|^11.0",
-                "phpstan/phpstan": "^2.0"
-            },
-            "bin": [
-                "bin/sail"
-            ],
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "Laravel\\Sail\\SailServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Laravel\\Sail\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Taylor Otwell",
-                    "email": "taylor@laravel.com"
-                }
-            ],
-            "description": "Docker files for running a basic Laravel application.",
-            "keywords": [
-                "docker",
-                "laravel"
-            ],
-            "support": {
-                "issues": "https://github.com/laravel/sail/issues",
-                "source": "https://github.com/laravel/sail"
-            },
-            "time": "2026-12-07T15:36:17+00:00",
-            "published-time": "2026-12-08T16:32:54+00:00"
         },
         {
             "name": "mockery/mockery",

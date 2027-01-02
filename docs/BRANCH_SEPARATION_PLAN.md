@@ -2,7 +2,7 @@
 
 Working notes for making each branch an independent CRM.
 
-**Status:** prep tools are in the code. Catalogue copy commands are in the code. Walls are not switched on. Portal split is later.  
+**Status:** prep tools are in the code. Live catalogues have been copied to Adelaide and Sydney. Check-in is now branch-wise. Other walls are not switched on. Portal split is later.  
 **Last updated:** 2 January 2027
 
 Live working branches: **Melbourne**, **Adelaide**, **Sydney**. India and Remote are closed.
@@ -11,7 +11,7 @@ Live working branches: **Melbourne**, **Adelaide**, **Sydney**. India and Remote
 
 ## 1. What we are doing now
 
-Leave live lists, search, portal, invoices, teams, numbering, and staff access unchanged. Do not switch on branch walls yet.
+Leave live lists, search, portal, invoices, teams, numbering, and staff access unchanged, except check-in. Check-in is already branch-wise. Do not switch on the other branch walls yet.
 
 ### Copy catalogues onto each branch
 
@@ -65,23 +65,23 @@ Cost agreements: each branch has its own DOCX copies under `storage/app/template
 
 Do these now. Tick an item only when it is done on the live CRM.
 
-1. [ ] Apply the December branch-prep migrations on live, if they are not already there.
-2. [ ] Apply the catalogue `office_id` and per-branch uniqueness migrations.
-3. [ ] Copy the current catalogues onto Melbourne.
-4. [ ] Copy the Melbourne catalogues to Adelaide and Sydney.
-5. [ ] Refresh the live cleanup counts.
+1. [x] Apply the December branch-prep migrations on live, if they are not already there.
+2. [x] Apply the catalogue `office_id` and per-branch uniqueness migrations.
+3. [x] Copy the current catalogues onto Melbourne.
+4. [x] Copy the Melbourne catalogues to Adelaide and Sydney.
+5. [x] Refresh the live cleanup counts.
 6. [ ] Assign undefined offices to Melbourne by default: empty, old office `4`, India, Remote, or any office that is not a working branch.
-7. [ ] Clean remaining live incomplete files: staff, leads, matters, money, and clients with no matter.
+7. [ ] Clean remaining live incomplete files: leads, matters, money, and clients with no matter. Staff with no office are already assigned on live.
 8. [ ] Choose a principal MARA agent for Melbourne, Adelaide, and Sydney.
 9. [ ] Generate monthly earnings reports by matter office, for review only.
-10. [ ] Set up Adelaide as its own firm: staff, principal, teams, mailbox, SMS, templates, invoice header.
+10. [x] Set up Adelaide as its own firm: staff, principal, teams, mailbox, SMS, templates, invoice header.
 11. [ ] Set up Sydney as its own firm: staff, principal, teams, mailbox, SMS, templates, invoice header.
 12. [ ] Make email and phone uniqueness per branch.
 13. [ ] Split dual-branch clients into one client file per branch. Keep each appointment with the booked office’s client file.
-14. [ ] Give each branch its own invoice and receipt numbers.
-15. [ ] Tag every booking and booking calendar with `office_id`. Adelaide location goes to Adelaide. Everything else currently goes to Melbourne.
-16. [ ] Make new website bookings write `office_id` when they sync in. A phone or video booking belongs to the booked office.
-17. [ ] Point check-in and the check-in webhook at the branch that received the visitor.
+14. [x] Give each branch its own invoice and receipt numbers.
+15. [x] Tag every booking and booking calendar with `office_id`. Adelaide location goes to Adelaide. Everything else currently goes to Melbourne.
+16. [x] Make new website bookings write `office_id` when they sync in. A phone or video booking belongs to the booked office.
+17. [x] Point check-in and the check-in webhook at the branch that received the visitor.
 
 ### Already done
 
@@ -95,16 +95,59 @@ Do these now. Tick an item only when it is done on the live CRM.
 - [x] Undefined offices default to Melbourne in the code.
 - [x] Per-branch cost agreement folders, with Melbourne fallback while a branch copy is missing.
 - [x] Catalogue copy commands for Melbourne, then Adelaide and Sydney.
+- [x] Live catalogue `office_id` and per-branch uniqueness migrations.
+- [x] Live catalogues assigned to Melbourne, then copied to Adelaide and Sydney on 2 January 2027.
+- [x] December branch-prep migrations are on the live snapshot.
+- [x] Live bookings and booking calendars are tagged with `office_id`.
+- [x] Adelaide firm setup is in place: staff, principal, teams, mailbox, SMS, templates, invoice header, Hubdoc.
+- [x] Check-in is branch-wise. Each visit, public URL, staff queue, and new check-in lead belongs to the branch that received the visitor.
+- [x] Staff with no office are assigned on live. Super2 Admin2 and Bipan Chander now have a branch.
 
-### Local copy note, 2 January 2027
+### Live catalogue copy, 2 January 2027
 
-The working local CRM database `bansallaw_crm_local` is not the production snapshot. Only Melbourne remains locally. Prep migrations were applied, empty offices were moved to Melbourne, and Arun Bansal was set as local Melbourne principal. One local client, Ravneet Rattan, still has no matter.
+Run on live:
 
-Live CRM has three branches: Sydney, Adelaide, and Melbourne. Principal MARA agent is still N/A on all three live branches. Cleanup counts later in this file remain the earlier live snapshot until they are refreshed from production.
+```bash
+php artisan branch:copy-catalogues-from-melbourne --all
+```
 
-The current Melbourne `Service_Agreement_*.docx` files are not on this local machine. Catalogue copy commands were not run against the live CRM from here.
+Adelaide and Sydney each received:
 
-Sydney prep on this local copy is recorded at the bottom of this file.
+| Catalogue | Copied | Skipped |
+|-----------|--------|---------|
+| Email templates | 191 | 3 |
+| SMS templates | 12 | 0 |
+| Email labels | 5 | 0 |
+| Tags | 19,585 | 0 |
+| Workflow stage checklists | 138 | 0 |
+| Workflow portal task lists | 7 | 0 |
+| Chatbot FAQs | 73 | 0 |
+| Agent details | 3 | 0 |
+| Cost agreement DOCX files | 0 | 23 |
+| Form 956 PDF | 1 | 0 |
+| First-email images | 116 | 0 |
+
+The 3 skipped email templates are Melbourne duplicates that share the same type, alias, matter, and name: two extra `First email` rows with no matter, and one extra `ANMAC Skill Assessment First Email`. Each branch kept one copy.
+
+The 23 cost agreement files were already in the Adelaide and Sydney folders, so this run left those copies in place.
+
+Adelaide invoice header was skipped, because Adelaide already had its own header. Sydney invoice header was copied from Melbourne as a starting copy only. Sydney still needs its own legal name, ABN, email, phone, and logo.
+
+This command copies catalogues only. It does not set staff, principals, mailboxes, SMS senders, Hubdoc, teams, booking, or check-in. Catalogue screens still load every branch’s rows, so template lists can show the Melbourne, Adelaide, and Sydney copies together until those screens are filtered by branch.
+
+The `libpq` warning printed by `php85` did not stop the copy.
+
+### Live snapshot note, 2 January 2027
+
+The app `.env` points at `migration_manager_crm_local4`. That database is a live snapshot. If a branch-prep item is done in this database, it is done on live. Staff with no office were assigned on live on 2 January 2027. This snapshot still shows those two staff with an empty `office_id` until it is refreshed.
+
+`bansallaw_crm_local` is an older local copy. Only Melbourne remains there. It is not the live snapshot.
+
+Live CRM has three branches: Melbourne `6`, Adelaide `7`, and Sydney `10`.
+
+The current Melbourne `Service_Agreement_*.docx` files are not on this local machine. Live already has those files: the Adelaide and Sydney folders already held 23 agreement copies when the live catalogue copy ran.
+
+Sydney prep is recorded at the bottom of this file.
 
 ---
 
@@ -127,7 +170,7 @@ Valid working branches on live, as of 2 January 2027:
 |--------|------------------|
 | Melbourne | 6 |
 | Adelaide | 7 |
-| Sydney | office record exists |
+| Sydney | 10 |
 
 These IDs are from the live snapshot. A local or restored database may use different IDs. Match branches by name when checking a non-live copy.
 
@@ -139,7 +182,7 @@ The client portal can stay shared for now. Portal screens already follow the sel
 
 ### Prep on the live CRM
 
-Leave live lists, search, portal, invoices, and staff access unchanged.
+Leave live lists, search, portal, invoices, and staff access unchanged, except check-in.
 
 Prep tools already in Admin Console:
 
@@ -176,16 +219,19 @@ Principal MARA rules:
 
 The monthly report is review only. It attributes money by matter office and shows a **No office** row. Do not freeze the month or invoice a branch yet.
 
-From the live database at the time of the December 2026 note:
+From the live snapshot on 2 January 2027:
 
-- 91 clients already have matters in more than one branch
+- 93 clients already have matters in more than one branch
 - 220 matters have no office
-- 3 staff have no office
+- 0 staff have no office. Super2 Admin2 and Bipan Chander were assigned on live on 2 January 2027.
 - 1 matter still points at old office `4`
-- 3,322 leads are unassigned
-- 390 invoice lines ($243,284) and 166 fee transfers ($181,873) sit on matters with no office
+- 0 leads are unassigned
+- 255 invoices ($231,606.74) and 170 fee transfers ($191,787.23) sit on matters with no office
+- 438 clients have no matter
+- Check-in is branch-wise. Live snapshot counts: Melbourne 6,111, Adelaide 3,472, Sydney 0. Empty or closed check-in offices were assigned to Melbourne.
+- 32,087 SMS logs still have no branch
 
-Refresh these counts from live before cutover.
+The earlier December 2026 note had 91 dual-branch clients, 3 staff with no office, 3,322 unassigned leads, 390 invoice lines ($243,284), and 166 fee transfers ($181,873).
 
 ### Adelaide and Sydney as their own firms
 
@@ -211,7 +257,7 @@ People still set up mailbox, SMS, invoice header, Hubdoc, booking, and check-in 
 
 Today `admins.email` is unique across the whole CRM. That check must become per branch before isolation. The same person can then exist in two branches with the same email, because those are two separate businesses.
 
-Each branch later gets its own invoice and receipt numbers, for example `MEL-INV-0001` and `ADL-INV-0001`.
+Each branch has its own invoice and receipt numbers. Existing `INV-13609` and `REC-925` numbers stay as they are. New numbers follow the matter’s branch, for example `MEL-INV-0001`, `ADL-INV-0001`, and `SYD-REC-0001`. Client-fund numbers use the same branch prefix: `MEL-CFL-0001`, `ADL-FEE-0001`.
 
 ### Booking, calendars, and check-in
 
@@ -221,9 +267,22 @@ New website bookings must write `office_id` when they sync in. Location stays th
 
 A phone or video booking belongs to the booked office. A Melbourne phone booking stays with Melbourne, even if the client later has an Adelaide matter.
 
-Check-in and the check-in webhook belong to the branch that received the visitor. A new lead created at Adelaide check-in belongs to Adelaide.
+Check-in is now branch-wise. This work is done on the live snapshot.
 
-Leave live calendar lists unchanged until cutover.
+- A visit belongs to the branch that received the visitor.
+- A new lead created at Adelaide or Sydney check-in belongs to that branch.
+- Staff see their own branch queue. Super Admin can still inspect every branch.
+- Lookup and today’s appointments stay on the receiving branch.
+- The check-in webhook uses `office_id`, `office`, `location`, or `branch`. If none of those is a working branch, it falls back to Melbourne.
+- Empty or closed check-in offices were assigned to Melbourne.
+
+Public immigration check-in URLs:
+
+- Melbourne: `/office-check-in` or `/office-check-in/melbourne`
+- Adelaide: `/office-check-in/adelaide`
+- Sydney: `/office-check-in/sydney`
+
+Calendar lists stay shared until cutover.
 
 ### Split dual-branch clients
 
@@ -254,15 +313,16 @@ Two controlled exceptions come later:
 
 Tackle these one by one:
 
-1. **Live cleanup counts:** refresh staff, leads, matters, dual-branch clients, clients with no matter, and money with no office from the live CRM.
-2. **Live principals:** Melbourne, Adelaide, and Sydney still show Principal MARA as N/A. Choose each principal from active MARA agents in that branch.
-3. **Clients with no matter:** assign a branch, or open a matter, before walls. Local leftover: Ravneet Rattan.
-4. **Melbourne agreement files:** the current `Service_Agreement_*.docx` set is not on this local machine. Copy from the live CRM or the machine that holds those files.
-5. **Sydney independence:** the office record is already on live. Confirm when Sydney should run as its own CRM, after catalogues are copied.
-6. **Client portal:** look at this later. Confirm whether one shared portal is enough after the dual-branch split, or whether each branch later needs its own portal address.
-7. **Public intake:** address ranges are not strict yet. Confirm whether VIC / SA / NSW-Canberra routing should become strict at go-live.
-8. **Current Melbourne leads:** confirm the auto-transfer rule still applies to Adelaide and Sydney requests.
-9. **Basic-detail import:** confirm whether family names are included.
+1. **Live cleanup counts:** refreshed from the 2 January 2027 live snapshot. Staff with no office are now assigned on live. Remaining work is the rest of the cleanup.
+2. **Live principals:** Adelaide is Vipul (Veejay) Goyal. Melbourne and Sydney are still N/A. Melbourne MARA candidates include Arun Bansal. Sydney’s only MARA agent is Shubam Kumar.
+3. **Clients with no matter:** 438 on the live snapshot. Assign a branch, or open a matter, before walls.
+4. **Melbourne agreement files:** live already has the 23 agreement copies in the Adelaide and Sydney folders. This local machine still does not have the current `Service_Agreement_*.docx` set.
+5. **Sydney independence:** catalogues are now copied on live. Sydney is still not an independent CRM. Confirm when Sydney should run as its own CRM.
+6. **Catalogue lists after copy:** template screens still load every branch’s rows. Filter those lists by branch, or staff will see the Melbourne, Adelaide, and Sydney copies together.
+7. **Client portal:** look at this later. Confirm whether one shared portal is enough after the dual-branch split, or whether each branch later needs its own portal address.
+8. **Public intake:** address ranges are not strict yet. Confirm whether VIC / SA / NSW-Canberra routing should become strict at go-live.
+9. **Current Melbourne leads:** confirm the auto-transfer rule still applies to Adelaide and Sydney requests.
+10. **Basic-detail import:** confirm whether family names are included.
 
 ### Decisions already locked
 
@@ -287,7 +347,7 @@ Tackle these one by one:
 | Booking office | Every booking and booking calendar has an `office_id`. New website bookings write that office on sync. |
 | Phone and video bookings | Belong to the booked office. |
 | Dual-branch appointments | After the client split, each appointment stays with the booked office’s client file. |
-| Check-in | Check-in and the check-in webhook belong to the branch that received the visitor. |
+| Check-in | Done. Check-in and the check-in webhook belong to the branch that received the visitor. Staff queues are already branch-wise. Super Admin can still inspect every branch. |
 | Legal CRM | Totally separate from this CRM. |
 
 ---
@@ -301,7 +361,7 @@ These steps wait until the current catalogue copy, cleanup, and firm setup are d
 18. [ ] Lock Adelaide accounting run-off: wall date, who can post to the old book, and how run-off fees appear on the monthly report.
 19. [ ] Freeze the old Adelaide accounting book. Open new Adelaide accounts for new work. Keep old Adelaide clients and money on the previous arrangement until those matters finish.
 20. [ ] Switch on branch walls on lists, search, files, emails, inbox, SMS, accounts, dashboards, and exports.
-21. [ ] Switch on calendar walls. Each branch sees only its own calendars, booking lists, and check-in. Melbourne cannot see Adelaide or Sydney calendars. Adelaide cannot see Melbourne or Sydney calendars. Sydney cannot see Melbourne or Adelaide calendars.
+21. [ ] Switch on calendar walls. Each branch sees only its own calendars and booking lists. Check-in queues are already branch-wise. Melbourne cannot see Adelaide or Sydney calendars. Adelaide cannot see Melbourne or Sydney calendars. Sydney cannot see Melbourne or Adelaide calendars.
 22. [ ] Make Super Admin and principal access branch-only.
 23. [ ] Freeze monthly reports on the Melbourne-time month close, then decide the earnings base and platform fee.
 24. [ ] Build the transfer inbox.
@@ -343,10 +403,9 @@ After calendar walls:
 - Adelaide staff see Adelaide calendars only: Adelaide and Adelaide Education
 - Sydney staff see Sydney calendars only, once Sydney booking is set up
 - Dashboard calendar, booking calendar, appointment lists, and consultant transfer lists follow the same branch
-- Office check-in shows that branch’s appointments only
 - Phone and video bookings stay with the booked office
 
-Until cutover, every staff member can still open the shared calendars.
+Office check-in already shows that branch’s queue and that branch’s appointments. Until cutover, every staff member can still open the shared calendars.
 
 Each branch has a principal MARA agent. That person is super admin for that branch only. Under them sit admin and normal staff access.
 
@@ -480,7 +539,7 @@ A separate portal per branch can be looked at later, if each branch needs its ow
 
 Sydney opens in February. Create the Sydney firm now. Keep Melbourne access until the walls go up.
 
-This is prep. Live lists, search, portal, invoices, teams, numbering, and staff access stay unchanged. Do not switch on branch walls for Sydney in January.
+This is prep. Live lists, search, portal, invoices, teams, numbering, and staff access stay unchanged, except check-in. Do not switch on branch walls for Sydney in January.
 
 ### Decision
 
@@ -499,17 +558,18 @@ If Sydney takes real clients in February and walls are still down, Melbourne can
 ### Create now
 
 1. Keep the Sydney office record.
-2. Copy Melbourne catalogues to Sydney.
+2. Copy Melbourne catalogues to Sydney. Done on live on 2 January 2027. Sydney invoice header is currently a Melbourne starting copy.
 3. Add Sydney staff, then choose the principal MARA agent from those staff.
-4. Fill Sydney address, phone, invoice header, mailbox, SMS sender, and Hubdoc.
+4. Fill Sydney address, phone, invoice header, mailbox, SMS sender, and Hubdoc. Replace the copied Melbourne invoice header with Sydney’s own details.
 5. Create a Sydney team.
-6. Add a Sydney booking consultant and point check-in at Sydney.
+6. Add a Sydney booking consultant. Sydney public check-in is already at `/office-check-in/sydney`.
 7. Tag Sydney leads, matters, bookings, and calendars with the Sydney office.
-8. Give Sydney its own invoice and receipt numbers when that numbering work is ready.
+8. [x] Give Sydney its own invoice and receipt numbers.
 
 ### Keep shared until walls
 
-- Lists, search, files, emails, calendars, and staff access stay as they are today.
+- Lists, search, files, emails, calendars, and staff access stay as they are today, except check-in.
+- Check-in queues are already branch-wise. Super Admin can still inspect every branch’s check-in.
 - Melbourne can still open Sydney setup and Sydney files.
 - Super Admin still sees the whole CRM.
 - Public enquiry can keep writing new leads to Melbourne until isolation.
@@ -522,7 +582,7 @@ If Sydney takes real clients in February and walls are still down, Melbourne can
 
 ### Local copy, 2 January 2027
 
-Working local database: `bansallaw_crm_local`. The app `.env` currently points at `migration_manager_crm_local4`, which has no branch tables.
+The live snapshot is `migration_manager_crm_local4`. `bansallaw_crm_local` is an older local copy and is not live.
 
 Done on `bansallaw_crm_local`:
 
@@ -533,14 +593,24 @@ Done on `bansallaw_crm_local`:
 - [x] Copied those Melbourne SMS templates and email labels to Sydney. Sydney now has 11 SMS templates and 4 email labels.
 - [x] Walls remain off. Melbourne staff can still see Sydney.
 
-Still needed locally, and on live:
+Still needed on the older `bansallaw_crm_local` copy:
 
-- [ ] Sydney staff. Local Sydney currently has no staff.
-- [ ] Sydney principal MARA agent. Choose after a MARA agent belongs to Sydney.
+- [ ] Sydney staff. That older copy currently has no Sydney staff.
+- [ ] Sydney principal MARA agent.
 - [ ] Sydney address, phone, invoice header, mailbox, SMS sender, and Hubdoc.
-- [ ] Sydney team. The local `teams` table was created empty.
-- [ ] Sydney booking consultant and check-in.
+- [ ] Sydney team.
+- [ ] Sydney booking consultant.
+- [x] Sydney public check-in URL: `/office-check-in/sydney`.
 - [ ] Cost agreement DOCX files, Form 956 PDF, tags, workflow checklists, portal task lists, chatbot FAQs, and agent details. Those sources are missing on this local machine.
-- [ ] Live Sydney setup. The live office record already exists. Copy catalogues and complete firm setup on live from the live CRM.
 
-Live Sydney office record exists. It is not yet an independent CRM.
+Live snapshot, 2 January 2027:
+
+- [x] Live catalogue copy to Sydney.
+- [x] Sydney has one staff member: Shubam Kumar, MARA agent.
+- [ ] Sydney principal MARA agent.
+- [ ] Sydney address, phone, own invoice header, mailbox, SMS sender, and Hubdoc. The copied Melbourne invoice header is empty, because Melbourne’s invoice header fields are empty.
+- [ ] Sydney team.
+- [ ] Sydney booking consultant.
+- [x] Sydney public check-in URL: `/office-check-in/sydney`.
+
+Live Sydney office record exists. Catalogues are copied. It is not yet an independent CRM.

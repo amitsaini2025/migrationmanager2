@@ -16,6 +16,7 @@
 				@csrf
 				@method('PUT')
 				<input type="hidden" name="matter_id" value="{{ $matterId }}">
+				@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="row">
 					<div class="col-12 col-md-12 col-lg-12">
 						<div class="card">

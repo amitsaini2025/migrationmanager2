@@ -22,7 +22,10 @@ class WorkflowV2Display
 
         $templateNamesByStageId = [];
         if ($staffAddedChecklistsOnly && $matter && ! empty($matter->workflow_id)) {
-            $templateNamesByStageId = WorkflowStageChecklistSync::templateNamesByStageId((int) $matter->workflow_id);
+            $templateNamesByStageId = WorkflowStageChecklistSync::templateNamesByStageId(
+                (int) $matter->workflow_id,
+                BranchCatalogueScope::resolveMatterOfficeId($matter)
+            );
         }
 
         $matterName = '';
@@ -75,7 +78,10 @@ class WorkflowV2Display
 
         $portalTasksByStageId = [];
         if ($staffAddedChecklistsOnly && $matter && ! empty($matter->workflow_id)) {
-            $portalTasksByStageId = self::portalTasksByStageId((int) $matter->workflow_id);
+            $portalTasksByStageId = self::portalTasksByStageId(
+                (int) $matter->workflow_id,
+                BranchCatalogueScope::resolveMatterOfficeId($matter)
+            );
         }
 
         $stagesPayload = self::buildStagesPayload(
@@ -392,7 +398,7 @@ class WorkflowV2Display
      *
      * @return array<int, list<array{name: string, task_type: string, description: ?string}>>
      */
-    public static function portalTasksByStageId(int $workflowId): array
+    public static function portalTasksByStageId(int $workflowId, ?int $officeId = null): array
     {
         if ($workflowId <= 0 || ! Schema::hasTable('workflow_stage_portal_tasklists')) {
             return [];
@@ -400,8 +406,12 @@ class WorkflowV2Display
 
         $hasTaskType = Schema::hasColumn('workflow_stage_portal_tasklists', 'task_type');
         $grouped = [];
-        $rows = DB::table('workflow_stage_portal_tasklists')
-            ->where('workflow_id', $workflowId)
+        $rows = BranchCatalogueScope::constrain(
+            DB::table('workflow_stage_portal_tasklists')->where('workflow_id', $workflowId),
+            $officeId ?? BranchCatalogueScope::resolveStaffOfficeId(),
+            'office_id',
+            'workflow_stage_portal_tasklists'
+        )
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
@@ -468,7 +478,10 @@ class WorkflowV2Display
                 $templateNamesByStageId[$stageId] ?? []
             );
         } elseif (! empty($matter->workflow_id)) {
-            $portalTaskNames = WorkflowStageChecklistSync::portalTaskNamesByStageId((int) $matter->workflow_id)[$stageId] ?? [];
+            $portalTaskNames = WorkflowStageChecklistSync::portalTaskNamesByStageId(
+                (int) $matter->workflow_id,
+                BranchCatalogueScope::resolveMatterOfficeId($matter)
+            )[$stageId] ?? [];
             $cpChecklists = WorkflowStageChecklistSync::forWorkflowTabChecklists($cpChecklists, $portalTaskNames);
         }
 
@@ -639,7 +652,10 @@ class WorkflowV2Display
 
         $templateNamesByStageId = [];
         if ($staffAddedChecklistsOnly && ! empty($matter->workflow_id)) {
-            $templateNamesByStageId = WorkflowStageChecklistSync::templateNamesByStageId((int) $matter->workflow_id);
+            $templateNamesByStageId = WorkflowStageChecklistSync::templateNamesByStageId(
+                (int) $matter->workflow_id,
+                BranchCatalogueScope::resolveMatterOfficeId($matter)
+            );
         }
 
         $checklist = self::checklistForStage(

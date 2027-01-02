@@ -6,11 +6,11 @@ use App\Http\Controllers\Auth\AdminLoginController;
 use App\Http\Controllers\CRM\ActiveStaffController;
 use App\Http\Controllers\CRM\AssigneeController;
 use App\Http\Controllers\CRM\AuditLogController;
+use App\Http\Controllers\CRM\BranchSetupController;
 use App\Http\Controllers\CRM\BroadcastController;
 use App\Http\Controllers\CRM\BroadcastNotificationAjaxController;
 use App\Http\Controllers\CRM\ClientsController;
 use App\Http\Controllers\CRM\CRMUtilityController;
-use App\Http\Controllers\CRM\BranchSetupController;
 use App\Http\Controllers\CRM\DashboardController;
 use App\Http\Controllers\CRM\DashboardMyDayController;
 use App\Http\Controllers\CRM\EmailVerificationController;
@@ -135,6 +135,34 @@ final class RegisterWebRoutes
         $this->router->post('/office-check-in/place-details', [PublicFrontDeskCheckInController::class, 'placeDetails'])
             ->middleware('throttle:30,1')
             ->name('public.office-check-in.place-details');
+
+        $this->router->middleware('throttle:60,1')->get('/office-check-in/{branch}', [PublicFrontDeskCheckInController::class, 'index'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->name('public.office-check-in.branch');
+        $this->router->post('/office-check-in/{branch}/lookup', [PublicFrontDeskCheckInController::class, 'lookup'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->middleware('throttle:20,1')
+            ->name('public.office-check-in.branch.lookup');
+        $this->router->post('/office-check-in/{branch}/appointments', [PublicFrontDeskCheckInController::class, 'appointments'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->middleware('throttle:30,1')
+            ->name('public.office-check-in.branch.appointments');
+        $this->router->post('/office-check-in/{branch}/submit', [PublicFrontDeskCheckInController::class, 'submit'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->middleware('throttle:10,1')
+            ->name('public.office-check-in.branch.submit');
+        $this->router->post('/office-check-in/{branch}/create-lead', [PublicFrontDeskCheckInController::class, 'createLead'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->middleware('throttle:8,1')
+            ->name('public.office-check-in.branch.create-lead');
+        $this->router->post('/office-check-in/{branch}/search-address', [PublicFrontDeskCheckInController::class, 'searchAddress'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->middleware('throttle:30,1')
+            ->name('public.office-check-in.branch.search-address');
+        $this->router->post('/office-check-in/{branch}/place-details', [PublicFrontDeskCheckInController::class, 'placeDetails'])
+            ->where('branch', 'melbourne|adelaide|sydney')
+            ->middleware('throttle:30,1')
+            ->name('public.office-check-in.branch.place-details');
 
         /* Legacy aliases: keep /check-in API paths working for existing clients/bookmarks. */
         $this->router->post('/check-in/lookup', [PublicFrontDeskCheckInController::class, 'lookup'])

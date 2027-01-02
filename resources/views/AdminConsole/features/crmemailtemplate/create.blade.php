@@ -9,6 +9,7 @@
 		<div class="section-body">
 			<form action="{{route('adminconsole.features.crmemailtemplate.store')}}" name="add-crmemailtemplate" autocomplete="off" enctype="multipart/form-data" method="POST">
 				<input type="hidden" name="_token" value="{{ csrf_token() }}">
+				@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="row">   
 					<div class="col-12 col-md-12 col-lg-12">
 						<div class="card">

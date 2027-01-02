@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\AdminConsole;
 
+use App\Http\Controllers\Concerns\FiltersBranchCatalogues;
 use App\Http\Controllers\Controller;
 use App\Models\EmailTemplate;
 use App\Support\NoteDescriptionHtml;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\Redirect;
 
 class CrmEmailTemplateController extends Controller
 {
+    use FiltersBranchCatalogues;
+
     /**
      * Create a new controller instance.
      *
@@ -36,11 +39,11 @@ class CrmEmailTemplateController extends Controller
         } */
         // check authorization end
 
-        $query = EmailTemplate::crm();
+        $query = $this->constrainCatalogue(EmailTemplate::crm());
 
         $totalData = $query->count();	// for all data
 
-        $lists = $query->sortable(['id' => 'desc'])->paginate(config('constants.limit'));
+        $lists = $query->sortable(['id' => 'desc'])->paginate(config('constants.limit'))->withQueryString();
 
         return view('AdminConsole.features.crmemailtemplate.index', compact(['lists', 'totalData']));
 
@@ -67,13 +70,14 @@ class CrmEmailTemplateController extends Controller
             $obj->name = @$requestData['name'];
             $obj->subject = @$requestData['subject'];
             $obj->description = @$requestData['description'];
+            $this->assignCatalogueOffice($obj, $request);
 
             $saved = $obj->save();
 
             if (! $saved) {
                 return redirect()->back()->with('error', config('constants.server_error'));
             } else {
-                return redirect()->route('adminconsole.features.crmemailtemplate.index')->with('success', 'Crm Email Template Added Successfully');
+                return $this->catalogueRedirect('adminconsole.features.crmemailtemplate.index')->with('success', 'Crm Email Template Added Successfully');
             }
         }
 
@@ -89,15 +93,14 @@ class CrmEmailTemplateController extends Controller
 
         if (isset($id) && ! empty($id)) {
             $id = $this->decodeString($id);
-            if (EmailTemplate::crm()->where('id', '=', $id)->exists()) {
-                $fetchedData = EmailTemplate::crm()->find($id);
-
+            $fetchedData = $this->constrainCatalogue(EmailTemplate::crm())->find($id);
+            if ($fetchedData) {
                 return view('AdminConsole.features.crmemailtemplate.edit', compact(['fetchedData']));
             } else {
-                return redirect()->route('adminconsole.features.crmemailtemplate.index')->with('error', 'Crm Email Template Not Exist');
+                return $this->catalogueRedirect('adminconsole.features.crmemailtemplate.index')->with('error', 'Crm Email Template Not Exist');
             }
         } else {
-            return redirect()->route('adminconsole.features.crmemailtemplate.index')->with('error', config('constants.unauthorized'));
+            return $this->catalogueRedirect('adminconsole.features.crmemailtemplate.index')->with('error', config('constants.unauthorized'));
         }
     }
 
@@ -111,9 +114,9 @@ class CrmEmailTemplateController extends Controller
         $requestData = $request->all();
         $requestData['description'] = NoteDescriptionHtml::decodeFromRequest($requestData);
 
-        $obj = EmailTemplate::crm()->find($id);
+        $obj = $this->constrainCatalogue(EmailTemplate::crm(), $request)->find($id);
         if (! $obj) {
-            return redirect()->route('adminconsole.features.crmemailtemplate.index')->with('error', 'Crm Email Template Not Found');
+            return $this->catalogueRedirect('adminconsole.features.crmemailtemplate.index', [], $request)->with('error', 'Crm Email Template Not Found');
         }
 
         $obj->name = @$requestData['name'];
@@ -125,7 +128,7 @@ class CrmEmailTemplateController extends Controller
         if (! $saved) {
             return redirect()->back()->with('error', config('constants.server_error'));
         } else {
-            return redirect()->route('adminconsole.features.crmemailtemplate.index')->with('success', 'Crm Email Template Updated Successfully');
+            return $this->catalogueRedirect('adminconsole.features.crmemailtemplate.index', [], $request)->with('success', 'Crm Email Template Updated Successfully');
         }
     }
 }

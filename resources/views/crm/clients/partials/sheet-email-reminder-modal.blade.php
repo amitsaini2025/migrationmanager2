@@ -36,7 +36,7 @@
                                 <label for="sheet_reminder_template">Templates</label>
                                 <select class="form-control" id="sheet_reminder_template" name="template">
                                     <option value="">Select</option>
-                                    @foreach(\App\Models\EmailTemplate::crm()->orderBy('id', 'desc')->get() as $list)
+                                    @foreach(\App\Support\BranchCatalogueScope::constrain(\App\Models\EmailTemplate::crm(), \App\Support\BranchCatalogueScope::resolveStaffOfficeId())->orderBy('id', 'desc')->get() as $list)
                                         <option value="{{ $list->id }}">{{ $list->name }}</option>
                                     @endforeach
                                 </select>

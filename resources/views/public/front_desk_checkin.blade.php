@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Check In — Bansal Immigration</title>
+    <title>Check In — {{ $officeName ?? 'Bansal Immigration' }}</title>
     <style>
         :root { --navy:#1e3a5f; --blue:#2d6a9f; --bg:#f4f7fb; --muted:#5c6770; --line:#e4e8ee; --ok:#1b7f4a; }
         * { box-sizing: border-box; }
@@ -98,7 +98,7 @@
     <div class="card">
         <div class="head">
             <h1>Front-Desk Check-In</h1>
-            <p>Tell us you have arrived. No login needed.</p>
+            <p>{{ $officeName ?? 'Bansal Immigration' }}. Tell us you have arrived. No login needed.</p>
         </div>
         <div class="body">
             <div class="stepper" id="stepper">
@@ -408,12 +408,12 @@
             </section>
         </div>
     </div>
-    <p class="foot">Bansal Immigration</p>
+    <p class="foot">{{ $officeName ?? 'Bansal Immigration' }}</p>
 </div>
 <script>
 (function () {
     var CSRF = document.querySelector('meta[name="csrf-token"]').content;
-    var BASE = @json(url('/office-check-in'));
+    var BASE = @json($checkInBaseUrl ?? url('/office-check-in'));
     var state = blank();
     var off = ['new', 'lead', 'help', 'done'];
 

@@ -18,6 +18,7 @@ use App\Models\ClientMatter;
 use App\Models\Document;
 use App\Models\Staff;
 use App\Services\ApplyInvoiceOfficeDiscount;
+use App\Services\BranchDocumentNumberService;
 use App\Services\ClientPortalActionNoteService;
 use App\Services\CrmAccess\CrmAccessDeniedException;
 use App\Services\CrmAccess\CrmAccessService;
@@ -76,7 +77,7 @@ class ClientAccountsController extends Controller
      *
      * @return void
      */
-    public function __construct()
+    public function __construct(private BranchDocumentNumberService $documentNumbers)
     {
         $this->middleware('auth:admin');
     }
@@ -600,7 +601,7 @@ class ClientAccountsController extends Controller
                         // Track this amount for next iteration
                         $totalNewFeeTransferAmount += $amountToUse;
 
-                        $trans_no = $this->createTransactionNumber('Fee Transfer');
+                        $trans_no = $this->createTransactionNumber('Fee Transfer', $requestData['client_matter_id'] ?? null);
                         if ($firstFeeTransferTransNo === null) {
                             $firstFeeTransferTransNo = $trans_no; // Store first trans_no for residual description
                         }
@@ -665,7 +666,7 @@ class ClientAccountsController extends Controller
                             $excessAmount = $remainingWithdraw - $withdraw;
 
                             if ($withdraw > 0) {
-                                $trans_no = $this->createTransactionNumber('Fee Transfer');
+                                $trans_no = $this->createTransactionNumber('Fee Transfer', $requestData['client_matter_id'] ?? null);
                                 if ($firstFeeTransferTransNo === null) {
                                     $firstFeeTransferTransNo = $trans_no;
                                 }
@@ -718,7 +719,7 @@ class ClientAccountsController extends Controller
 
                         // Create residual client fund deposit for excess amount (same behavior as office receipts)
                         if ($excessAmount > 0.01) { // Allow for small rounding differences
-                            $residualTransNo = $this->createTransactionNumber('Deposit');
+                            $residualTransNo = $this->createTransactionNumber('Deposit', $requestData['client_matter_id'] ?? null);
                             $residualDescription = 'Residual from Fee Transfer';
                             if ($firstFeeTransferTransNo) {
                                 $residualDescription .= ' '.$firstFeeTransferTransNo;
@@ -803,7 +804,7 @@ class ClientAccountsController extends Controller
                         continue;
                     }
 
-                    $trans_no = $this->createTransactionNumber($clientFundLedgerType);
+                    $trans_no = $this->createTransactionNumber($clientFundLedgerType, $requestData['client_matter_id'] ?? null);
                     $principal = floatval($requestData['deposit_amount'][$i] ?? 0);
                     $eftposSurcharge = $ledgerSurchargeAt($i);
                     $deposit = ($clientFundLedgerType === 'Deposit') ? round($principal + $eftposSurcharge, 2) : $principal;
@@ -952,42 +953,9 @@ class ClientAccountsController extends Controller
         }
     }
 
-    private function createTransactionNumber($clientFundLedgerType)
+    private function createTransactionNumber($clientFundLedgerType, mixed $matterId = null): string
     {
-        switch ($clientFundLedgerType) {
-            case 'Deposit':
-                $prefix = 'CFL';
-                break;
-            case 'Fee Transfer':
-                $prefix = 'FEE';
-                break;
-            case 'Disbursement':
-                $prefix = 'DIS';
-                break;
-            case 'Refund':
-                $prefix = 'REF';
-                break;
-            default:
-                $prefix = 'CFL';
-        }
-
-        $latestTrans = DB::table('account_client_receipts')
-            ->select('trans_no')
-            ->where('receipt_type', 1)
-            ->where('client_fund_ledger_type', $clientFundLedgerType)
-            ->where('trans_no', 'LIKE', "$prefix-%")
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if (! $latestTrans) {
-            $nextNumber = 1;
-        } else {
-            $lastTransNo = explode('-', $latestTrans->trans_no);
-            $lastNumber = isset($lastTransNo[1]) ? (int) $lastTransNo[1] : 0;
-            $nextNumber = $lastNumber + 1;
-        }
-
-        return $prefix.'-'.str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+        return $this->documentNumbers->nextClientFundNumber((string) $clientFundLedgerType, $matterId);
     }
 
     // Save adjust invoice reports
@@ -1016,7 +984,7 @@ class ClientAccountsController extends Controller
                 $invoice_no = null;
                 if (isset($requestData['trans_date'])) {
                     $rawInvoiceNo = isset($requestData['invoice_no']) ? trim((string) $requestData['invoice_no']) : '';
-                    if ($rawInvoiceNo !== '' && ! preg_match('/^INV-\d+$/', $rawInvoiceNo)) {
+                    if ($rawInvoiceNo !== '' && ! $this->documentNumbers->isValidInvoiceNumber($rawInvoiceNo)) {
                         return response()->json([
                             'status' => false,
                             'message' => 'Invalid invoice number format.',
@@ -1025,7 +993,7 @@ class ClientAccountsController extends Controller
                         ], 422);
                     }
 
-                    $invoice_no = $this->createInvoiceNumber('INV');
+                    $invoice_no = $this->createInvoiceNumber('INV', $requestData['client_matter_id'] ?? null);
 
                     // Generate unique receipt id
                     $receipt_id = $this->getNextReceiptId(3);
@@ -1146,52 +1114,11 @@ class ClientAccountsController extends Controller
     }
 
     /**
-     * Next sequential invoice number (INV-###) for receipt_type invoice rows.
+     * Next invoice number for the matter's branch, for example MEL-INV-0001.
      */
-    private function createInvoiceNumber($invoiceType = 'INV'): string
+    private function createInvoiceNumber($invoiceType = 'INV', mixed $matterId = null): string
     {
-        $prefix = $invoiceType === 'INV' ? 'INV' : 'INV';
-
-        return DB::transaction(function () use ($prefix) {
-            $max = $this->maxNumericInvoiceSuffix($prefix);
-            $next = $max + 1;
-
-            return $prefix.'-'.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
-        });
-    }
-
-    /**
-     * Highest numeric suffix used on INV-### across header and line-item invoice tables.
-     */
-    private function maxNumericInvoiceSuffix(string $prefix): int
-    {
-        $max = 0;
-        $needle = $prefix.'-';
-        foreach (['account_client_receipts', 'account_all_invoice_receipts'] as $table) {
-            DB::table($table)
-                ->where('receipt_type', 3)
-                ->where(function ($q) use ($prefix) {
-                    $q->where('invoice_no', 'like', "{$prefix}-%")
-                        ->orWhere('trans_no', 'like', "{$prefix}-%");
-                })
-                ->select(['invoice_no', 'trans_no'])
-                ->orderBy('id')
-                ->chunk(500, function ($rows) use (&$max, $needle) {
-                    foreach ($rows as $row) {
-                        foreach (['invoice_no', 'trans_no'] as $col) {
-                            $val = $row->{$col} ?? '';
-                            if (is_string($val) && str_starts_with($val, $needle)) {
-                                $suffix = substr($val, strlen($needle));
-                                if ($suffix !== '' && ctype_digit($suffix)) {
-                                    $max = max($max, (int) $suffix);
-                                }
-                            }
-                        }
-                    }
-                });
-        }
-
-        return $max;
+        return $this->documentNumbers->nextInvoiceNumber($matterId);
     }
 
     /**
@@ -1425,7 +1352,7 @@ class ClientAccountsController extends Controller
                     $finalArr = [];
                     $totalWithdrawAmount = 0;
                     $invoiceType = 'INV';
-                    $invoice_no = $this->createInvoiceNumber($invoiceType);
+                    $invoice_no = $this->createInvoiceNumber($invoiceType, $requestData['client_matter_id'] ?? null);
                     $invoice_status = 0;
 
                     for ($i = 0; $i < count($requestData['trans_date']); $i++) {
@@ -1573,7 +1500,7 @@ class ClientAccountsController extends Controller
                     } else {
                         // Only generate new invoice number if it doesn't exist (new invoice)
                         $invoiceType = 'INV';
-                        $invoice_no = $this->createInvoiceNumber($invoiceType);
+                        $invoice_no = $this->createInvoiceNumber($invoiceType, $requestData['client_matter_id'] ?? ($existingInvoice->client_matter_id ?? null));
                         Log::warning('saveinvoicereport edit: generated new invoice number; missing invoice_no and trans_no on existing header row.', [
                             'receipt_id' => $requestData['receipt_id'] ?? null,
                             'client_id' => $requestData['client_id'] ?? null,
@@ -1903,14 +1830,10 @@ class ClientAccountsController extends Controller
     {
         $requestData = $request->all();
         $response = [];
-        $receipt_type = $requestData['type'];
 
         // Preview only (not reserved). Uses same sequence source as createInvoiceNumber.
-        $prefix = 'INV';
-        $max = $this->maxNumericInvoiceSuffix($prefix);
-        $nextNumber = $max + 1;
-        $formattedNumber = str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
-        $invoice_no = $prefix.'-'.$formattedNumber;
+        $matterId = $requestData['client_matter_id'] ?? $requestData['selectedMatter'] ?? $requestData['matter'] ?? null;
+        $invoice_no = $this->documentNumbers->peekInvoiceNumber($matterId);
 
         $response['max_receipt_id'] = $invoice_no;
         $response['status'] = true;
@@ -2013,7 +1936,7 @@ class ClientAccountsController extends Controller
                     continue; // Skip this entry but continue with others
                 }
 
-                $trans_no = $this->generateTransNo();
+                $trans_no = $this->generateTransNo($requestData['client_matter_id'] ?? null);
                 $invoiceNo = isset($requestData['invoice_no'][$i]) && $requestData['invoice_no'][$i] !== '' ? $requestData['invoice_no'][$i] : null;
                 $pmOffice = trim((string) ($requestData['payment_method'][$i] ?? ''));
                 $principalOffice = floatval($requestData['deposit_amount'][$i] ?? 0);
@@ -2247,23 +2170,9 @@ class ClientAccountsController extends Controller
     }
 
     // Helper methods
-    private function generateTransNo()
+    private function generateTransNo(mixed $matterId = null): string
     {
-        $latestTrans = DB::table('account_client_receipts')
-            ->select('trans_no')
-            ->where('receipt_type', 2)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if (! $latestTrans) {
-            $nextNumber = 1;
-        } else {
-            $lastTransNo = explode('-', $latestTrans->trans_no);
-            $lastNumber = isset($lastTransNo[1]) ? (int) $lastTransNo[1] : 0;
-            $nextNumber = $lastNumber + 1;
-        }
-
-        return 'REC-'.str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+        return $this->documentNumbers->nextOfficeReceiptNumber($matterId);
     }
 
     // Update Office Receipt
@@ -2404,7 +2313,7 @@ class ClientAccountsController extends Controller
                             ]);
 
                         // Create residual receipt for the excess amount
-                        $residualTransNo = $this->generateTransNo();
+                        $residualTransNo = $this->generateTransNo($originalReceipt->client_matter_id ?? null);
                         $residualReceiptId = DB::table('account_client_receipts')->insertGetId([
                             'user_id' => $originalReceipt->user_id,
                             'client_id' => $originalReceipt->client_id,
@@ -2759,7 +2668,7 @@ class ClientAccountsController extends Controller
                 }
 
                 // Generate transaction number for Fee Transfer
-                $trans_no = $this->createTransactionNumber('Fee Transfer');
+                $trans_no = $this->createTransactionNumber('Fee Transfer', $depositEntry->client_matter_id ?? null);
 
                 // Calculate new running balance after withdrawal
                 $new_balance = $running_balance - $depositAmount;

@@ -40,8 +40,12 @@ class WorkflowStageChecklistSync
         }
 
         if (Schema::hasTable('workflow_stage_checklists')) {
-            $templates = DB::table('workflow_stage_checklists')
-                ->where('workflow_id', $clientMatter->workflow_id)
+            $templates = BranchCatalogueScope::constrain(
+                DB::table('workflow_stage_checklists')->where('workflow_id', $clientMatter->workflow_id),
+                BranchCatalogueScope::resolveMatterOfficeId($clientMatter),
+                'office_id',
+                'workflow_stage_checklists'
+            )
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get();
@@ -125,8 +129,12 @@ class WorkflowStageChecklistSync
             return;
         }
 
-        $templates = DB::table('workflow_stage_portal_tasklists')
-            ->where('workflow_id', $clientMatter->workflow_id)
+        $templates = BranchCatalogueScope::constrain(
+            DB::table('workflow_stage_portal_tasklists')->where('workflow_id', $clientMatter->workflow_id),
+            BranchCatalogueScope::resolveMatterOfficeId($clientMatter),
+            'office_id',
+            'workflow_stage_portal_tasklists'
+        )
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();
@@ -218,15 +226,19 @@ class WorkflowStageChecklistSync
      *
      * @return array<int, list<string>>
      */
-    public static function templateNamesByStageId(int $workflowId): array
+    public static function templateNamesByStageId(int $workflowId, ?int $officeId = null): array
     {
         if ($workflowId <= 0 || ! Schema::hasTable('workflow_stage_checklists')) {
             return [];
         }
 
         $grouped = [];
-        $rows = DB::table('workflow_stage_checklists')
-            ->where('workflow_id', $workflowId)
+        $rows = BranchCatalogueScope::constrain(
+            DB::table('workflow_stage_checklists')->where('workflow_id', $workflowId),
+            $officeId ?? BranchCatalogueScope::resolveStaffOfficeId(),
+            'office_id',
+            'workflow_stage_checklists'
+        )
             ->get(['workflow_stage_id', 'name']);
 
         foreach ($rows as $row) {
@@ -245,15 +257,19 @@ class WorkflowStageChecklistSync
      *
      * @return array<int, list<string>>
      */
-    public static function portalTaskNamesByStageId(int $workflowId): array
+    public static function portalTaskNamesByStageId(int $workflowId, ?int $officeId = null): array
     {
         if ($workflowId <= 0 || ! Schema::hasTable('workflow_stage_portal_tasklists')) {
             return [];
         }
 
         $grouped = [];
-        $rows = DB::table('workflow_stage_portal_tasklists')
-            ->where('workflow_id', $workflowId)
+        $rows = BranchCatalogueScope::constrain(
+            DB::table('workflow_stage_portal_tasklists')->where('workflow_id', $workflowId),
+            $officeId ?? BranchCatalogueScope::resolveStaffOfficeId(),
+            'office_id',
+            'workflow_stage_portal_tasklists'
+        )
             ->get(['workflow_stage_id', 'name']);
 
         foreach ($rows as $row) {
@@ -369,9 +385,13 @@ class WorkflowStageChecklistSync
             return 0;
         }
 
-        $templates = DB::table('workflow_stage_portal_tasklists as t')
-            ->join('workflow_stages as ws', 'ws.id', '=', 't.workflow_stage_id')
-            ->get(['t.workflow_id', 't.name', 'ws.name as stage_name']);
+        $templateQuery = DB::table('workflow_stage_portal_tasklists as t')
+            ->join('workflow_stages as ws', 'ws.id', '=', 't.workflow_stage_id');
+        $templateColumns = ['t.workflow_id', 't.name', 'ws.name as stage_name'];
+        if (Schema::hasColumn('workflow_stage_portal_tasklists', 'office_id')) {
+            $templateColumns[] = 't.office_id';
+        }
+        $templates = $templateQuery->get($templateColumns);
 
         if ($templates->isEmpty()) {
             return 0;
@@ -391,6 +411,12 @@ class WorkflowStageChecklistSync
                 ->join('client_matters as m', 'm.id', '=', 'c.client_matter_id')
                 ->where('m.workflow_id', $template->workflow_id)
                 ->where('c.wf_stage', $template->stage_name)
+                ->when(
+                    isset($template->office_id) && Schema::hasColumn('client_matters', 'office_id'),
+                    function ($query) use ($template) {
+                        $query->where('m.office_id', $template->office_id);
+                    }
+                )
                 ->when($clientMatterId, function ($query) use ($clientMatterId) {
                     $query->where('c.client_matter_id', $clientMatterId);
                 })

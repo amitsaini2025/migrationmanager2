@@ -30,6 +30,7 @@ use App\Services\CrmSentEmailS3Service;
 use App\Services\EmailService;
 use App\Services\MatterEmailBodyCleanupService;
 use App\Services\VisaSheetService;
+use App\Support\BranchCatalogueScope;
 use App\Support\BranchOffice;
 use App\Support\CachedHeaderCounts;
 use App\Support\ComposeEmailPayload;
@@ -876,7 +877,10 @@ class CRMUtilityController extends Controller
     public function gettemplates(Request $request)
     {
         $id = $request->id;
-        $template = EmailTemplate::query()->whereKey((int) $id)->first();
+        $template = BranchCatalogueScope::constrain(
+            EmailTemplate::query(),
+            BranchCatalogueScope::resolveStaffOfficeId()
+        )->whereKey((int) $id)->first();
         if ($template) {
             echo json_encode(['subject' => $template->subject, 'description' => $template->description]);
         } else {
@@ -902,11 +906,19 @@ class CRMUtilityController extends Controller
         $matterId = $clientMatter->sel_matter_id;
         $clientId = $clientMatter->client_id;
 
+        $officeId = BranchCatalogueScope::resolveMatterOfficeId($clientMatter);
+
         // First Email template - one per matter
-        $firstTemplate = EmailTemplate::forMatter($matterId)->ofType(EmailTemplate::TYPE_MATTER_FIRST)->orderBy('id', 'asc')->first();
+        $firstTemplate = BranchCatalogueScope::constrain(
+            EmailTemplate::forMatter($matterId)->ofType(EmailTemplate::TYPE_MATTER_FIRST),
+            $officeId
+        )->orderBy('id', 'asc')->first();
 
         // Additional matter templates - multiple per matter
-        $otherTemplates = EmailTemplate::forMatter($matterId)->ofType(EmailTemplate::TYPE_MATTER_OTHER)->orderBy('id', 'asc')->get();
+        $otherTemplates = BranchCatalogueScope::constrain(
+            EmailTemplate::forMatter($matterId)->ofType(EmailTemplate::TYPE_MATTER_OTHER),
+            $officeId
+        )->orderBy('id', 'asc')->get();
 
         // Build full list: first email first, then other templates
         $allTemplates = [];
@@ -942,7 +954,10 @@ class CRMUtilityController extends Controller
      */
     public function getComposeOptionLists(): JsonResponse
     {
-        $templates = EmailTemplate::crm()
+        $templates = BranchCatalogueScope::constrain(
+            EmailTemplate::crm(),
+            BranchCatalogueScope::resolveStaffOfficeId()
+        )
             ->orderBy('id', 'desc')
             ->get(['id', 'name'])
             ->map(static function ($template): array {
@@ -980,8 +995,11 @@ class CRMUtilityController extends Controller
      */
     public function getCheckinOptionLists(): JsonResponse
     {
-        $offices = Branch::query()
-            ->get(['id', 'office_name'])
+        $staff = Auth::user();
+        $staff = $staff instanceof Staff ? $staff : null;
+        $officeFilter = BranchOffice::checkInOfficeFilterForViewer($staff);
+        $offices = BranchOffice::workingOffices()
+            ->when($officeFilter !== null, fn ($branches) => $branches->where('id', $officeFilter))
             ->map(static function ($office): array {
                 return [
                     'id' => (int) $office->id,
@@ -993,6 +1011,7 @@ class CRMUtilityController extends Controller
 
         $assignees = Staff::query()
             ->where('status', 1)
+            ->when($officeFilter !== null, fn ($query) => $query->where('office_id', $officeFilter))
             ->orderBy('first_name')
             ->get(['id', 'first_name', 'email'])
             ->map(static function ($staff): array {
@@ -1959,6 +1978,12 @@ class CRMUtilityController extends Controller
     {
         $id = $request->id;
         $template = EmailTemplate::query()->whereKey((int) $id)->first();
+        if ($template && $template->type === EmailTemplate::TYPE_CRM) {
+            $template = BranchCatalogueScope::constrain(
+                EmailTemplate::query(),
+                BranchCatalogueScope::resolveStaffOfficeId()
+            )->whereKey((int) $id)->first();
+        }
         if ($template) {
             echo json_encode(['subject' => $template->subject, 'description' => $template->description]);
         } else {

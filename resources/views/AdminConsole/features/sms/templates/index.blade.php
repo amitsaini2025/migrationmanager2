@@ -26,6 +26,7 @@
                             </div>
                         </div>
                         <div class="card-body">
+                            @include('AdminConsole.partials.catalogue_branch_filter')
                             <div class="table-responsive">
                                 <table class="table table-striped">
                                     <thead>

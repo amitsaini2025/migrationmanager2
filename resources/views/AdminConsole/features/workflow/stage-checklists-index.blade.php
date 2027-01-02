@@ -21,6 +21,7 @@
 							</div>
 						</div>
 						<div class="card-body">
+							@include('AdminConsole.partials.catalogue_branch_filter')
 							<p class="small text-muted mb-4">
 								<strong>Workflow:</strong> {{ $workflow->name }} —
 								These checklists apply to <strong>every client matter</strong> using this workflow.
@@ -41,6 +42,7 @@
 										@csrf
 										<input type="hidden" name="workflow_id" value="{{ $workflow->id }}">
 										<input type="hidden" name="workflow_stage_id" value="{{ $stage->id }}">
+										@include('AdminConsole.partials.catalogue_branch_hidden')
 										<div class="row">
 											<div class="col-md-6">
 												<div class="form-group">
@@ -108,6 +110,9 @@
 												<form method="post" action="{{ route('adminconsole.features.workflow.destroyStageChecklist', base64_encode(convert_uuencode($item->id))) }}" class="d-inline" onsubmit="return confirm('Remove this checklist? Existing client checklists will not be deleted.');">
 													@csrf
 													@method('DELETE')
+													@if (! empty($catalogueOfficeId))
+														<input type="hidden" name="office_id" value="{{ $catalogueOfficeId }}">
+													@endif
 													<button type="submit" class="btn btn-sm btn-outline-danger">@icon('fa-trash') Delete</button>
 												</form>
 											</td>
@@ -144,6 +149,7 @@
 			<form method="post" id="edit_stage_checklist_form" action="">
 				@csrf
 				@method('PUT')
+				@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="modal-body">
 					<div class="form-group">
 						<label for="edit_checklist_name">Checklist Name <span class="span_req">*</span></label>

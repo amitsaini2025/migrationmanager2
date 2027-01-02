@@ -80,7 +80,7 @@
                         staffAddedChecklistsOnly: true
                     );
                     if (! empty($selectedMatter->workflow_id)) {
-                        $portalDocumentsTemplateNamesByStageId = \App\Support\WorkflowStageChecklistSync::templateNamesByStageId((int) $selectedMatter->workflow_id);
+                        $portalDocumentsTemplateNamesByStageId = \App\Support\WorkflowStageChecklistSync::templateNamesByStageId((int) $selectedMatter->workflow_id, \App\Support\BranchCatalogueScope::resolveMatterOfficeId($selectedMatter));
                     }
                 }
             }

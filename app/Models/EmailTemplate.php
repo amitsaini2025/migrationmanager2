@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\BranchOffice;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Kyslik\ColumnSortable\Sortable;
@@ -22,6 +23,9 @@ class EmailTemplate extends Model
     {
         $forgetGoogleReviewTemplate = function (): void {
             Cache::forget('crm.google_review_template_id');
+            foreach (BranchOffice::workingOfficeIds() as $officeId) {
+                Cache::forget('crm.google_review_template_id.'.$officeId);
+            }
         };
 
         static::saved($forgetGoogleReviewTemplate);

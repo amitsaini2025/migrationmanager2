@@ -266,7 +266,7 @@
 								if(!empty($fetchedData->tagname)){
 									$tagIdsForModal = array_filter(array_map('intval', explode(',', $fetchedData->tagname)));
 									if(!empty($tagIdsForModal)){
-										$tagNamesForModal = \App\Models\Tag::whereIn('id', $tagIdsForModal)->pluck('name')->toArray();
+										$tagNamesForModal = \App\Support\BranchCatalogueScope::constrain(\App\Models\Tag::whereIn('id', $tagIdsForModal), \App\Support\BranchCatalogueScope::resolveStaffOfficeId())->pluck('name')->toArray();
 									}
 								}
 								?>

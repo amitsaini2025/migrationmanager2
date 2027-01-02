@@ -4,11 +4,9 @@ namespace App\Services\FrontDesk;
 
 use App\Models\Admin;
 use App\Models\BookingAppointment;
-use App\Models\Branch;
 use App\Models\CheckinHistory;
 use App\Models\CheckinLog;
 use App\Models\FrontDeskCheckIn;
-use App\Models\Staff;
 use App\Services\ClientReferenceService;
 use App\Services\LeadEnquiryProfileService;
 use App\Support\BranchOffice;
@@ -33,9 +31,9 @@ class PublicCheckInService
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    public function matches(string $phone, ?string $email): Collection
+    public function matches(string $phone, ?string $email, ?int $officeId = null): Collection
     {
-        return $this->lookup->lookup($phone, $email)
+        return $this->lookup->lookup($phone, $email, $officeId ?? BranchOffice::melbourneId())
             ->reject(fn (Admin $record) => $this->isHidden($record))
             ->map(fn (Admin $record) => $this->lookup->formatForWizard($record))
             ->values();
@@ -44,11 +42,12 @@ class PublicCheckInService
     /**
      * @return Collection<int, array<string, mixed>>
      */
-    public function todaysAppointments(string $phone, ?string $email, int $adminId): Collection
+    public function todaysAppointments(string $phone, ?string $email, int $adminId, ?int $officeId = null): Collection
     {
-        $this->selectableRecord($phone, $email, $adminId, null);
+        $officeId = $officeId ?? BranchOffice::melbourneId();
+        $this->selectableRecord($phone, $email, $adminId, null, $officeId);
 
-        return $this->appointments->getTodaysAppointments($adminId)
+        return $this->appointments->getTodaysAppointments($adminId, $officeId)
             ->map(fn (BookingAppointment $appointment) => $this->appointments->formatForWizard($appointment))
             ->values();
     }
@@ -57,8 +56,9 @@ class PublicCheckInService
      * @param  array<string, mixed>  $validated
      * @return array{message: string}
      */
-    public function submit(array $validated, ?string $ip): array
+    public function submit(array $validated, ?string $ip, ?int $officeId = null): array
     {
+        $officeId = $officeId ?? BranchOffice::melbourneId();
         $adminId = isset($validated['admin_id']) && (int) $validated['admin_id'] > 0
             ? (int) $validated['admin_id']
             : null;
@@ -77,7 +77,8 @@ class PublicCheckInService
                 (string) $validated['phone'],
                 $validated['email'] ?? null,
                 $adminId,
-                $adminType
+                $adminType,
+                $officeId
             );
         }
 
@@ -85,12 +86,12 @@ class PublicCheckInService
 
         $clientId = $adminType === 'client' ? $adminId : null;
         $leadId = $adminType === 'lead' ? $adminId : null;
-        $appointmentId = $this->appointmentForRecord($validated['appointment_id'] ?? null, $adminId);
+        $appointmentId = $this->appointmentForRecord($validated['appointment_id'] ?? null, $adminId, $officeId);
 
         try {
             DB::beginTransaction();
 
-            $checkIn = FrontDeskCheckIn::create([
+            $checkIn = FrontDeskCheckIn::createForOffice([
                 'admin_id' => null,
                 'phone_normalized' => $this->lookup->normalizePhone((string) $validated['phone']),
                 'email' => $validated['email'] ?? null,
@@ -105,7 +106,7 @@ class PublicCheckInService
                     'ip' => $ip,
                     'source' => 'public',
                 ],
-            ]);
+            ], $officeId);
 
             $this->notifier->notifyPublicArrival($checkIn);
             $reasonLabel = $this->reasonLabel($validated['visit_reason'] ?? null);
@@ -114,7 +115,7 @@ class PublicCheckInService
                 'client_id' => $clientId ?? $leadId,
                 'user_id' => null,
                 'visit_purpose' => $reasonLabel,
-                'office' => $this->officeIdFor(null),
+                'office' => $officeId,
                 'contact_type' => $clientId ? 'Client' : ($leadId ? 'Lead' : 'Walk-in'),
                 'status' => 0,
                 'date' => now()->toDateString(),
@@ -152,8 +153,9 @@ class PublicCheckInService
      * @param  array<string, mixed>  $validated
      * @return array{message: string}
      */
-    public function createLead(array $validated, ?string $ip): array
+    public function createLead(array $validated, ?string $ip, ?int $officeId = null): array
     {
+        $officeId = $officeId ?? BranchOffice::melbourneId();
         $this->guardOtherReason($validated['visit_reason'] ?? null, $validated['visit_notes'] ?? null);
 
         $phone = (string) $validated['phone'];
@@ -182,7 +184,7 @@ class PublicCheckInService
             throw ValidationException::withMessages($errors);
         }
 
-        $recorderId = $this->receptionStaffId();
+        $recorderId = BranchOffice::receptionStaffIdForOffice($officeId);
 
         try {
             DB::beginTransaction();
@@ -214,7 +216,7 @@ class PublicCheckInService
                 'visa_type' => null,
             ]);
             if (Schema::hasColumn('admins', 'office_id')) {
-                $lead->office_id = $this->officeIdFor($recorderId) ?? BranchOffice::melbourneId();
+                $lead->office_id = $officeId ?? BranchOffice::melbourneId();
                 $lead->save();
             }
 
@@ -223,7 +225,7 @@ class PublicCheckInService
                 $this->enquiryProfile->syncRelatedRecords($lead, $recorderId, $validated);
             }
 
-            $checkIn = FrontDeskCheckIn::create([
+            $checkIn = FrontDeskCheckIn::createForOffice([
                 'admin_id' => null,
                 'phone_normalized' => $this->lookup->normalizePhone($phone),
                 'email' => $email,
@@ -236,7 +238,7 @@ class PublicCheckInService
                     'source' => 'public',
                     'new_lead' => true,
                 ],
-            ]);
+            ], $officeId);
 
             $this->notifier->notifyPublicArrival($checkIn);
             $reasonLabel = $this->reasonLabel($validated['visit_reason'] ?? null);
@@ -245,7 +247,7 @@ class PublicCheckInService
                 'client_id' => $lead->id,
                 'user_id' => null,
                 'visit_purpose' => $reasonLabel,
-                'office' => $this->officeIdFor(null),
+                'office' => $officeId,
                 'contact_type' => 'Lead',
                 'status' => 0,
                 'date' => now()->toDateString(),
@@ -274,9 +276,9 @@ class PublicCheckInService
         ];
     }
 
-    private function selectableRecord(string $phone, ?string $email, int $adminId, ?string $adminType): Admin
+    private function selectableRecord(string $phone, ?string $email, int $adminId, ?string $adminType, ?int $officeId = null): Admin
     {
-        $match = $this->lookup->lookup($phone, $email)->first(function (Admin $record) use ($adminId, $adminType) {
+        $match = $this->lookup->lookup($phone, $email, $officeId)->first(function (Admin $record) use ($adminId, $adminType) {
             if ((int) $record->id !== $adminId) {
                 return false;
             }
@@ -307,7 +309,7 @@ class PublicCheckInService
         }
     }
 
-    private function appointmentForRecord(mixed $appointmentId, ?int $adminId): ?int
+    private function appointmentForRecord(mixed $appointmentId, ?int $adminId, ?int $officeId = null): ?int
     {
         if (empty($appointmentId) || $adminId === null) {
             return null;
@@ -315,6 +317,10 @@ class PublicCheckInService
 
         $appointment = BookingAppointment::query()->find((int) $appointmentId);
         if ($appointment && (int) $appointment->client_id === $adminId) {
+            if ($officeId !== null && (int) ($appointment->office_id ?? 0) > 0 && (int) $appointment->office_id !== $officeId) {
+                return null;
+            }
+
             return (int) $appointment->id;
         }
 
@@ -328,42 +334,6 @@ class PublicCheckInService
         }
 
         return FrontDeskCheckIn::visitReasons()[$reason] ?? $reason;
-    }
-
-    private function receptionStaffId(): ?int
-    {
-        $receptionId = (int) config('constants.reception_user_id', 0);
-        if ($receptionId > 0 && Staff::query()->whereKey($receptionId)->exists()) {
-            return $receptionId;
-        }
-
-        return null;
-    }
-
-    private function officeIdFor(?int $staffId): ?int
-    {
-        if ($staffId !== null) {
-            $officeId = Staff::query()->whereKey($staffId)->value('office_id');
-            if ($officeId) {
-                return (int) $officeId;
-            }
-        }
-
-        $configured = config('lead_migrate_invite.default_office_id');
-        if ($configured !== null && $configured !== '') {
-            $officeId = (int) $configured;
-            if ($officeId > 0 && Branch::query()->whereKey($officeId)->exists()) {
-                return $officeId;
-            }
-        }
-
-        if (! Schema::hasTable('branches')) {
-            return null;
-        }
-
-        $first = Branch::query()->orderBy('id')->value('id');
-
-        return $first ? (int) $first : null;
     }
 
     private function writeHistory(string $subject, ?int $staffId, int $checkinId): void

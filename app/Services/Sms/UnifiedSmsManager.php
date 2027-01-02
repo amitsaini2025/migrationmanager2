@@ -2,16 +2,19 @@
 
 namespace App\Services\Sms;
 
-use App\Models\SmsLog;
-use App\Models\ActivitiesLog;
 use App\Helpers\PhoneValidationHelper;
+use App\Models\ActivitiesLog;
+use App\Models\ClientContact;
+use App\Models\SmsLog;
+use App\Models\SmsTemplate;
 use App\Services\Sms\Contracts\SmsProviderInterface;
+use App\Support\BranchCatalogueScope;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 /**
  * UnifiedSmsManager
- * 
+ *
  * Centralized SMS service that handles all SMS operations with:
  * - Automatic provider selection (Cellcast for AU, Twilio for others)
  * - Comprehensive activity logging
@@ -25,8 +28,9 @@ class UnifiedSmsManager
     public const SINGLE_SMS_SEGMENT_MAX_CHARS = 160;
 
     protected SmsProviderInterface $cellcastService;
+
     protected SmsProviderInterface $smsService;
-    
+
     public function __construct(CellcastProvider $cellcastService, TwilioProvider $smsService)
     {
         $this->cellcastService = $cellcastService;
@@ -35,11 +39,11 @@ class UnifiedSmsManager
 
     /**
      * Send SMS with automatic provider selection and activity logging
-     * 
-     * @param string $to Phone number (9-10 digits for AU numbers)
-     * @param string $message SMS message content (manual type limited to SINGLE_SMS_SEGMENT_MAX_CHARS UTF-8 code points)
-     * @param string $type Message type: verification|notification|manual|reminder
-     * @param array $context Additional context (client_id, contact_id, template_id)
+     *
+     * @param  string  $to  Phone number (9-10 digits for AU numbers)
+     * @param  string  $message  SMS message content (manual type limited to SINGLE_SMS_SEGMENT_MAX_CHARS UTF-8 code points)
+     * @param  string  $type  Message type: verification|notification|manual|reminder
+     * @param  array  $context  Additional context (client_id, contact_id, template_id)
      * @return array Result with success status and data
      */
     public function sendSms($to, $message, $type = 'manual', $context = [])
@@ -47,10 +51,10 @@ class UnifiedSmsManager
         try {
             // Validate phone number
             $validation = PhoneValidationHelper::validatePhoneNumber($to);
-            if (!$validation['valid']) {
+            if (! $validation['valid']) {
                 return [
                     'success' => false,
-                    'message' => $validation['message']
+                    'message' => $validation['message'],
                 ];
             }
 
@@ -58,28 +62,28 @@ class UnifiedSmsManager
             if ($validation['is_placeholder'] ?? false) {
                 return [
                     'success' => false,
-                    'message' => 'Cannot send SMS to placeholder numbers'
+                    'message' => 'Cannot send SMS to placeholder numbers',
                 ];
             }
 
             // Format phone number for SMS
             $formatted = PhoneValidationHelper::formatForSMS($to);
-            
-            if (!$formatted) {
+
+            if (! $formatted) {
                 return [
                     'success' => false,
-                    'message' => 'Invalid phone number format'
+                    'message' => 'Invalid phone number format',
                 ];
             }
 
             // Determine provider
             $provider = PhoneValidationHelper::getProviderForNumber($to);
-            
+
             Log::info('UnifiedSmsManager: Sending SMS', [
                 'to' => $formatted,
                 'provider' => $provider,
                 'type' => $type,
-                'client_id' => $context['client_id'] ?? null
+                'client_id' => $context['client_id'] ?? null,
             ]);
 
             // Manual composer traffic: cap at 2 SMS segments server-side.
@@ -87,8 +91,8 @@ class UnifiedSmsManager
                 return [
                     'success' => false,
                     'message' => 'Message must not exceed '
-                        . (self::SINGLE_SMS_SEGMENT_MAX_CHARS * 2)
-                        . ' characters (2 SMS) for manual SMS.',
+                        .(self::SINGLE_SMS_SEGMENT_MAX_CHARS * 2)
+                        .' characters (2 SMS) for manual SMS.',
                 ];
             }
 
@@ -108,8 +112,8 @@ class UnifiedSmsManager
             // Extract country code from phone number or contact
             $countryCode = '+61'; // Default to Australia
             // Try to get from contact if available
-            if (!empty($context['contact_id'])) {
-                $contact = \App\Models\ClientContact::find($context['contact_id']);
+            if (! empty($context['contact_id'])) {
+                $contact = ClientContact::find($context['contact_id']);
                 if ($contact && $contact->country_code) {
                     $countryCode = $contact->country_code;
                 }
@@ -150,12 +154,12 @@ class UnifiedSmsManager
         } catch (\Exception $e) {
             Log::error('UnifiedSmsManager: Exception', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return [
                 'success' => false,
-                'message' => 'SMS service error: ' . $e->getMessage()
+                'message' => 'SMS service error: '.$e->getMessage(),
             ];
         }
     }
@@ -184,8 +188,9 @@ class UnifiedSmsManager
 
         // Only fall back to raw message if the template itself is missing; do NOT
         // retry if the provider already attempted delivery and failed.
-        if (!$result['success'] && $this->isTemplateMissingError($result)) {
+        if (! $result['success'] && $this->isTemplateMissingError($result)) {
             $message = "BANSAL IMMIGRATION: Your verification code is {$code}. This code expires in 5 minutes.";
+
             return $this->sendSms($to, $message, 'verification', $context);
         }
 
@@ -197,8 +202,11 @@ class UnifiedSmsManager
      */
     public function renderTemplateByAlias(string $alias, array $variables = []): ?string
     {
-        $template = \App\Models\SmsTemplate::active()->byAlias($alias)->first();
-        if (!$template) {
+        $template = BranchCatalogueScope::constrain(
+            SmsTemplate::active()->byAlias($alias),
+            BranchCatalogueScope::resolveStaffOfficeId()
+        )->first();
+        if (! $template) {
             return null;
         }
 
@@ -210,8 +218,14 @@ class UnifiedSmsManager
      */
     public function sendFromTemplateByAlias($to, string $alias, array $variables = [], array $context = [])
     {
-        $template = \App\Models\SmsTemplate::active()->byAlias($alias)->first();
-        if (!$template) {
+        $officeId = isset($context['office_id'])
+            ? (int) $context['office_id']
+            : BranchCatalogueScope::resolveStaffOfficeId();
+        $template = BranchCatalogueScope::constrain(
+            SmsTemplate::active()->byAlias($alias),
+            $officeId
+        )->first();
+        if (! $template) {
             return [
                 'success' => false,
                 'message' => 'Template not found or inactive',
@@ -227,9 +241,12 @@ class UnifiedSmsManager
     public function sendFromTemplate($to, $templateId, $variables = [], $context = [])
     {
         try {
-            $template = \App\Models\SmsTemplate::find($templateId);
+            $template = BranchCatalogueScope::constrain(
+                SmsTemplate::query(),
+                BranchCatalogueScope::resolveStaffOfficeId()
+            )->find($templateId);
 
-            if (!$template || !$template->is_active) {
+            if (! $template || ! $template->is_active) {
                 return [
                     'success' => false,
                     'message' => 'Template not found or inactive',
@@ -255,7 +272,7 @@ class UnifiedSmsManager
      * Core: render template body, increment usage, and send.
      * Shared by sendFromTemplate and sendFromTemplateByAlias to avoid double DB fetch.
      */
-    protected function sendFromTemplateModel($to, \App\Models\SmsTemplate $template, array $variables = [], array $context = []): array
+    protected function sendFromTemplateModel($to, SmsTemplate $template, array $variables = [], array $context = []): array
     {
         $message = $this->replaceTemplateVariables($template->message, $variables);
         $context['template_id'] = $template->id;
@@ -287,9 +304,9 @@ class UnifiedSmsManager
     protected function replaceTemplateVariables($message, $variables)
     {
         foreach ($variables as $key => $value) {
-            $message = str_replace('{' . $key . '}', (string) $value, $message);
+            $message = str_replace('{'.$key.'}', (string) $value, $message);
         }
-        
+
         return $message;
     }
 
@@ -303,7 +320,7 @@ class UnifiedSmsManager
             $smsLog = SmsLog::create($data);
 
             // Auto-create activity log entry for client timeline
-            if (!empty($data['client_id'])) {
+            if (! empty($data['client_id'])) {
                 ActivitiesLog::create([
                     'client_id' => $data['client_id'],
                     'created_by' => $data['sender_id'],
@@ -322,12 +339,12 @@ class UnifiedSmsManager
             Log::error('UnifiedSmsManager: Failed to log SMS activity', [
                 'error' => $e->getMessage(),
                 'data' => $data,
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             // Return a dummy log entry to prevent breaking the flow
             // The SMS was sent successfully, just logging failed
-            return (object)['id' => null];
+            return (object) ['id' => null];
         }
     }
 
@@ -337,7 +354,7 @@ class UnifiedSmsManager
     protected function getActivitySubject($type, $status)
     {
         $statusText = $status === 'sent' ? 'sent' : 'failed to send';
-        
+
         switch ($type) {
             case 'verification':
                 return "{$statusText} verification SMS";
@@ -357,19 +374,19 @@ class UnifiedSmsManager
     protected function formatActivityDescription($data)
     {
         $messageContent = trim($data['message_content']); // Complete message, not truncated
-        $statusBadge = $data['status'] === 'sent' 
-            ? '<span class="badge badge-success">Sent</span>' 
+        $statusBadge = $data['status'] === 'sent'
+            ? '<span class="badge badge-success">Sent</span>'
             : '<span class="badge badge-danger">Failed</span>';
-        
-        $providerBadge = '<span class="badge badge-info">' . strtoupper($data['provider']) . '</span>';
-        
+
+        $providerBadge = '<span class="badge badge-info">'.strtoupper($data['provider']).'</span>';
+
         $errorSection = '';
         if ($data['error_message']) {
-            $errorSection = '<p class="text-danger mt-2"><small><strong>Error:</strong> ' 
-                . htmlspecialchars($data['error_message']) 
-                . '</small></p>';
+            $errorSection = '<p class="text-danger mt-2"><small><strong>Error:</strong> '
+                .htmlspecialchars($data['error_message'])
+                .'</small></p>';
         }
-        
+
         return "
             <div class='sms-activity'>
                 <p><strong>To:</strong> {$data['formatted_phone']} {$statusBadge} {$providerBadge}</p>
@@ -387,18 +404,18 @@ class UnifiedSmsManager
     {
         try {
             $smsLog = SmsLog::find($smsLogId);
-            
-            if (!$smsLog) {
+
+            if (! $smsLog) {
                 return [
                     'success' => false,
-                    'message' => 'SMS log not found'
+                    'message' => 'SMS log not found',
                 ];
             }
 
-            if (!$smsLog->provider_message_id) {
+            if (! $smsLog->provider_message_id) {
                 return [
                     'success' => false,
-                    'message' => 'No provider message ID available'
+                    'message' => 'No provider message ID available',
                 ];
             }
 
@@ -413,7 +430,7 @@ class UnifiedSmsManager
             if ($result['success'] && isset($result['status'])) {
                 $smsLog->update([
                     'status' => $result['status'],
-                    'delivered_at' => $result['status'] === 'delivered' ? now() : null
+                    'delivered_at' => $result['status'] === 'delivered' ? now() : null,
                 ]);
             }
 
@@ -422,12 +439,12 @@ class UnifiedSmsManager
         } catch (\Exception $e) {
             Log::error('UnifiedSmsManager: Status check error', [
                 'sms_log_id' => $smsLogId,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             return [
                 'success' => false,
-                'message' => 'Status check failed'
+                'message' => 'Status check failed',
             ];
         }
     }
@@ -466,4 +483,3 @@ class UnifiedSmsManager
         ];
     }
 }
-

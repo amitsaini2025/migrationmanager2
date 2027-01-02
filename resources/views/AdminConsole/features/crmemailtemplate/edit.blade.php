@@ -10,6 +10,7 @@
 			<form action="{{ route('adminconsole.features.crmemailtemplate.update', $fetchedData->id) }}" method="POST" name="edit-crmemailtemplate" autocomplete="off" enctype="multipart/form-data">
 				@csrf
 				@method('PUT')
+				@include('AdminConsole.partials.catalogue_branch_hidden')
 				<div class="row">   
 					<div class="col-12 col-md-12 col-lg-12">
 						<div class="card">

@@ -45,6 +45,14 @@
                 <a class="choice" id="opt-immigration" href="{{ $immigrationCheckInUrl }}">Immigration</a>
                 <a class="choice education" id="opt-education" href="{{ $educationCheckInUrl }}">Education</a>
             </div>
+            @if (! empty($immigrationBranches) && count($immigrationBranches) > 0)
+                <p class="prompt" style="margin-top:22px;">Immigration office</p>
+                <div class="choices">
+                    @foreach ($immigrationBranches as $branch)
+                        <a class="choice" href="{{ $branch['url'] }}">{{ $branch['name'] }}</a>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
     <p class="foot">Bansal Immigration and Education</p>

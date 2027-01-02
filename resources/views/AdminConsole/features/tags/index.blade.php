@@ -25,10 +25,14 @@
 							</div>
 						</div>
 						<div class="card-body">
+							@include('AdminConsole.partials.catalogue_branch_filter')
 							<!-- Filter Section -->
 							<div class="row mb-3">
 								<div class="col-md-4">
 									<form method="GET" action="{{ route('adminconsole.features.tags.index') }}">
+										@if (! empty($catalogueOfficeId))
+											<input type="hidden" name="office_id" value="{{ $catalogueOfficeId }}">
+										@endif
 										<div class="form-group">
 											<label for="tag_type_filter">Filter by Type:</label>
 											<select name="tag_type" id="tag_type_filter" class="form-control" onchange="this.form.submit()">

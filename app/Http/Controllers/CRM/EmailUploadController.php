@@ -13,6 +13,7 @@ use App\Models\EmailLogAttachment;
 use App\Models\NominationDocumentType;
 use App\Models\PersonalDocumentType;
 use App\Models\VisaDocumentType;
+use App\Support\BranchCatalogueScope;
 use App\Support\DocumentStoredFilename;
 use App\Support\EmailAttachmentFilename;
 use App\Support\EmailAttachmentStorageMap;
@@ -1831,9 +1832,10 @@ class EmailUploadController extends Controller
             // Assign "Sent" label if from company domain, otherwise "Inbox" label
             $labelName = $isFromCompany ? 'Sent' : 'Inbox';
 
-            $label = EmailLabel::where('name', $labelName)
-                ->where('type', 'system')
-                ->first();
+            $label = BranchCatalogueScope::constrain(
+                EmailLabel::where('name', $labelName)->where('type', 'system'),
+                BranchCatalogueScope::resolveStaffOfficeId()
+            )->first();
 
             if ($label) {
                 $mailReport->labels()->attach($label->id);

@@ -8,6 +8,7 @@ use App\Services\AddressAutocompleteService;
 use App\Services\FrontDesk\CheckInLookupService;
 use App\Services\FrontDesk\PublicCheckInService;
 use App\Services\LeadEnquiryProfileService;
+use App\Support\BranchOffice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -22,28 +23,40 @@ class PublicFrontDeskCheckInController extends Controller
         private readonly AddressAutocompleteService $addresses,
     ) {}
 
-    public function index(): View
+    public function index(?string $branch = null): View
     {
+        $officeId = $this->officeIdFromBranch($branch);
+        $slug = BranchOffice::checkInSlugForOfficeId($officeId) ?? 'melbourne';
+
         return view('public.front_desk_checkin', [
             'visitReasons' => FrontDeskCheckIn::visitReasons(),
+            'officeId' => $officeId,
+            'officeName' => BranchOffice::officeName($officeId),
+            'checkInBaseUrl' => $branch
+                ? url('/office-check-in/'.$slug)
+                : url('/office-check-in'),
         ]);
     }
 
-    public function lookup(Request $request): JsonResponse
+    public function lookup(Request $request, ?string $branch = null): JsonResponse
     {
         $validated = $request->validate([
             'phone' => $this->lookup->australianPhoneValidationRules(),
             'email' => ['nullable', 'email', 'max:255'],
         ]);
 
-        $matches = $this->checkIns->matches($validated['phone'], $validated['email'] ?? null);
+        $matches = $this->checkIns->matches(
+            $validated['phone'],
+            $validated['email'] ?? null,
+            $this->officeIdFromBranch($branch)
+        );
 
         return response()->json([
             'matches' => $matches,
         ]);
     }
 
-    public function appointments(Request $request): JsonResponse
+    public function appointments(Request $request, ?string $branch = null): JsonResponse
     {
         $validated = $request->validate([
             'phone' => $this->lookup->australianPhoneValidationRules(),
@@ -54,13 +67,14 @@ class PublicFrontDeskCheckInController extends Controller
         $appointments = $this->checkIns->todaysAppointments(
             $validated['phone'],
             $validated['email'] ?? null,
-            (int) $validated['admin_id']
+            (int) $validated['admin_id'],
+            $this->officeIdFromBranch($branch)
         );
 
         return response()->json(['appointments' => $appointments]);
     }
 
-    public function submit(Request $request): JsonResponse
+    public function submit(Request $request, ?string $branch = null): JsonResponse
     {
         $validated = $request->validate([
             'phone' => $this->lookup->australianPhoneValidationRules(),
@@ -74,7 +88,7 @@ class PublicFrontDeskCheckInController extends Controller
         ]);
 
         try {
-            $result = $this->checkIns->submit($validated, $request->ip());
+            $result = $this->checkIns->submit($validated, $request->ip(), $this->officeIdFromBranch($branch));
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable) {
@@ -87,7 +101,7 @@ class PublicFrontDeskCheckInController extends Controller
         ]);
     }
 
-    public function createLead(Request $request): JsonResponse
+    public function createLead(Request $request, ?string $branch = null): JsonResponse
     {
         $validated = $request->validate(array_merge([
             'first_name' => ['required', 'string', 'max:70'],
@@ -99,7 +113,7 @@ class PublicFrontDeskCheckInController extends Controller
         ], LeadEnquiryProfileService::detailRules()));
 
         try {
-            $result = $this->checkIns->createLead($validated, $request->ip());
+            $result = $this->checkIns->createLead($validated, $request->ip(), $this->officeIdFromBranch($branch));
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable) {
@@ -132,6 +146,18 @@ class PublicFrontDeskCheckInController extends Controller
             $validated['place_id'],
             $validated['description'] ?? null
         ));
+    }
+
+    private function officeIdFromBranch(?string $branch): ?int
+    {
+        if ($branch === null || $branch === '') {
+            return BranchOffice::melbourneId();
+        }
+
+        $officeId = BranchOffice::officeIdFromCheckInSlug($branch);
+        abort_unless($officeId, 404);
+
+        return $officeId;
     }
 
     private function saveFailed(): JsonResponse

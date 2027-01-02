@@ -3,7 +3,10 @@
 namespace App\Services\FrontDesk;
 
 use App\Models\Admin;
+use App\Support\BranchOffice;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class CheckInLookupService
 {
@@ -77,7 +80,7 @@ class CheckInLookupService
      * Excludes soft-deleted and archived records (same active CRM rules as uniqueness checks).
      * When $email is provided the query is ANDed so the result set is narrower.
      */
-    public function lookup(string $rawPhone, ?string $email = null): Collection
+    public function lookup(string $rawPhone, ?string $email = null, ?int $officeId = null): Collection
     {
         $normalized = $this->normalizePhone($rawPhone);
         $phone = $rawPhone;
@@ -113,6 +116,8 @@ class CheckInLookupService
             $query->where('email', 'like', '%'.trim($email).'%');
         }
 
+        $this->constrainLookupToOffice($query, $officeId);
+
         // Same active-record rules as CRM uniqueness/lists: exclude deleted + archived.
         Admin::constrainToActiveCrmRecords($query);
 
@@ -137,5 +142,52 @@ class CheckInLookupService
             'is_company' => (bool) $record->is_company,
             'company_name' => $record->company?->company_name,
         ];
+    }
+
+    /**
+     * Keep lookup on the receiving branch. Empty lead offices stay with Melbourne.
+     * Dual-branch clients appear at each branch that already has one of their matters.
+     */
+    private function constrainLookupToOffice(Builder $query, ?int $officeId): void
+    {
+        if ($officeId === null || $officeId <= 0 || ! Schema::hasColumn('admins', 'office_id')) {
+            return;
+        }
+
+        $melbourneId = BranchOffice::melbourneId();
+
+        $query->where(function (Builder $officeQuery) use ($officeId, $melbourneId): void {
+            $officeQuery->where(function (Builder $leadQuery) use ($officeId, $melbourneId): void {
+                $leadQuery->where('type', 'lead')
+                    ->where(function (Builder $leadOffice) use ($officeId, $melbourneId): void {
+                        $leadOffice->where('office_id', $officeId);
+                        if ($melbourneId !== null && $officeId === $melbourneId) {
+                            $leadOffice->orWhereNull('office_id')->orWhere('office_id', 0);
+                        }
+                    });
+            })->orWhere(function (Builder $clientQuery) use ($officeId, $melbourneId): void {
+                $clientQuery->where('type', 'client');
+                if (! Schema::hasTable('client_matters') || ! Schema::hasColumn('client_matters', 'office_id')) {
+                    return;
+                }
+
+                $clientQuery->where(function (Builder $matterQuery) use ($officeId, $melbourneId): void {
+                    $matterQuery->whereExists(function ($exists) use ($officeId): void {
+                        $exists->selectRaw('1')
+                            ->from('client_matters')
+                            ->whereColumn('client_matters.client_id', 'admins.id')
+                            ->where('client_matters.office_id', $officeId);
+                    });
+
+                    if ($melbourneId !== null && $officeId === $melbourneId) {
+                        $matterQuery->orWhereNotExists(function ($exists): void {
+                            $exists->selectRaw('1')
+                                ->from('client_matters')
+                                ->whereColumn('client_matters.client_id', 'admins.id');
+                        });
+                    }
+                });
+            });
+        });
     }
 }

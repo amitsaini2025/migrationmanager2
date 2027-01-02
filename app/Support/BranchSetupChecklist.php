@@ -165,7 +165,11 @@ class BranchSetupChecklist
             return true;
         }
 
-        return $melbourne && $this->filled(env('HUBDOC_EMAIL', 'bansalcrm11@gmail.com'));
+        if ($melbourne && $this->filled(env('HUBDOC_EMAIL', 'bansalcrm11@gmail.com'))) {
+            return true;
+        }
+
+        return $this->isAdelaide($branch) && $this->filled(config('services.hubdoc.adelaide_email'));
     }
 
     private function hasTeam(Branch $branch, bool $melbourne): bool
@@ -213,6 +217,11 @@ class BranchSetupChecklist
     private function isMelbourne(Branch $branch): bool
     {
         return strtoupper(trim((string) $branch->office_name)) === 'MELBOURNE';
+    }
+
+    private function isAdelaide(Branch $branch): bool
+    {
+        return strtoupper(trim((string) $branch->office_name)) === 'ADELAIDE';
     }
 
     private function filled(mixed $value): bool

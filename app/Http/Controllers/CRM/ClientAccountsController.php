@@ -32,6 +32,7 @@ use App\Services\SystemEmailLogService;
 use App\Support\AccountClientSendComposer;
 use App\Support\AccountReceiptDocumentUrls;
 use App\Support\AccountsListAccess;
+use App\Support\HubdocRecipient;
 use App\Support\InvoiceListAging;
 use App\Support\MailFromAllowedDomains;
 use App\Support\MatterMigrationAgent;
@@ -6380,7 +6381,7 @@ class ClientAccountsController extends Controller
                 'file_name' => $pdfFileName,
             ];
 
-            $hubdocEmail = env('HUBDOC_EMAIL', 'bansalcrm11@gmail.com');
+            $hubdocEmail = HubdocRecipient::forInvoiceRecord($record_get[0]);
             app(SystemEmailLogService::class)->logAndSendMailable([
                 'category' => 'hubdoc',
                 'from_mail' => config('mail.from.address'),

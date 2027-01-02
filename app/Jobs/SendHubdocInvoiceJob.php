@@ -6,6 +6,7 @@ use App\Mail\HubdocInvoiceMail;
 use App\Models\AccountAllInvoiceReceipt;
 use App\Services\InvoicePaymentSyncService;
 use App\Services\SystemEmailLogService;
+use App\Support\HubdocRecipient;
 use App\Support\MatterMigrationAgent;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -249,7 +250,7 @@ class SendHubdocInvoiceJob implements ShouldQueue
             ];
 
             // Send email to Hubdoc
-            $hubdocEmail = env('HUBDOC_EMAIL', 'bansalcrm11@gmail.com');
+            $hubdocEmail = HubdocRecipient::forInvoiceRecord($record_get[0]);
             app(SystemEmailLogService::class)->logAndSendMailable([
                 'category' => 'hubdoc',
                 'from_mail' => config('mail.from.address'),

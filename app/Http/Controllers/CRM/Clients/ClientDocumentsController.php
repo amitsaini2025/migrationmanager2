@@ -30,6 +30,7 @@ use App\Services\SystemEmailLogService;
 use App\Support\ClientDetailDocumentsTab;
 use App\Support\DocumentFilenameRules;
 use App\Support\DocumentStoredFilename;
+use App\Support\HubdocRecipient;
 use App\Support\StaffClientVisibility;
 use App\Traits\ClientAuthorization;
 use App\Traits\ClientHelpers;
@@ -5239,7 +5240,7 @@ class ClientDocumentsController extends Controller
         try {
             file_put_contents($tempPath, $this->s3Disk()->get($s3Key));
 
-            $hubdocEmail = env('HUBDOC_EMAIL', 'bansalcrm11@gmail.com');
+            $hubdocEmail = HubdocRecipient::forDocument($document);
             $receiptData = [
                 'client_name' => (string) ($admin?->first_name ?? 'N/A'),
                 'checklist' => (string) ($document->checklist ?? 'N/A'),

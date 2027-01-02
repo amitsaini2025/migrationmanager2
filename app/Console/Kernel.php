@@ -15,7 +15,6 @@ class Kernel extends ConsoleKernel
      */
     protected $commands = [
         '\App\Console\Commands\CronJob',
-        // '\App\Console\Commands\CompleteTaskRemoval',
 
         '\App\Console\Commands\InPersonCompleteTaskRemoval',
         '\App\Console\Commands\ProcessServiceAccountTokens',
@@ -27,7 +26,6 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\SyncEoiPointsFromCurrentTotal',
         '\App\Console\Commands\ExpireSubmittedEois',
         '\App\Console\Commands\BackfillCpDocChecklistPortalSource',
-        // '\App\Console\Commands\VisaExpireReminderEmail',
 
         // Appointment Sync System Commands
         '\App\Console\Commands\SyncBansalAppointments',
@@ -47,6 +45,7 @@ class Kernel extends ConsoleKernel
         '\App\Console\Commands\RetryLocalSignaturePngsToS3',
         '\App\Console\Commands\MigrateMessageAttachmentsToS3',
         '\App\Console\Commands\RetryLocalAgreementsToS3',
+        '\App\Console\Commands\CopyMelbourneAgreementTemplates',
 
         // SQL Migration Tools
         // '\App\Console\Commands\FixMySqlDumpForPostgres', // Command file does not exist
@@ -116,12 +115,9 @@ class Kernel extends ConsoleKernel
             ->timezone('Australia/Melbourne')
             ->withoutOverlapping(5)
             ->appendOutputTo(storage_path('logs/smart-email-import-clean.log'));
-        // $schedule->command('CompleteTaskRemoval:daily')->daily();
 
         // InPerson Complete Task Removal daily 1 time
         // $schedule->command('InPersonCompleteTaskRemoval:daily')->daily();
-        // visa expire Reminder email before 15 days daily at 1 time
-        // $schedule->command('VisaExpireReminderEmail:daily')->daily();
 
         // Appointment Sync System - Sync from Bansal website every 15 minutes (look back 20 minutes for overlap buffer)
         $schedule->command('booking:sync-appointments --minutes=20')

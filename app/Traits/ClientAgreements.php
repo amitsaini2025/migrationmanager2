@@ -34,7 +34,9 @@ use App\Services\VisaAgreementAmountTablePatcher;
 use App\Services\VisaAgreementApplicantAddressResolver;
 use App\Services\VisaAgreementGeneralServiceTypeTablePatcher;
 use App\Services\VisaAgreementServiceTypeRowPatcher;
+use App\Services\VisaAgreementTemplateLocator;
 use App\Services\VisaAgreementTemplateResolver;
+use App\Support\BranchOffice;
 use App\Support\ClientDetailDocumentsTab;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
@@ -92,11 +94,20 @@ trait ClientAgreements
                 'matter_nick' => $matterNickName,
             ]);
 
+            $officeId = null;
+            if (! empty($request->client_matter_id)) {
+                $officeId = ClientMatter::query()->whereKey($request->client_matter_id)->value('office_id');
+            }
+            $officeId = BranchOffice::officeIdOrMelbourne($officeId !== null ? (int) $officeId : null);
+            $templateLocator = app(VisaAgreementTemplateLocator::class);
+            $branchSlug = $templateLocator->slugForOfficeId($officeId);
+
             $templateFileName = config('visa_agreement_templates.default', 'Service_Agreement_general.docx');
-            $templatePath = storage_path('app/templates/'.$templateFileName);
+            $templatePath = $templateLocator->existingPath($templateFileName, $officeId)
+                ?? $templateLocator->branchDirectory($branchSlug).DIRECTORY_SEPARATOR.$templateFileName;
             foreach ($templateCandidates as $candidateBasename) {
-                $candidatePath = storage_path('app/templates/'.$candidateBasename);
-                if (file_exists($candidatePath)) {
+                $candidatePath = $templateLocator->existingPath($candidateBasename, $officeId);
+                if ($candidatePath !== null) {
                     $templateFileName = $candidateBasename;
                     $templatePath = $candidatePath;
                     break;
@@ -106,8 +117,8 @@ trait ClientAgreements
             if (! file_exists($templatePath)) {
                 Log::error('Agreement template file not found at: '.$templatePath);
                 // Try fallback to default template if specific template doesn't exist
-                $defaultTemplatePath = storage_path('app/templates/agreement_template.docx');
-                if (file_exists($defaultTemplatePath)) {
+                $defaultTemplatePath = $templateLocator->existingPath('agreement_template.docx', $officeId);
+                if ($defaultTemplatePath !== null) {
                     $templatePath = $defaultTemplatePath;
                     $templateFileName = 'agreement_template.docx';
                     Log::info('Using default template as fallback. Matter type: '.($matterNickName ?? 'unknown'));
@@ -115,13 +126,13 @@ trait ClientAgreements
                     return response()->json([
                         'success' => false,
                         'error' => 'Template file not found.',
-                        'message' => 'The agreement template file ('.$templateFileName.') is missing. Please ensure the template file is placed at: storage/app/templates/'.$templateFileName,
+                        'message' => 'The agreement template file ('.$templateFileName.') is missing. Please ensure the template file is placed at: storage/app/templates/'.$branchSlug.'/'.$templateFileName,
                         'template_path' => $templatePath,
                         'help' => 'Contact your system administrator to upload the agreement template file.',
                     ], 404);
                 }
             } else {
-                Log::info('Using template: '.$templateFileName.' for matter type: '.($matterNickName ?? 'default').' (rule: '.($templateResolution['rule'] ?? '').')');
+                Log::info('Using template: '.$templateFileName.' for matter type: '.($matterNickName ?? 'default').' (rule: '.($templateResolution['rule'] ?? '').', branch: '.$branchSlug.')');
             }
 
             // Option 2: Patch template so "Amount incl Surcharge" total cell uses TotalDoHAChargesInclSurcharge

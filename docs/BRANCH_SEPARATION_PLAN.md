@@ -311,7 +311,7 @@ A separate portal per branch can be looked at later, if each branch needs its ow
 - Calendar, booking, office check-in
 - Global search, follow-up queues, My Day, visa sheets
 - Notifications and activity feed
-- Cost agreements and e-sign
+- Cost agreements and e-sign. Each branch keeps its own DOCX copies under `storage/app/templates/{branch}`. For now those copies start as the current Melbourne documents.
 - Reports, including professional fees
 - Hubdoc or the branch accounts destination
 - Super Admin / full-CRM access
@@ -368,4 +368,5 @@ Tackle these one by one:
 | Transfer approval | Owner branch approves. At first only the principal MARA agent. |
 | Client portal | Keep the current shared, matter-wise portal for now. Separate portal per branch is later. |
 | Create branch today | Saves the office record only. Does not open an independent CRM. |
+| Cost agreements | Each branch has its own agreement documents. Start by copying the current Melbourne files. Later each branch edits its own copies. |
 | Legal CRM | Totally separate from this CRM. |

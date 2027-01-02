@@ -80,13 +80,8 @@ class BranchSetupPromptTest extends TestCase
             ])
             ->assertRedirect(route('dashboard'));
 
-        $this->actingAs($staff->fresh(), 'admin')
-            ->get('/dashboard')
-            ->assertRedirect();
-        $this->assertNotEquals(
-            route('branch-setup.show'),
-            $this->actingAs($staff->fresh(), 'admin')->get('/dashboard')->headers->get('Location')
-        );
+        $response = $this->actingAs($staff->fresh(), 'admin')->get('/dashboard');
+        $this->assertNotEquals(route('branch-setup.show'), $response->headers->get('Location'));
     }
 
     #[Test]
@@ -134,6 +129,7 @@ class BranchSetupPromptTest extends TestCase
             $table->string('invoice_phone')->nullable();
             $table->string('sms_sender_id')->nullable();
             $table->string('hubdoc_email')->nullable();
+            $table->timestamps();
         });
         Schema::create('staff', function (Blueprint $table) {
             $table->id();

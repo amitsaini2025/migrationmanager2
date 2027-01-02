@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\CRM\ClientsController;
+use App\Services\VisaAgreementTemplateLocator;
 use App\Services\VisaAgreementTemplateResolver;
 
 /**
  * Visa service agreement DOCX templates (storage/app/templates).
  *
- * Resolution order is implemented in {@see VisaAgreementTemplateResolver}.
+ * Branch copies live in storage/app/templates/{melbourne|adelaide|sydney}.
+ * File choice by matter type is implemented in {@see VisaAgreementTemplateResolver}.
+ * The branch folder is chosen in {@see VisaAgreementTemplateLocator}.
  *
  * Primary templates (current product): use these filenames when present.
  * Legacy_* / fallback_skill_template keys extend specialist chains when newer files are missing.

@@ -322,4 +322,18 @@ return [
         'url' => rtrim((string) env('EDUCATION_CHECK_IN_URL', 'https://bansalcrm.com/office-check-in'), '/'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Hubdoc
+    |--------------------------------------------------------------------------
+    |
+    | Default inbox when a branch has no hubdoc_email of its own.
+    | Adelaide uses its own inbox when HUBDOC_EMAIL_ADELAIDE is set.
+    |
+    */
+    'hubdoc' => [
+        'email' => env('HUBDOC_EMAIL', 'bansalcrm11@gmail.com'),
+        'adelaide_email' => env('HUBDOC_EMAIL_ADELAIDE'),
+    ],
+
 ];

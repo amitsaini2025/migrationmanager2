@@ -72,11 +72,11 @@ Route::post('/documents/{document}/send-reminder', [PublicDocumentController::cl
 | ADMIN DOCUMENT MANAGEMENT ROUTES
 |--------------------------------------------------------------------------
 | Prefix: None (routes at root level)
-| Middleware: auth:admin
+| Middleware: auth:admin, branch.setup
 | Route Names: documents.* and signatures.*
 */
 
-Route::middleware('auth:admin')->group(function () {
+Route::middleware(['auth:admin', 'branch.setup'])->group(function () {
 
     /* ---------- Admin Utilities (debug / converters) ---------- */
     Route::get('/test-signature', function () {

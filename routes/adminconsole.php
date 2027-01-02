@@ -40,7 +40,7 @@ use App\Http\Controllers\CRM\ClientsController;
 |
 */
 
-Route::prefix('adminconsole')->name('adminconsole.')->middleware(['auth:admin', 'adminconsole'])->group(function () {
+Route::prefix('adminconsole')->name('adminconsole.')->middleware(['auth:admin', 'adminconsole', 'branch.setup'])->group(function () {
 
     // Features routes - Feature management
     Route::prefix('features')->name('features.')->group(function () {

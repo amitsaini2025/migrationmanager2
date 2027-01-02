@@ -148,6 +148,11 @@ class AdminLoginController extends Controller
         $log->message    = 'Logged in successfully';
         $log->save();
 
+        $checklist = app(\App\Support\BranchSetupChecklist::class);
+        if ($user instanceof \App\Models\Staff && $checklist->shouldPrompt($user) && ! $checklist->isComplete($user)) {
+            return redirect()->route('branch-setup.show');
+        }
+
         return redirect()->intended($this->redirectPath());
     }
 

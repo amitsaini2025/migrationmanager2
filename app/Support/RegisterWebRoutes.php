@@ -10,6 +10,7 @@ use App\Http\Controllers\CRM\BroadcastController;
 use App\Http\Controllers\CRM\BroadcastNotificationAjaxController;
 use App\Http\Controllers\CRM\ClientsController;
 use App\Http\Controllers\CRM\CRMUtilityController;
+use App\Http\Controllers\CRM\BranchSetupController;
 use App\Http\Controllers\CRM\DashboardController;
 use App\Http\Controllers\CRM\DashboardMyDayController;
 use App\Http\Controllers\CRM\EmailVerificationController;
@@ -233,6 +234,11 @@ final class RegisterWebRoutes
         |--------------------------------------------------*/
         // Main CRM routes at root level with auth:admin middleware
         $this->router->middleware(['auth:admin'])->group(function () {
+            $this->router->get('/branch-setup', [BranchSetupController::class, 'show'])->name('branch-setup.show');
+            $this->router->post('/branch-setup', [BranchSetupController::class, 'update'])->name('branch-setup.update');
+        });
+
+        $this->router->middleware(['auth:admin', 'branch.setup'])->group(function () {
 
             /* ---------- Dashboard Routes ---------- */
             $this->router->get('/phpinfo', PhpInfoController::class)->name('phpinfo');
@@ -513,7 +519,7 @@ final class RegisterWebRoutes
         | Reverb lab: outside the block above so unauthenticated visitors can be
         | signed in via .env (REVERB_ACCESS_*) before auth:admin runs.
         */
-        $this->router->middleware(['reverb.lab.env.auto', 'auth:admin'])->group(function () {
+        $this->router->middleware(['reverb.lab.env.auto', 'auth:admin', 'branch.setup'])->group(function () {
             $this->router->get('/reverb-messaging-test', [ReverbMessagingLabController::class, 'index'])->name('reverb-messaging-lab.index');
             $this->router->post('/reverb-messaging-test/resolve-matter', [ReverbMessagingLabController::class, 'resolveMatter'])->name('reverb-messaging-lab.resolve-matter');
         });

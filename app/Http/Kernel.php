@@ -7,6 +7,7 @@ use App\Http\Middleware\EncryptCookies;
 use App\Http\Middleware\EnsureAdminConsoleAccess;
 use App\Http\Middleware\MarkOwnedNotificationRead;
 use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\RequireBranchSetup;
 use App\Http\Middleware\ReverbLabEnvAutoLogin;
 use App\Http\Middleware\SetSecureSessionCookies;
 use App\Http\Middleware\TrackStaffCrmActivity;
@@ -95,6 +96,7 @@ class Kernel extends HttpKernel
         'throttle' => ThrottleRequests::class,
         'verified' => EnsureEmailIsVerified::class,
         'adminconsole' => EnsureAdminConsoleAccess::class,
+        'branch.setup' => RequireBranchSetup::class,
         'reverb.lab.env.auto' => ReverbLabEnvAutoLogin::class,
     ];
 

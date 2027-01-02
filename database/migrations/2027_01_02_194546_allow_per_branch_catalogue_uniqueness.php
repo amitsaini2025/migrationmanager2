@@ -55,6 +55,7 @@ return new class extends Migration
         $driver = Schema::getConnection()->getDriverName();
 
         if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE '.$table.' DROP CONSTRAINT IF EXISTS '.$index);
             DB::statement('DROP INDEX IF EXISTS '.$index);
 
             return;

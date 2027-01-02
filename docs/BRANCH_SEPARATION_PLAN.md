@@ -104,6 +104,8 @@ Live CRM has three branches: Sydney, Adelaide, and Melbourne. Principal MARA age
 
 The current Melbourne `Service_Agreement_*.docx` files are not on this local machine. Catalogue copy commands were not run against the live CRM from here.
 
+Sydney prep on this local copy is recorded at the bottom of this file.
+
 ---
 
 ## 2. Objectives
@@ -471,3 +473,74 @@ A separate portal per branch can be looked at later, if each branch needs its ow
 | Monthly billing | Platform owner invoices each branch from a monthly earnings report. |
 | Month close | Australia/Melbourne timezone. Calendar month. Close on the 1st of the next month. |
 | Calendars | After walls, each branch sees only its own calendars. Melbourne cannot see Adelaide calendars. Adelaide cannot see Melbourne calendars. Switch this on at cutover, not during prep. |
+
+---
+
+## 6. Sydney, opening February 2027
+
+Sydney opens in February. Create the Sydney firm now. Keep Melbourne access until the walls go up.
+
+This is prep. Live lists, search, portal, invoices, teams, numbering, and staff access stay unchanged. Do not switch on branch walls for Sydney in January.
+
+### Decision
+
+| Topic | Decision |
+|-------|----------|
+| When to create Sydney | Now, in January, so February is an opening. |
+| Melbourne access | Melbourne can still see and work Sydney setup and Sydney files until walls. |
+| Walls | Stay off until cutover. Do not hide Sydney from Melbourne during prep. |
+| Accounts | Sydney starts clean, with its own accounts from day one. No Adelaide-style run-off. |
+| Catalogues | Copy Melbourne catalogues to Sydney now. Sydney edits its own copies later. |
+| Firm setup by hand | Staff, principal MARA, address, mailbox, SMS, Hubdoc, booking, and check-in. |
+| Opening vs independence | Creating Sydney now does not make it an independent CRM. Independence starts when walls go up. |
+
+If Sydney takes real clients in February and walls are still down, Melbourne can still see those clients. That is acceptable for a short handover. It is not yet an independent Sydney CRM. If the February opening is meant to be independent, walls need to be ready by then.
+
+### Create now
+
+1. Keep the Sydney office record.
+2. Copy Melbourne catalogues to Sydney.
+3. Add Sydney staff, then choose the principal MARA agent from those staff.
+4. Fill Sydney address, phone, invoice header, mailbox, SMS sender, and Hubdoc.
+5. Create a Sydney team.
+6. Add a Sydney booking consultant and point check-in at Sydney.
+7. Tag Sydney leads, matters, bookings, and calendars with the Sydney office.
+8. Give Sydney its own invoice and receipt numbers when that numbering work is ready.
+
+### Keep shared until walls
+
+- Lists, search, files, emails, calendars, and staff access stay as they are today.
+- Melbourne can still open Sydney setup and Sydney files.
+- Super Admin still sees the whole CRM.
+- Public enquiry can keep writing new leads to Melbourne until isolation.
+
+### Hold until February / cutover
+
+- Do not switch on branch walls just because Sydney is provisioned.
+- Do not hide Sydney calendars, inbox, or files from Melbourne yet.
+- Do not treat Sydney as independent for access, numbering freeze, or monthly branch invoices until walls.
+
+### Local copy, 2 January 2027
+
+Working local database: `bansallaw_crm_local`. The app `.env` currently points at `migration_manager_crm_local4`, which has no branch tables.
+
+Done on `bansallaw_crm_local`:
+
+- [x] Applied the pending branch-prep catalogue and setup migrations. Unrelated pending migrations were left alone.
+- [x] Assigned the 12 current mailboxes to Melbourne.
+- [x] Created the Sydney office record. Local ID is `4`. Live IDs may differ; match by name.
+- [x] Assigned current SMS templates and email labels to Melbourne.
+- [x] Copied those Melbourne SMS templates and email labels to Sydney. Sydney now has 11 SMS templates and 4 email labels.
+- [x] Walls remain off. Melbourne staff can still see Sydney.
+
+Still needed locally, and on live:
+
+- [ ] Sydney staff. Local Sydney currently has no staff.
+- [ ] Sydney principal MARA agent. Choose after a MARA agent belongs to Sydney.
+- [ ] Sydney address, phone, invoice header, mailbox, SMS sender, and Hubdoc.
+- [ ] Sydney team. The local `teams` table was created empty.
+- [ ] Sydney booking consultant and check-in.
+- [ ] Cost agreement DOCX files, Form 956 PDF, tags, workflow checklists, portal task lists, chatbot FAQs, and agent details. Those sources are missing on this local machine.
+- [ ] Live Sydney setup. The live office record already exists. Copy catalogues and complete firm setup on live from the live CRM.
+
+Live Sydney office record exists. It is not yet an independent CRM.
